@@ -5,7 +5,7 @@
 **Offline-first Telecom, IP, Optical & Cloud HLD/LLD Architecture Studio**  
 Design, validate, automate, and export end-to-end **2G–6G, Open RAN, AI-RAN, vRAN, IP/MPLS, SRv6, IMS, and MEF 3.0** architectures directly in your browser — **zero installation, zero cloud lock-in, zero external dependencies.**
 
-### [Download Standalone Offline HTML (`NetArch-Studio-Pro-Offline.html` · 0.63 MB)](./NetArch-Studio-Pro-Offline.html)
+### [Download Standalone Offline HTML (`NetArch-Studio-Pro-Offline.html` · 0.73 MB)](./NetArch-Studio-Pro-Offline.html)
 <sub>On GitHub, click <strong>Download raw file</strong> (or press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>S</kbd>), then double-click the HTML file to run offline in any modern browser.</sub>
 
 <br />
@@ -48,11 +48,16 @@ Telecom and IP architects routinely juggle disconnected Visio/Draw.io drawings, 
 | **Standards compliance** | Manual PDF cross-checking | **Live 11-SDO validation engine** with **1-click Auto-Fix** |
 | **HLD ↔ LLD consistency** | Separate files that drift apart | **Single source of truth** with HLD/LLD toggle, 5 perspectives & DC drill-down |
 | **IPAM, VLAN & BOM tracking** | Maintained separately in Excel | **Built-in Auto-IPAM, Auto-VLAN/VRF, Link Matrix, BOM & Sizing, 42U Rack** |
-| **Offline & air-gapped use** | SaaS login or cloud storage | **One `0.63 MB` HTML file** — runs locally from `file://` with full PDF/PPTX/XML/JSON I/O |
+| **Offline & air-gapped use** | SaaS login or cloud storage | **One `0.73 MB` HTML file** — runs locally from `file://` with full PDF/PPTX/XML/JSON I/O |
 
 ---
 
 ## What's New (December 2026)
+
+### v1.1.1: New look
+
+- **One clear font everywhere.** IBM Plex Sans and IBM Plex Mono are built into the file, so the tool looks the same on every computer and still makes no web requests.
+- **Deep violet top bar** in both light and dark mode. The **Validate** button turns solid red for errors and solid amber for warnings.
 
 ### v1.1: Trust and daily editing
 
@@ -305,11 +310,11 @@ Click **Export** (or **All export options** for 4× PNG / JPEG quality controls)
 
 ## Roadmap
 
-**Done: v1.1. Next: v1.2.** Work on each phase is tracked in the [milestones](https://github.com/RamyRedaM/NetArch-Studio-4-Teleco-E2E/milestones?state=all).
+**Done: v1.1 (latest release v1.1.1). Next: v1.2.** 15 of 30 items are complete. Work on each phase is tracked in the [milestones](https://github.com/RamyRedaM/NetArch-Studio-4-Teleco-E2E/milestones?state=all).
 
 | Phase | Theme | Highlights | Items done | Status |
 | :--- | :--- | :--- | :---: | :--- |
-| **v1.1** | Trust and daily editing | Project library, Save to file, copy and paste, bulk edit, path-based SPOF check, unique Auto-IPAM | 13 of 13 | ✅ Done |
+| **v1.1** | Trust and daily editing | Project library, Save to file, copy and paste, bulk edit, path-based SPOF check, unique Auto-IPAM, new font and top bar (v1.1.1) | 15 of 15 | ✅ Done |
 | **v1.2** | Real network data | NetBox import and export, Containerlab export, failure simulation, better auto-layout, start wizard, tablet view | 0 of 6 | ⏭️ Next |
 | **v1.3** | Engineering depth | 3GPP call flows, capacity calculator, optical check with GNPy, more rules, guided tour, Arabic interface | 0 of 5 | 🗓️ Planned |
 | **v2.0** | Reach | Optional AI assistant, Visio import and export, router configuration drafts, Nephio templates | 0 of 4 | 🗓️ Planned |
@@ -362,7 +367,7 @@ npm run build
 
 # 5. Build and bundle everything into the single-file standalone offline HTML
 npm run build:offline
-# → Outputs: NetArch-Studio-Pro-Offline.html (~0.63 MB)
+# → Outputs: NetArch-Studio-Pro-Offline.html (~0.73 MB)
 
 # 6. Preview production build locally
 npm run preview
@@ -373,10 +378,11 @@ npm run preview
 ## Project Structure
 
 ```text
-├── NetArch-Studio-Pro-Offline.html  # Standalone single-file offline HTML app (0.63 MB)
+├── NetArch-Studio-Pro-Offline.html  # Standalone single-file offline HTML app (0.73 MB)
 ├── ROADMAP.md                       # Phases and feature checklist
 ├── tests/                           # Engine tests (npm test)
 ├── LICENSE                          # MIT License
+├── licenses/                        # Licence of the built-in IBM Plex fonts
 ├── docs/screenshots/                # Light Mode screenshots featured in this README
 ├── scripts/
 │   └── build-offline-html.mjs       # Inlines Vite JS/CSS bundle into one offline HTML file
@@ -441,6 +447,6 @@ Contributions are welcome — especially new **standards validation rules**, **e
 
 ## License
 
-This project is open source and licensed under the **[MIT License](./LICENSE)**.
+This project is open source and licensed under the **[MIT License](./LICENSE)**. The built-in IBM Plex fonts are licensed under the **[SIL Open Font License 1.1](./licenses/IBM-Plex-OFL-1.1.txt)**.
 
 <sub>Copyright © 2026 NetArch Studio Pro Contributors</sub>
