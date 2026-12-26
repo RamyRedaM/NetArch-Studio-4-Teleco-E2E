@@ -305,12 +305,14 @@ Click **Export** (or **All export options** for 4× PNG / JPEG quality controls)
 
 ## Roadmap
 
-| Phase | Theme | Highlights | Status |
-| :--- | :--- | :--- | :--- |
-| **v1.1** | Trust and daily editing | Project library, Save to file, copy and paste, bulk edit, path-based SPOF check, unique Auto-IPAM | **Ready** |
-| **v1.2** | Real network data | NetBox import and export, Containerlab export, failure simulation, better auto-layout, start wizard, tablet view | Next |
-| **v1.3** | Engineering depth | 3GPP call flows, capacity calculator, optical check with GNPy, guided tour, Arabic interface | Planned |
-| **v2.0** | Reach | Optional AI assistant, Visio import and export, router configuration drafts, Nephio templates | Planned |
+**Done: v1.1. Next: v1.2.** Work on each phase is tracked in the [milestones](https://github.com/RamyRedaM/NetArch-Studio-4-Teleco-E2E/milestones?state=all).
+
+| Phase | Theme | Highlights | Items done | Status |
+| :--- | :--- | :--- | :---: | :--- |
+| **v1.1** | Trust and daily editing | Project library, Save to file, copy and paste, bulk edit, path-based SPOF check, unique Auto-IPAM | 13 of 13 | ✅ Done |
+| **v1.2** | Real network data | NetBox import and export, Containerlab export, failure simulation, better auto-layout, start wizard, tablet view | 0 of 6 | ⏭️ Next |
+| **v1.3** | Engineering depth | 3GPP call flows, capacity calculator, optical check with GNPy, more rules, guided tour, Arabic interface | 0 of 5 | 🗓️ Planned |
+| **v2.0** | Reach | Optional AI assistant, Visio import and export, router configuration drafts, Nephio templates | 0 of 4 | 🗓️ Planned |
 
 See the full checklist in **[ROADMAP.md](./ROADMAP.md)**, or [suggest a feature](https://github.com/RamyRedaM/NetArch-Studio-4-Teleco-E2E/issues).
 

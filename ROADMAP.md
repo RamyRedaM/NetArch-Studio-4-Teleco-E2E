@@ -2,16 +2,18 @@
 
 NetArch Studio grows in four phases. Each phase is released only when its features are tested, and the tool stays a single offline HTML file with no account and no server.
 
-| Phase | Theme | Status |
-| :--- | :--- | :--- |
-| [v1.1](#v11-trust-and-daily-editing) | Trust and daily editing | **Ready for release** |
-| [v1.2](#v12-real-network-data) | Real network data | Next |
-| [v1.3](#v13-engineering-depth) | Engineering depth | Planned |
-| [v2.0](#v20-reach) | AI assistant and wider formats | Planned |
+| Phase | Theme | Items done | Status |
+| :--- | :--- | :---: | :--- |
+| [v1.1](#v11-trust-and-daily-editing) | Trust and daily editing | 13 of 13 | ✅ Done (December 2026) |
+| [v1.2](#v12-real-network-data) | Real network data | 0 of 6 | ⏭️ Next |
+| [v1.3](#v13-engineering-depth) | Engineering depth | 0 of 5 | 🗓️ Planned |
+| [v2.0](#v20-reach) | AI assistant and wider formats | 0 of 4 | 🗓️ Planned |
 
 Order and scope can change with feedback. Dates are not promised.
 
 ## v1.1: Trust and daily editing
+
+**Status: done, December 2026.**
 
 Fixes results that could mislead, and adds the editing tools that people expect.
 
