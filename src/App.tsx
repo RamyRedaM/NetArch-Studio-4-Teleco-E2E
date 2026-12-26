@@ -38,6 +38,7 @@ import {
   exportSvg,
   exportXml,
 } from './io/exporters';
+import type { ProjectRestore } from './io/importers';
 import { TopBar } from './components/TopBar';
 import { LibraryDock } from './components/LibraryDock';
 import { CanvasViewport } from './components/CanvasViewport';
@@ -660,23 +661,44 @@ export default function App() {
     }
   };
 
-  const handleImportGraph = (g: CanvasGraph, mode: 'replace' | 'merge', msg: string) => {
+  /** Replaces the main canvas, whichever canvas is open now, and keeps the change undoable. */
+  const replaceRoot = (graph: CanvasGraph, patch: (prev: ProjectState) => Partial<ProjectState>) => {
+    setDiffOverlay(null);
+    setHistory((h) => ({
+      past: state.activeCanvasId === 'root' ? [...h.past.slice(-49), state.rootGraph] : [state.rootGraph],
+      future: [],
+    }));
+    setState((prev) => ({
+      ...prev,
+      rootGraph: { ...graph, id: 'root' },
+      activeCanvasId: 'root',
+      breadcrumbStack: [{ id: 'root', label: graph.name }],
+      ...patch(prev),
+    }));
+    setSelection({ nodeIds: [], linkIds: [], containerId: null, annotationId: null });
+  };
+
+  const handleImportGraph = (g: CanvasGraph, mode: 'replace' | 'merge', msg: string, project?: ProjectRestore) => {
     if (mode === 'replace') {
-      commitGraph(() => g);
-      setState((prev) => ({
-        ...prev,
-        metadata: { ...prev.metadata, title: g.name },
-        activeCanvasId: 'root',
-        breadcrumbStack: [{ id: 'root', label: g.name }],
+      const { metadata, traceUnderlay, conditionalFormatting, ...rest } = project ?? {};
+      replaceRoot(g, (prev) => ({
+        subCanvases: {}, // drill-downs of the replaced design
+        ...rest,
+        metadata: { ...prev.metadata, title: g.name, ...metadata },
+        traceUnderlay: { ...prev.traceUnderlay, ...traceUnderlay },
+        conditionalFormatting: { ...prev.conditionalFormatting, ...conditionalFormatting },
       }));
     } else {
-      const offsetX = activeGraph.nodes.reduce((m, n) => Math.max(m, n.x + n.width), 0) + 100;
+      const right = Math.max(0, ...activeGraph.nodes.map((n) => n.x + n.width), ...activeGraph.containers.map((c) => c.x + c.width));
+      const left = Math.min(...g.nodes.map((n) => n.x), ...g.containers.map((c) => c.x));
+      const dx = right + 100 - (Number.isFinite(left) ? left : 0);
       const suf = `-i${Date.now()}`;
       commitGraph((cur) => ({
         ...cur,
-        nodes: [...cur.nodes, ...g.nodes.map((n) => ({ ...n, id: n.id + suf, x: n.x + offsetX }))],
+        nodes: [...cur.nodes, ...g.nodes.map((n) => ({ ...n, id: n.id + suf, x: n.x + dx, zoneId: n.zoneId ? n.zoneId + suf : undefined, drillDownCanvasId: undefined }))],
         links: [...cur.links, ...g.links.map((l) => ({ ...l, id: l.id + suf, sourceId: l.sourceId + suf, targetId: l.targetId + suf }))],
-        containers: [...cur.containers, ...g.containers.map((c) => ({ ...c, id: c.id + suf, x: c.x + offsetX }))],
+        containers: [...cur.containers, ...g.containers.map((c) => ({ ...c, id: c.id + suf, x: c.x + dx, drillDownCanvasId: undefined }))],
+        annotations: [...cur.annotations, ...g.annotations.map((a) => ({ ...a, id: a.id + suf, x: a.x + dx }))],
       }));
     }
     notify(msg);
@@ -1047,12 +1069,11 @@ export default function App() {
           onClose={() => setModal(null)}
           onLoad={handleLoadTemplate}
           onStartBlank={() => {
-            commitGraph(() => ({ id: 'root', name: 'Untitled Architecture', containers: [], nodes: [], links: [], annotations: [] }));
-            setState((prev) => ({
-              ...prev,
+            const blank: CanvasGraph = { id: 'root', name: 'Untitled Architecture', containers: [], nodes: [], links: [], annotations: [] };
+            replaceRoot(blank, (prev) => ({
               metadata: { ...prev.metadata, title: 'Untitled Architecture' },
-              activeCanvasId: 'root',
               breadcrumbStack: [{ id: 'root', label: 'Untitled' }],
+              subCanvases: {},
             }));
           }}
         />

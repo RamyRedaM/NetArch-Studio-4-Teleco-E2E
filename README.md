@@ -5,7 +5,7 @@
 **Offline-first Telecom, IP, Optical & Cloud HLD/LLD Architecture Studio**  
 Design, validate, automate, and export end-to-end **2G–6G, Open RAN, AI-RAN, vRAN, IP/MPLS, SRv6, IMS, and MEF 3.0** architectures directly in your browser — **zero installation, zero cloud lock-in, zero external dependencies.**
 
-### [Download Standalone Offline HTML (`NetArch-Studio-Pro-Offline.html` · 0.80 MB)](./NetArch-Studio-Pro-Offline.html)
+### [Download Standalone Offline HTML (`NetArch-Studio-Pro-Offline.html` · 0.61 MB)](./NetArch-Studio-Pro-Offline.html)
 <sub>On GitHub, click <strong>Download raw file</strong> (or press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>S</kbd>), then double-click the HTML file to run offline in any modern browser.</sub>
 
 <br />
@@ -20,6 +20,7 @@ Design, validate, automate, and export end-to-end **2G–6G, Open RAN, AI-RAN, v
 <br />
 
 [Why NetArch?](#why-netarch-studio-pro) ·
+[What's New](#whats-new-december-2026) ·
 [Scenarios](#telco--e2e-ip-scenarios-light-mode-screenshots) ·
 [Templates](#all-18-built-in-e2e-architecture-templates) ·
 [Step-by-Step Guide](#step-by-step-user-guide) ·
@@ -46,7 +47,21 @@ Telecom and IP architects routinely juggle disconnected Visio/Draw.io drawings, 
 | **Standards compliance** | Manual PDF cross-checking | **Live 11-SDO validation engine** with **1-click Auto-Fix** |
 | **HLD ↔ LLD consistency** | Separate files that drift apart | **Single source of truth** with HLD/LLD toggle, 5 perspectives & DC drill-down |
 | **IPAM, VLAN & BOM tracking** | Maintained separately in Excel | **Built-in Auto-IPAM, Auto-VLAN/VRF, Link Matrix, BOM & Sizing, 42U Rack** |
-| **Offline & air-gapped use** | SaaS login or cloud storage | **One `0.80 MB` HTML file** — runs locally from `file://` with full PDF/PPTX/XML/JSON I/O |
+| **Offline & air-gapped use** | SaaS login or cloud storage | **One `0.61 MB` HTML file** — runs locally from `file://` with full PDF/PPTX/XML/JSON I/O |
+
+---
+
+## What's New (December 2026)
+
+![Editable PowerPoint slide (left) and vector PDF page (right) exported from the 5G SA template](docs/screenshots/13-pptx-pdf-exports.png)
+
+- **PowerPoint and PDF import now work with real files.** Compressed files, which include decks saved by PowerPoint, used to stay on "Reading..." forever. Shapes, groups, connectors and labels are read, with a slide or page picker.
+- **PowerPoint export is fully editable.** HLD and LLD slides use native shapes, icons and attached connectors instead of a picture, and the tables list every node, link and finding.
+- **PDF export is vector.** Diagrams stay sharp at any zoom, non-Latin text such as Arabic is shown, and tables continue over as many pages as needed.
+- **Import never invents topology.** A box becomes a node and a line becomes a link only if they are in the file.
+- **More faithful round trips.** JSON restores the whole project, NetArch XML keeps all node, link, zone and note fields, Draw.io accepts compressed files, and CSV handles quoted fields.
+- **Sharper validation.** Only user-plane tunnels (such as N3, N9, S1-U) are checked for GTP-U MTU. Control links (S11, S5/S8-C, N26) and HTTP/2 links (N33) are no longer flagged.
+- **Clean install.** `npm install` works without extra flags, and `npm run build:offline` builds the single-file app in one step.
 
 ---
 
@@ -68,7 +83,7 @@ Every edit is continuously validated across **11 standards ecosystems** in the *
 
 | Ecosystem | Scope | Example Automated Checks & Auto-Fix Actions |
 | :--- | :--- | :--- |
-| **3GPP** | Rel-8 through Rel-20 | GTP-U MTU (`< 1550B` → `Set MTU 1600B`), 5GC SBA `NRF` presence (`Insert NRF-01 & Link`), N26/S1/N2/N3/N4/N6 sanity |
+| **3GPP** | Rel-8 through Rel-20 | User-plane GTP-U MTU (`< 1550B` → `Set MTU 1600B`), 5GC SBA `NRF` presence (`Insert NRF-01 & Link`), N26/S1/N2/N3/N4/N6 sanity |
 | **ITU-T / ITU-R** | G.8271.1, G.8275.1, IMT-2030 | Missing `ePRTC/PTP Grandmaster` phase sync on 5G/6G TDD & Open RAN (`Insert PTP Grandmaster`) |
 | **ETSI** | NFV, GS MEC 003 | Edge MEC breakout validation against Local UPF (`N6-MEC`) |
 | **IEEE** | 802.1CM, 802.1Qbu, TSN | Fronthaul timing & TSN bridge consistency |
@@ -126,7 +141,7 @@ Blueprint for **AI-for-RAN**, **AI-on-RAN**, and **AI-and-RAN** connecting `O-RU
 
 ### 8. Private 5G Campus + DAS & BOM Sizing
 
-Enterprise **3GPP NPN** serving `Factory AGV`, `RedCap` sensors, `IBS/DAS`, `5G SmallCell`, compact `AMF/SMF` + `Local UPF`, `Edge MEC`, `NGFW`, `SD-WAN`, and `Public Cloud` — with live **BOM & Sizing** rollup (`12 nodes · 104 vCPU · 416 GB RAM · 1 GPU · $166,340`).
+Enterprise **3GPP NPN** serving `Factory AGV`, `RedCap` sensors, `IBS/DAS`, `5G SmallCell`, compact `AMF/SMF` + `Local UPF`, `Edge MEC`, `NGFW`, `SD-WAN`, and `Public Cloud` — with live **BOM & Sizing** rollup (`13 nodes · 112 vCPU · 448 GB RAM · 1 GPU · $178,340`).
 
 ![Private 5G Campus + DAS with BOM & Sizing Tab](docs/screenshots/12-private-5g-bom.png)
 
@@ -219,6 +234,8 @@ Select any node, link, or container to edit details in the right-hand **Inspecto
 2. Filter findings by SDO chip (`3GPP`, `ITU`, `ETSI`, `IEEE`, `IETF`, `O-RAN`, `AI-RAN`, `Cloud-RAN`, `vRAN`, `AnyRAN`, `MEF`).
 3. Click individual **Auto-Fix** actions (e.g., `Set MTU 1600B`, `Insert NRF-01 & Link`, `Insert PTP Grandmaster`) or **Auto-Fix All Safe Issues**.
 
+> The **6G AI-Native**, **AI-RAN Shared GPU** and **Mega-Core** templates open with findings on purpose, so you can try the validator. The other 15 open with none.
+
 ### Step 8 — Automate IPAM, VLAN/VRF, HA & Layout
 Open **Automate** in the top bar to run:
 - **Auto-IPAM CIDR Plan** — Conflict-free IPv4/IPv6 management, `/32` loopbacks, and `/31` point-to-point links.
@@ -236,15 +253,21 @@ Click **Import** (choose **Replace** or **Merge**). All parsing runs **100% loca
 
 ![Offline Multi-Format Import Modal](docs/screenshots/09-import-modal.png)
 
-- **PowerPoint (`.pptx`)** — Inspect slides and choose which slide to convert into editable nodes and links.
-- **PDF (`.pdf`)** — Extract FlateDecode text streams into a draft topology (with image preview fallback).
+- **PowerPoint (`.pptx`)**: Choose a slide. Labelled shapes become nodes, large shapes around them become zones, and connectors become links. Save old `.ppt` files as `.pptx` first.
+- **PDF (`.pdf`)**: Choose a page. Boxes, lines and text become a topology, and scanned pages load as a trace image. The first 60 pages are read. Password-protected PDFs must be unlocked first.
 - **JSON (`.netarch.json`)** — Full lossless restore including sub-canvases and milestones.
-- **XML / Draw.io (`.xml`, `.drawio`)** — Import NetArch XML and `diagrams.net` `mxGraphModel` files.
+- **XML / Draw.io (`.xml`, `.drawio`)**: Import NetArch XML and `diagrams.net` files, compressed or plain (first page).
 - **Photos (`.png`, `.jpg`, `.jpeg`, `.webp`)** — Use as a **calibrated trace underlay** or run **Canvas2D Auto-Vectorize**.
-- **CSV / DSL (`.csv`, `.dsl`)** — Bulk-import inventories and scripted topologies.
+- **CSV / DSL (`.csv`, `.dsl`)**: Bulk-import a node inventory, a link matrix (`source,target,interface,capacity,mtu`) or a scripted topology.
+
+Check element types after importing a third-party drawing: they are recognised from the labels, and unknown labels become a Provider Edge router.
 
 ### Step 11 — Export Final Deliverables
 Click **Export** (or **All export options** for 4× PNG / JPEG quality controls) to generate **PPTX**, **multi-page PDF**, **NetArch XML**, **Draw.io XML**, **JSON**, **SVG**, **PNG/JPEG** (`Ctrl+Shift+C` clipboard), **CSV**, **Markdown LLD**, or a **Standalone Offline HTML** report.
+
+- **PPTX:** cover, editable HLD, editable LLD, inventory, link matrix and standards audit.
+- **PDF:** vector HLD and LLD, inventory, link matrix and standards audit.
+- **Keep the JSON as your master file.** PPTX, PDF and Draw.io carry the diagram, but not every engineering field, such as loopback IPs and hardware specs.
 
 ---
 
@@ -253,12 +276,12 @@ Click **Export** (or **All export options** for 4× PNG / JPEG quality controls)
 | Format | Import | Export | Fidelity & Notes |
 | :--- | :---: | :---: | :--- |
 | **JSON** (`.netarch.json`) | Yes | Yes | Full lossless state, drill-down sub-canvases & milestones |
-| **XML** (`.netarch.xml` / `.drawio.xml`) | Yes | Yes | NetArch XML & Draw.io / diagrams.net compatible |
-| **PDF** (`.pdf`) | Yes | Yes | Pure-JS multi-page A4 landscape PDF 1.4 & offline import |
-| **PowerPoint** (`.pptx`) | Yes | Yes | Multi-slide picker on import; Cover + HLD + LLD + `<a:tbl>` deck on export |
+| **XML** (`.netarch.xml` / `.drawio.xml`) | Yes | Yes | NetArch XML keeps every node, link, zone and note field of the open canvas. Draw.io files import compressed or plain (first page) |
+| **PDF** (`.pdf`) | Yes | Yes | Vector HLD and LLD, full inventory, link matrix and audit. Imports boxes, lines and text from unencrypted PDFs, with a page picker; scanned pages load as a trace image |
+| **PowerPoint** (`.pptx`) | Yes | Yes | Native editable shapes and glued connectors for HLD and LLD, plus full tables. Imports shapes, groups and connectors, with a slide picker |
 | **Images** (`.png`, `.jpg`, `.jpeg`, `.webp`) | Yes | Yes | Trace underlay or Auto-Vectorize; 2×/4× PNG/JPEG & clipboard copy |
 | **SVG** (`.svg`) | Yes | Yes | Infinite-resolution vector diagram with title block |
-| **CSV** (`.csv`) | Yes | Yes | Excel / NetBox-friendly BOM & IP plan inventory |
+| **CSV** (`.csv`) | Yes | Yes | Node inventory export (no links). Imports a node inventory or a source/target link matrix |
 | **DSL** (`.dsl`) | Yes | Yes | Bidirectional text-to-diagram sync in the **DSL Sync** tab |
 | **Markdown** (`.md`) | — | Yes | Structured LLD documentation for Git / Confluence |
 | **Standalone HTML** (`.html`) | — | Yes | Single-file offline interactive deliverable |
@@ -283,10 +306,12 @@ Click **Export** (or **All export options** for 4× PNG / JPEG quality controls)
 
 ## Local Development & Building the Offline HTML
 
-Requires **Node.js 18+**.
+Requires **Node.js 20.19+ or 22.12+**.
 
 ```bash
-# 1. Install dependencies
+# 1. Get the code and install dependencies
+git clone https://github.com/RamyRedaM/NetArch-Studio-4-Teleco-E2E.git
+cd NetArch-Studio-4-Teleco-E2E
 npm install
 
 # 2. Start local dev server (http://localhost:3000)
@@ -298,9 +323,9 @@ npm run lint
 # 4. Build production bundle (dist/)
 npm run build
 
-# 5. Bundle everything into the single-file standalone offline HTML
-node scripts/build-offline-html.mjs
-# → Outputs: NetArch-Studio-Pro-Offline.html (~0.80 MB)
+# 5. Build and bundle everything into the single-file standalone offline HTML
+npm run build:offline
+# → Outputs: NetArch-Studio-Pro-Offline.html (~0.61 MB)
 
 # 6. Preview production build locally
 npm run preview
@@ -311,7 +336,7 @@ npm run preview
 ## Project Structure
 
 ```text
-├── NetArch-Studio-Pro-Offline.html  # Standalone single-file offline HTML app (0.80 MB)
+├── NetArch-Studio-Pro-Offline.html  # Standalone single-file offline HTML app (0.61 MB)
 ├── LICENSE                          # MIT License
 ├── docs/screenshots/                # Light Mode screenshots featured in this README
 ├── scripts/
@@ -334,9 +359,16 @@ npm run preview
 │   │   ├── validator.ts             # 11-SDO compliance checker & 1-click Auto-Fix engine
 │   │   └── workflows.ts             # Auto-IPAM, Auto-VLAN/VRF, Geo-HA, 6-column layout & DSL sync
 │   └── io/
-│       ├── zipUtils.ts              # Pure-JS ZIP reader/writer (STORE + Deflate)
-│       ├── importers.ts             # Offline PDF, PPTX, XML/Draw.io, JSON, Photo, CSV & DSL importers
-│       └── exporters.ts             # Offline PDF, PPTX, XML/Draw.io, JSON, SVG, PNG/JPEG, CSV, MD & HTML exporters
+│       ├── importers.ts             # PPTX, PDF, XML/Draw.io, JSON, CSV & photo import
+│       ├── importModel.ts           # Label recognition and completion of nodes, links & zones
+│       ├── shapeGraph.ts            # Turns drawn shapes (PPTX/PDF) into nodes, links & zones
+│       ├── pdfReader.ts             # PDF page reader: objects, fonts, text & paths
+│       ├── exporters.ts             # XML/Draw.io, JSON, SVG, PNG/JPEG, CSV, MD & HTML export
+│       ├── scene.ts                 # Shared diagram layout used by the SVG, PDF & PPTX exports
+│       ├── pdfWriter.ts             # Vector PDF export
+│       ├── pptxWriter.ts            # Editable PowerPoint export
+│       ├── inflate.ts               # Native in-browser decompression
+│       └── zipUtils.ts              # ZIP reader/writer
 ├── index.html
 └── package.json
 ```
@@ -356,7 +388,7 @@ npm run preview
 Contributions are welcome — especially new **standards validation rules**, **element SVG stencils**, **E2E architecture templates**, and **import/export enhancements**.
 
 1. Fork the repository and create a feature branch (`git checkout -b feat/my-improvement`).
-2. Make your changes and verify both `npm run lint` and `npm run build && node scripts/build-offline-html.mjs`.
+2. Make your changes and verify both `npm run lint` and `npm run build:offline`.
 3. Open a pull request describing the scenario or standard reference covered.
 
 ---

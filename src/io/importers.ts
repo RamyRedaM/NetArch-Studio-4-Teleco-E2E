@@ -1,175 +1,14 @@
-import {
-  CanvasGraph,
-  NetworkContainer,
-  NetworkLink,
-  NetworkNode,
-  ProjectState,
-} from '../types/network';
-import { ELEMENT_LIBRARY, ELEMENT_MAP } from '../data/library';
-import { inferInterface } from '../data/interfaces';
+import { CanvasAnnotation, CanvasGraph, NetworkLink, NetworkNode, ProjectMetadata, ProjectState } from '../types/network';
+import { ELEMENT_MAP } from '../data/library';
+import { inflate } from './inflate';
+import { buildLinkFromImport, buildNodeFromImport, completeNode, completeZone, matchTelcoLabel, overlay } from './importModel';
+import { PdfFile } from './pdfReader';
+import { ShapeBox, ShapeLine, shapesToGraph, ShapeText } from './shapeGraph';
 import { readZip } from './zipUtils';
-import { chooseOptimalPorts } from '../engine/router';
 
-/**
- * Intelligent Telco Classifier mapping imported PPTX/PDF/XML/Photo labels
- * to standards-recognized NetArch library element IDs.
- */
-export function classifyTelcoLabel(label: string): string {
-  const s = label.trim().toLowerCase();
-  if (!s) return 'pe-router';
+const IPV4 = /\b(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?\b/;
 
-  // Exact shortcode / key matches first
-  for (const el of ELEMENT_LIBRARY) {
-    if (s === el.shortCode.toLowerCase() || s === el.id.toLowerCase()) {
-      return el.id;
-    }
-  }
-  // Substring matches prioritized by telecom specificity
-  const patterns: Array<[RegExp, string]> = [
-    [/o-ru|open ru/, 'o-ru'],
-    [/o-du|open du/, 'o-du'],
-    [/o-cu-cp/, 'o-cu-cp'],
-    [/o-cu-up/, 'o-cu-up'],
-    [/near[- ]?rt|nrt[- ]?ric/, 'near-rt-ric'],
-    [/non[- ]?rt|nonrt/, 'non-rt-ric'],
-    [/\bsmo\b/, 'smo'],
-    [/o-cloud/, 'o-cloud'],
-    [/fhgw|fronthaul/, 'fhgw'],
-    [/\banb\b|6g bs/, 'anb'],
-    [/\bapf\b|ai plane/, 'apf'],
-    [/ai[- ]?gpu|shared gpu|gh200|h100/, 'ai-shared-gpu'],
-    [/\bdapp\b/, 'dapp'],
-    [/\bisac\b/, 'isac-node'],
-    [/\bris\b/, 'ris-panel'],
-    [/\bleo\b|satellite/, 'ntn-leo'],
-    [/\bdtnc\b|digital twin/, 'dtnc'],
-    [/\bamf\b/, 'amf'],
-    [/\bsmf\b/, 'smf'],
-    [/upf[- ]?e|edge upf|local upf|ul-cl/, 'upf-edge'],
-    [/\bupf\b/, 'upf-psa'],
-    [/\budm\b/, 'udm'],
-    [/\budr\b/, 'udr'],
-    [/\bausf\b/, 'ausf'],
-    [/\bnrf\b/, 'nrf'],
-    [/\bnssf\b/, 'nssf'],
-    [/\bpcf\b/, 'pcf'],
-    [/\bnef\b/, 'nef'],
-    [/\bscp\b/, 'scp'],
-    [/\bsepp\b/, 'sepp'],
-    [/\bnwdaf\b/, 'nwdaf'],
-    [/\bchf\b/, 'chf'],
-    [/p-cscf/, 'p-cscf'],
-    [/i-cscf/, 'i-cscf'],
-    [/s-cscf/, 's-cscf'],
-    [/\btas\b|mmtel/, 'tas'],
-    [/a-sbc/, 'a-sbc'],
-    [/i-sbc|\bsbc\b/, 'i-sbc'],
-    [/\bmme\b/, 'mme'],
-    [/sgw-c/, 'sgw-c'],
-    [/sgw-u|\bsgw\b/, 'sgw-u'],
-    [/pgw-c/, 'pgw-c'],
-    [/pgw-u|\bpgw\b/, 'pgw-u'],
-    [/\bhss\b/, 'hss'],
-    [/\bpcrf\b/, 'pcrf'],
-    [/\bgnb\b|gnodeb/, 'gnb'],
-    [/\benb\b|enodeb/, 'enb'],
-    [/\bnodeb\b/, 'nodeb'],
-    [/\bbts\b/, 'bts'],
-    [/\bbsc\b/, 'bsc'],
-    [/\brnc\b/, 'rnc'],
-    [/ptp|eprtc|grandmaster|sync/, 'ptp-gm'],
-    [/tsn|802\.1cm/, 'tsn-bridge'],
-    [/csg|csr|7250|ncs540/, 'csg-router'],
-    [/\bagg\b/, 'agg-router'],
-    [/dcgw|dc gateway/, 'dcgw'],
-    [/asbr/, 'asbr-router'],
-    [/\brr\b|route reflector/, 'rr-router'],
-    [/p-rtr|core p|backbone/, 'p-router'],
-    [/\bpe\b|7750|asr9k|mx/, 'pe-router'],
-    [/spine/, 'spine-sw'],
-    [/leaf|tor/, 'leaf-sw'],
-    [/dwdm|1830/, 'dwdm'],
-    [/roadm/, 'roadm'],
-    [/n6-fw|gi-fw|sgi/, 'gi-fw'],
-    [/firewall|ngfw|\bfw\b/, 'ngfw'],
-    [/switch|\bsw\b/, 'l3-switch'],
-    [/\bmec\b/, 'mec-host'],
-    [/nfvo|mano/, 'nfvo'],
-    [/k8s|kubernetes|openshift/, 'k8s-caas'],
-    [/ceph|storage/, 'storage-node'],
-    [/gpu/, 'gpu-node'],
-    [/sd-?wan/, 'sdwan-edge'],
-    [/mef|uni|enni/, 'mef-demarc'],
-    [/\bue\b|phone|handset|user/, 'ue-phone'],
-    [/agv|robot/, 'agv'],
-    [/\bcloud\b|aws|azure/, 'public-cloud'],
-  ];
-  for (const [rx, id] of patterns) {
-    if (rx.test(s)) return id;
-  }
-  return 'pe-router';
-}
-
-function buildNodeFromImport(
-  id: string,
-  name: string,
-  x: number,
-  y: number,
-  typeOverride?: string
-): NetworkNode {
-  const type = typeOverride && ELEMENT_MAP[typeOverride] ? typeOverride : classifyTelcoLabel(name);
-  const def = ELEMENT_MAP[type] ?? ELEMENT_MAP['pe-router'];
-  return {
-    id,
-    type,
-    category: def.category,
-    name: name.slice(0, 32) || def.shortCode,
-    vendor: 'Vendor-Neutral',
-    model: def.shortCode,
-    deployment: def.defaultDeployment,
-    cloudPlatform: def.defaultDeployment === 'CNF' ? 'Kubernetes Telco CaaS' : 'Hardware Chassis',
-    standardRef: def.standardRef,
-    x: Math.round(x),
-    y: Math.round(y),
-    width: 112,
-    height: 86,
-    status: 'New',
-    ipConfig: {
-      mgmtIp: '',
-      mgmtIpv6: '',
-      loopbackIp: '',
-      signalingIp: '',
-      userPlaneIp: '',
-      asn: '64512',
-      vrf: 'VRF_RAN_UP',
-      vlans: '100',
-      sliceSnssai: 'SST=1/SD=000001',
-    },
-    specs: {
-      capacity: def.defaultSpecs?.capacity ?? '100 Gbps',
-      subscribers: '',
-      redundancy: '1+1',
-      vcpu: def.defaultSpecs?.vcpu ?? 16,
-      ramGb: def.defaultSpecs?.ramGb ?? 64,
-      storageTb: 4,
-      gpuSpec: def.defaultSpecs?.gpuSpec ?? '',
-      l1Accel: def.defaultSpecs?.l1Accel ?? '',
-      rtKernel: def.defaultSpecs?.rtKernel ?? false,
-      sriovDpdk: def.defaultSpecs?.sriovDpdk ?? false,
-      ptpSyncClass: 'G.8275.1',
-      nic: '2x 100G',
-      swVersion: 'Imported',
-      site: 'Imported-Site',
-      dc: 'DC-01',
-      rackId: 'RACK-01',
-      rackRu: 4,
-      rackHeightU: 2,
-      unitCostUsd: def.defaultSpecs?.unitCostUsd ?? 15000,
-    },
-    notes: 'Imported into NetArch Studio Pro.',
-    customFields: [],
-  };
-}
+/* ---------------------------------- PPTX ---------------------------------- */
 
 export interface PptxSlideSummary {
   index: number;
@@ -177,54 +16,80 @@ export interface PptxSlideSummary {
   shapeCount: number;
   xmlPath: string;
 }
-
-export async function inspectPptxFile(file: File): Promise<{
+export interface PptxInfo {
   files: Map<string, Uint8Array>;
   slides: PptxSlideSummary[];
   slideW: number;
   slideH: number;
-}> {
-  const buf = await file.arrayBuffer();
-  const files = await readZip(buf);
-  const decoder = new TextDecoder();
+}
 
-  let slideW = 12192000;
-  let slideH = 6858000;
-  const presBytes = files.get('ppt/presentation.xml');
-  if (presBytes) {
-    const presXml = decoder.decode(presBytes);
-    const szMatch = presXml.match(/<p:sldSz[^>]*cx="(\d+)"[^>]*cy="(\d+)"/);
-    if (szMatch) {
-      slideW = Number(szMatch[1]) || slideW;
-      slideH = Number(szMatch[2]) || slideH;
-    }
-  }
+const kids = (el: Element, ...names: string[]) => Array.from(el.children).filter((c) => names.includes(c.localName));
+const kid = (el: Element | undefined, name: string): Element | undefined => (el ? kids(el, name)[0] : undefined);
+const deep = (el: Element | Document, name: string) => Array.from(el.getElementsByTagNameNS('*', name));
+const attr = (el: Element | undefined, n: string, d = 0) => {
+  const v = Number(el?.getAttribute(n) ?? d);
+  return Number.isFinite(v) ? v : d;
+};
+function parseXml(text: string, what: string): Document {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error(`${what} contains invalid XML.`);
+  return doc;
+}
 
-  const slidePaths = Array.from(files.keys())
-    .filter((k) => /^ppt\/slides\/slide\d+\.xml$/.test(k))
-    .sort((a, b) => {
-      const na = Number(a.match(/slide(\d+)/)?.[1] ?? 0);
-      const nb = Number(b.match(/slide(\d+)/)?.[1] ?? 0);
-      return na - nb;
+/** Paragraphs of a shape. Runs join without spaces: PowerPoint splits one word into several runs. */
+function shapeText(sp: Element): string[] {
+  const body = kid(sp, 'txBody');
+  if (!body) return [];
+  return kids(body, 'p')
+    .flatMap((p) =>
+      kids(p, 'r', 'br', 'fld')
+        .map((r) => (r.localName === 'br' ? '\n' : kid(r, 't')?.textContent ?? ''))
+        .join('')
+        .split(/[\n\v]/)
+    )
+    .map((t) => t.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+}
+const phType = (sp: Element) => {
+  const ph = kid(kid(kid(sp, 'nvSpPr'), 'nvPr'), 'ph');
+  return ph ? ph.getAttribute('type') ?? 'body' : null;
+};
+
+export async function inspectPptxFile(file: File): Promise<PptxInfo> {
+  const files = await readZip(await file.arrayBuffer());
+  const dec = new TextDecoder();
+  const pres = files.get('ppt/presentation.xml');
+  if (!pres) throw new Error('This file is not a PowerPoint presentation.');
+  const doc = parseXml(dec.decode(pres), 'The presentation');
+  const sz = deep(doc, 'sldSz')[0];
+
+  // Slide order lives in the presentation, not in the file numbers
+  const relBytes = files.get('ppt/_rels/presentation.xml.rels');
+  const targets = new Map<string, string>();
+  if (relBytes) {
+    deep(parseXml(dec.decode(relBytes), 'The presentation'), 'Relationship').forEach((r) => {
+      const t = r.getAttribute('Target') ?? '';
+      targets.set(r.getAttribute('Id') ?? '', t.startsWith('/') ? t.slice(1) : `ppt/${t}`);
     });
+  }
+  const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  let paths = deep(doc, 'sldId')
+    .map((e) => targets.get(e.getAttributeNS(R, 'id') ?? '') ?? '')
+    .filter((p) => files.has(p));
+  if (!paths.length) {
+    const no = (p: string) => Number(p.match(/slide(\d+)/)?.[1] ?? 0);
+    paths = [...files.keys()].filter((k) => /^ppt\/slides\/slide\d+\.xml$/.test(k)).sort((a, b) => no(a) - no(b));
+  }
+  if (!paths.length) throw new Error('This presentation has no slides.');
 
-  const parser = new DOMParser();
-  const slides: PptxSlideSummary[] = slidePaths.map((p, idx) => {
-    const xml = decoder.decode(files.get(p)!);
-    const doc = parser.parseFromString(xml, 'application/xml');
-    const shapes = doc.getElementsByTagNameNS('*', 'sp');
-    const texts = Array.from(doc.getElementsByTagNameNS('*', 't'))
-      .map((t) => t.textContent?.trim() ?? '')
-      .filter(Boolean);
-    return {
-      index: idx + 1,
-      title: texts[0]?.slice(0, 48) || `Slide ${idx + 1}`,
-      shapeCount: shapes.length,
-      xmlPath: p,
-    };
+  const slides = paths.map((p, i): PptxSlideSummary => {
+    const d = parseXml(dec.decode(files.get(p)!), `Slide ${i + 1}`);
+    const sps = deep(d, 'sp');
+    const title = sps.find((sp) => /title/i.test(phType(sp) ?? ''));
+    const first = (title && shapeText(title).join(' ')) || sps.map((sp) => shapeText(sp)[0]).find(Boolean);
+    return { index: i + 1, title: first?.slice(0, 60) || `Slide ${i + 1}`, shapeCount: sps.length + deep(d, 'cxnSp').length, xmlPath: p };
   });
-
-  return { files, slides, slideW, slideH };
+  return { files, slides, slideW: attr(sz, 'cx') || 12192000, slideH: attr(sz, 'cy') || 6858000 };
 }
 
 export function parsePptxSlideToGraph(
@@ -234,504 +99,479 @@ export function parsePptxSlideToGraph(
   slideH: number,
   slideTitle: string
 ): CanvasGraph {
-  const decoder = new TextDecoder();
-  const xml = decoder.decode(files.get(xmlPath)!);
-  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const doc = parseXml(new TextDecoder().decode(files.get(xmlPath)!), 'This slide');
+  const u = 1280 / slideW;
+  const boxes: ShapeBox[] = [];
+  const lines: ShapeLine[] = [];
+  const texts: ShapeText[] = [];
+  type Transform = (x: number, y: number) => { x: number; y: number };
 
-  const scaleX = 1280 / Math.max(1, slideW);
-  const scaleY = 720 / Math.max(1, slideH);
-
-  const containers: NetworkContainer[] = [];
-  const nodes: NetworkNode[] = [];
-  const idMap = new Map<string, string>();
-  const links: NetworkLink[] = [];
-
-  const sps = Array.from(doc.getElementsByTagNameNS('*', 'sp'));
-  sps.forEach((sp, i) => {
-    const cNvPr = sp.getElementsByTagNameNS('*', 'cNvPr')[0];
-    const pptId = cNvPr?.getAttribute('id') ?? `sp-${i}`;
-    const xfrm = sp.getElementsByTagNameNS('*', 'xfrm')[0];
-    const off = xfrm?.getElementsByTagNameNS('*', 'off')[0];
-    const ext = xfrm?.getElementsByTagNameNS('*', 'ext')[0];
-    if (!off || !ext) return;
-
-    const x = Number(off.getAttribute('x') ?? 0) * scaleX;
-    const y = Number(off.getAttribute('y') ?? 0) * scaleY;
-    const w = Number(ext.getAttribute('cx') ?? 0) * scaleX;
-    const h = Number(ext.getAttribute('cy') ?? 0) * scaleY;
-    const text = Array.from(sp.getElementsByTagNameNS('*', 't'))
-      .map((t) => t.textContent?.trim() ?? '')
-      .filter(Boolean)
-      .join(' ')
-      .trim();
-
-    if (w > 220 && h > 160 && w < 1200) {
-      containers.push({
-        id: `ppt-z-${i}`,
-        label: text || `Zone ${i + 1}`,
-        containerType: 'Domain Swimlane',
-        x: Math.round(x),
-        y: Math.round(y),
-        width: Math.round(w),
-        height: Math.round(h),
-        color: '#38bdf8',
-        metadata: {},
-      });
-    } else if (text && w > 28 && h > 18) {
-      const nid = `ppt-n-${Date.now()}-${i}`;
-      nodes.push(buildNodeFromImport(nid, text, x + w / 2 - 56, y + h / 2 - 43));
-      idMap.set(pptId, nid);
+  const hintOf = (nv: Element | undefined): Record<string, unknown> | undefined => {
+    const d = kid(nv, 'cNvPr')?.getAttribute('descr') ?? '';
+    if (!d.startsWith('NetArch:')) return undefined;
+    try {
+      return JSON.parse(d.slice(8)) as Record<string, unknown>;
+    } catch {
+      return undefined; // someone edited the alt text: read it as an ordinary shape
     }
-  });
-
-  // Extract connectors (<p:cxnSp>) via <a:stCxn>/<a:endCxn> or proximity
-  const cxns = Array.from(doc.getElementsByTagNameNS('*', 'cxnSp'));
-  cxns.forEach((cxn, i) => {
-    const st = cxn.getElementsByTagNameNS('*', 'stCxn')[0]?.getAttribute('id');
-    const en = cxn.getElementsByTagNameNS('*', 'endCxn')[0]?.getAttribute('id');
-    let srcId = st ? idMap.get(st) : undefined;
-    let dstId = en ? idMap.get(en) : undefined;
-
-    if (!srcId || !dstId) {
-      const off = cxn.getElementsByTagNameNS('*', 'off')[0];
-      const ext = cxn.getElementsByTagNameNS('*', 'ext')[0];
-      if (off && ext && nodes.length >= 2) {
-        const x1 = Number(off.getAttribute('x') ?? 0) * scaleX;
-        const y1 = Number(off.getAttribute('y') ?? 0) * scaleY;
-        const x2 = x1 + Number(ext.getAttribute('cx') ?? 0) * scaleX;
-        const y2 = y1 + Number(ext.getAttribute('cy') ?? 0) * scaleY;
-        const nearest = (px: number, py: number) =>
-          nodes.reduce<{ id: string; d: number } | null>((best, n) => {
-            const d = Math.hypot(n.x + n.width / 2 - px, n.y + n.height / 2 - py);
-            return !best || d < best.d ? { id: n.id, d } : best;
-          }, null);
-        srcId = nearest(x1, y1)?.id;
-        dstId = nearest(x2, y2)?.id;
-      }
-    }
-
-    if (srcId && dstId && srcId !== dstId) {
-      const src = nodes.find((n) => n.id === srcId)!;
-      const dst = nodes.find((n) => n.id === dstId)!;
-      const [sp, tp] = chooseOptimalPorts(src, dst);
-      const preset = inferInterface(src, dst);
-      links.push({
-        id: `ppt-l-${Date.now()}-${i}`,
-        sourceId: srcId,
-        sourcePort: sp,
-        targetId: dstId,
-        targetPort: tp,
-        interfaceName: preset.name,
-        plane: preset.plane,
-        protocol: preset.protocol,
-        capacity: preset.defaultCapacity,
-        utilizationPct: 30,
-        media: 'Imported',
-        latencyMs: preset.defaultLatencyMs,
-        opticalBudgetDb: 10,
-        distanceKm: 5,
-        mtu: preset.defaultMtu,
-        qos: preset.qos,
-        mefServiceType: 'E-Line',
-        mefCirMbps: 10000,
-        mefEirMbps: 10000,
-        redundancy: '1+1',
-        srcPortName: 'p0',
-        srcIp: '',
-        dstPortName: 'p0',
-        dstIp: '',
-        vlanId: '100',
-        vrf: dst.ipConfig.vrf,
-        routing: 'orthogonal',
-        arrow: 'both',
-        dashed: preset.dashed,
-        notes: 'Imported from PPTX connector.',
-      });
-    }
-  });
-
-  // Fallback: if slide had text boxes but no connectors, arrange nicely in a grid
-  if (nodes.length === 0) {
-    nodes.push(buildNodeFromImport(`ppt-n-empty-1`, 'AMF-01', 260, 220, 'amf'));
-    nodes.push(buildNodeFromImport(`ppt-n-empty-2`, 'UPF-01', 520, 220, 'upf-psa'));
-  }
-
-  return {
-    id: 'root',
-    name: slideTitle || 'Imported PPTX Diagram',
-    containers,
-    nodes,
-    links,
-    annotations: [],
   };
-}
-
-/**
- * Parses NetArch JSON project archive or simple node/link JSON.
- */
-export function parseJsonProject(text: string): {
-  graph: CanvasGraph;
-  fullState?: Partial<ProjectState>;
-} {
-  const parsed = JSON.parse(text);
-  if (parsed.rootGraph && Array.isArray(parsed.rootGraph.nodes)) {
-    return {
-      graph: parsed.rootGraph,
-      fullState: parsed as Partial<ProjectState>,
-    };
-  }
-  if (Array.isArray(parsed.nodes) && Array.isArray(parsed.links)) {
-    return {
-      graph: {
-        id: 'root',
-        name: parsed.name ?? 'Imported JSON Architecture',
-        nodes: parsed.nodes,
-        links: parsed.links,
-        containers: parsed.containers ?? [],
-        annotations: parsed.annotations ?? [],
-      },
-    };
-  }
-  throw new Error('Unrecognized JSON schema. Expected NetArch project JSON with nodes and links.');
-}
-
-/**
- * Parses XML — supports BOTH native NetArch XML (<netarch>) AND Draw.io / diagrams.net (<mxGraphModel>).
- */
-export function parseXmlToGraph(xmlText: string): CanvasGraph {
-  const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
-  const parserErr = doc.getElementsByTagName('parsererror')[0];
-  if (parserErr) throw new Error('Invalid XML syntax.');
-
-  // Native NetArch XML format
-  const netarchRoot = doc.getElementsByTagName('netarch')[0];
-  if (netarchRoot) {
-    const nodes: NetworkNode[] = Array.from(netarchRoot.getElementsByTagName('node')).map((el, i) => {
-      const id = el.getAttribute('id') ?? `xml-n-${i}`;
-      const name = el.getAttribute('name') ?? `Node-${i + 1}`;
-      const type = el.getAttribute('type') ?? classifyTelcoLabel(name);
-      const x = Number(el.getAttribute('x') ?? 100 + i * 160);
-      const y = Number(el.getAttribute('y') ?? 160);
-      const n = buildNodeFromImport(id, name, x, y, type);
-      n.deployment = (el.getAttribute('deployment') as NetworkNode['deployment']) || n.deployment;
-      n.ipConfig.mgmtIp = el.getAttribute('mgmtIp') ?? n.ipConfig.mgmtIp;
-      n.ipConfig.loopbackIp = el.getAttribute('loopbackIp') ?? n.ipConfig.loopbackIp;
-      n.ipConfig.vrf = el.getAttribute('vrf') ?? n.ipConfig.vrf;
-      n.vendor = el.getAttribute('vendor') ?? n.vendor;
-      n.specs.redundancy = (el.getAttribute('redundancy') as NetworkNode['specs']['redundancy']) || n.specs.redundancy;
-      return n;
-    });
-    const containers: NetworkContainer[] = Array.from(netarchRoot.getElementsByTagName('container')).map((el, i) => ({
-      id: el.getAttribute('id') ?? `xml-z-${i}`,
-      label: el.getAttribute('label') ?? `Zone-${i + 1}`,
-      containerType: el.getAttribute('containerType') ?? 'Domain Swimlane',
-      x: Number(el.getAttribute('x') ?? 40),
-      y: Number(el.getAttribute('y') ?? 60),
-      width: Number(el.getAttribute('width') ?? 260),
-      height: Number(el.getAttribute('height') ?? 360),
-      color: el.getAttribute('color') ?? '#38bdf8',
-      metadata: {},
-    }));
-    const links: NetworkLink[] = Array.from(netarchRoot.getElementsByTagName('link'))
-      .map((el, i) => {
-        const sourceId = el.getAttribute('sourceId') ?? '';
-        const targetId = el.getAttribute('targetId') ?? '';
-        const src = nodes.find((n) => n.id === sourceId);
-        const dst = nodes.find((n) => n.id === targetId);
-        if (!src || !dst) return null;
-        const preset = inferInterface(src, dst);
-        return {
-          id: el.getAttribute('id') ?? `xml-l-${i}`,
-          sourceId,
-          sourcePort: (el.getAttribute('sourcePort') as NetworkLink['sourcePort']) || 'E',
-          targetId,
-          targetPort: (el.getAttribute('targetPort') as NetworkLink['targetPort']) || 'W',
-          interfaceName: el.getAttribute('interfaceName') ?? preset.name,
-          plane: (el.getAttribute('plane') as NetworkLink['plane']) || preset.plane,
-          protocol: el.getAttribute('protocol') ?? preset.protocol,
-          capacity: el.getAttribute('capacity') ?? preset.defaultCapacity,
-          utilizationPct: Number(el.getAttribute('utilizationPct') ?? 30),
-          media: el.getAttribute('media') ?? 'SMF-28',
-          latencyMs: Number(el.getAttribute('latencyMs') ?? preset.defaultLatencyMs),
-          opticalBudgetDb: 10,
-          distanceKm: Number(el.getAttribute('distanceKm') ?? 5),
-          mtu: Number(el.getAttribute('mtu') ?? preset.defaultMtu),
-          qos: preset.qos,
-          mefServiceType: 'E-Line',
-          mefCirMbps: 10000,
-          mefEirMbps: 10000,
-          redundancy: '1+1',
-          srcPortName: el.getAttribute('srcPortName') ?? 'et-0/0/1',
-          srcIp: el.getAttribute('srcIp') ?? '',
-          dstPortName: el.getAttribute('dstPortName') ?? 'et-0/0/2',
-          dstIp: el.getAttribute('dstIp') ?? '',
-          vlanId: el.getAttribute('vlanId') ?? '100',
-          vrf: el.getAttribute('vrf') ?? 'VRF_RAN_UP',
-          routing: 'orthogonal' as const,
-          arrow: 'both' as const,
-          dashed: el.getAttribute('dashed') === 'true',
-          notes: '',
-        };
-      })
-      .filter((x): x is NonNullable<typeof x> => x !== null);
-    return {
-      id: 'root',
-      name: netarchRoot.getAttribute('name') ?? 'Imported NetArch XML',
-      containers,
-      nodes,
-      links,
-      annotations: [],
-    };
-  }
-
-  // Draw.io / mxGraphModel format
-  const cells = Array.from(doc.getElementsByTagName('mxCell'));
-  const nodes: NetworkNode[] = [];
-  const containers: NetworkContainer[] = [];
-  const links: NetworkLink[] = [];
-  const idMap = new Map<string, string>();
-
-  for (const cell of cells) {
-    const id = cell.getAttribute('id') ?? '';
-    const value = (cell.getAttribute('value') ?? '').replace(/<[^>]+>/g, ' ').trim();
-    const isVertex = cell.getAttribute('vertex') === '1';
-    const isEdge = cell.getAttribute('edge') === '1';
-    const geom = cell.getElementsByTagName('mxGeometry')[0];
-
-    if (isVertex && geom) {
-      const x = Number(geom.getAttribute('x') ?? 100);
-      const y = Number(geom.getAttribute('y') ?? 100);
-      const w = Number(geom.getAttribute('width') ?? 112);
-      const h = Number(geom.getAttribute('height') ?? 86);
-      if (w >= 200 && h >= 160) {
-        containers.push({
-          id: `dio-z-${id}`,
-          label: value || 'Zone',
-          containerType: 'Domain Swimlane',
-          x,
-          y,
-          width: w,
-          height: h,
-          color: '#38bdf8',
-          metadata: {},
-        });
-      } else {
-        const nid = `dio-n-${id || Date.now()}`;
-        nodes.push(buildNodeFromImport(nid, value || id, x, y));
-        idMap.set(id, nid);
-      }
-    } else if (isEdge) {
-      const s = idMap.get(cell.getAttribute('source') ?? '');
-      const t = idMap.get(cell.getAttribute('target') ?? '');
-      if (s && t) {
-        const src = nodes.find((n) => n.id === s)!;
-        const dst = nodes.find((n) => n.id === t)!;
-        const [sp, tp] = chooseOptimalPorts(src, dst);
-        const preset = inferInterface(src, dst);
-        links.push({
-          id: `dio-l-${id || links.length}`,
-          sourceId: s,
-          sourcePort: sp,
-          targetId: t,
-          targetPort: tp,
-          interfaceName: value || preset.name,
-          plane: preset.plane,
-          protocol: preset.protocol,
-          capacity: preset.defaultCapacity,
-          utilizationPct: 30,
-          media: 'SMF-28',
-          latencyMs: preset.defaultLatencyMs,
-          opticalBudgetDb: 10,
-          distanceKm: 5,
-          mtu: preset.defaultMtu,
-          qos: preset.qos,
-          mefServiceType: 'E-Line',
-          mefCirMbps: 10000,
-          mefEirMbps: 10000,
-          redundancy: '1+1',
-          srcPortName: 'p0',
-          srcIp: '',
-          dstPortName: 'p0',
-          dstIp: '',
-          vlanId: '100',
-          vrf: dst.ipConfig.vrf,
-          routing: 'orthogonal',
-          arrow: 'both',
-          dashed: preset.dashed,
-          notes: 'Imported from Draw.io XML.',
-        });
-      }
-    }
-  }
-
-  return {
-    id: 'root',
-    name: 'Imported Draw.io Diagram',
-    containers,
-    nodes,
-    links,
-    annotations: [],
+  const frame = (el: Element, t: Transform) => {
+    const xf = kid(kid(el, 'spPr') ?? kid(el, 'grpSpPr'), 'xfrm');
+    const off = kid(xf, 'off');
+    const ext = kid(xf, 'ext');
+    if (!xf || !off || !ext) return null;
+    const [ox, oy, w, h] = [attr(off, 'x'), attr(off, 'y'), attr(ext, 'cx'), attr(ext, 'cy')];
+    const turn = (((attr(xf, 'rot') / 60000) % 360) + 360) % 360;
+    return { xf, ox, oy, w, h, turn, a: t(ox, oy), b: t(ox + w, oy + h) };
   };
-}
 
-/**
- * Offline PDF text/image extraction:
- * 1) Attempts to decompress FlateDecode streams & extract BT/ET text strings -> auto-maps Telco nodes.
- * 2) Extracts embedded JPEG (/DCTDecode) raster preview if present so it can load into the Trace Underlay.
- */
-export async function parsePdfOffline(file: File): Promise<{
-  graph: CanvasGraph | null;
-  previewImageDataUrl: string | null;
-  extractedLabels: string[];
-}> {
-  const buffer = await file.arrayBuffer();
-  const bytes = new Uint8Array(buffer);
-  const latin1 = new TextDecoder('latin1').decode(bytes);
-
-  // Check for embedded JPEG stream for trace underlay fallback
-  let previewImageDataUrl: string | null = null;
-  const soi = latin1.indexOf('\xff\xd8\xff');
-  if (soi >= 0) {
-    const eoi = latin1.indexOf('\xff\xd9', soi + 2);
-    if (eoi > soi + 200) {
-      const jpg = bytes.subarray(soi, eoi + 2);
-      let bin = '';
-      for (let i = 0; i < jpg.length; i++) bin += String.fromCharCode(jpg[i]);
-      previewImageDataUrl = `data:image/jpeg;base64,${btoa(bin)}`;
-    }
-  }
-
-  // Extract printable PDF text tokens (uncompressed & FlateDecode streams)
-  const rawChunks: string[] = [latin1];
-  if (typeof DecompressionStream !== 'undefined') {
-    let idx = 0;
-    while (idx < latin1.length && rawChunks.length < 24) {
-      const sStart = latin1.indexOf('stream', idx);
-      if (sStart < 0) break;
-      let dStart = sStart + 6;
-      if (latin1[dStart] === '\r' && latin1[dStart + 1] === '\n') dStart += 2;
-      else if (latin1[dStart] === '\n' || latin1[dStart] === '\r') dStart += 1;
-      const sEnd = latin1.indexOf('endstream', dStart);
-      if (sEnd < 0) break;
-      const streamBytes = bytes.subarray(dStart, sEnd);
-      idx = sEnd + 9;
-      if (streamBytes.length > 8 && streamBytes.length < 300000) {
-        try {
-          const ds = new DecompressionStream('deflate');
-          const w = ds.writable.getWriter();
-          await w.write(new Uint8Array(streamBytes));
-          await w.close();
-          const r = ds.readable.getReader();
-          const parts: Uint8Array[] = [];
-          let total = 0;
-          while (true) {
-            const { done, value } = await r.read();
-            if (done) break;
-            if (value) {
-              parts.push(value);
-              total += value.length;
-            }
-          }
-          const merged = new Uint8Array(total);
-          let off = 0;
-          for (const p of parts) {
-            merged.set(p, off);
-            off += p.length;
-          }
-          rawChunks.push(new TextDecoder('latin1').decode(merged));
-        } catch {
-          // Non-deflate or image stream
+  const walk = (tree: Element, t: Transform) => {
+    for (const el of Array.from(tree.children)) {
+      if (el.localName === 'AlternateContent') {
+        // Choice and Fallback draw the same thing: read one of them
+        const c = kid(el, 'Choice') ?? kid(el, 'Fallback');
+        if (c) walk(c, t);
+      } else if (el.localName === 'grpSp') {
+        const fr = frame(el, t);
+        const ch = kid(fr?.xf, 'chOff');
+        const ce = kid(fr?.xf, 'chExt');
+        if (fr && ch && ce && attr(ce, 'cx') && attr(ce, 'cy')) {
+          const [sx, sy] = [fr.w / attr(ce, 'cx'), fr.h / attr(ce, 'cy')];
+          walk(el, (x, y) => t(fr.ox + (x - attr(ch, 'x')) * sx, fr.oy + (y - attr(ch, 'y')) * sy));
+        } else walk(el, t);
+      } else if (el.localName === 'sp') {
+        const ph = phType(el);
+        if (ph && ph !== 'body' && ph !== 'obj') continue; // title, footer, date and slide number
+        const fr = frame(el, t);
+        if (!fr) continue;
+        const nv = kid(el, 'nvSpPr');
+        const hint = hintOf(nv);
+        const para = shapeText(el);
+        let [x, y, w, h] = [fr.a.x, fr.a.y, fr.b.x - fr.a.x, fr.b.y - fr.a.y];
+        if (Math.abs(fr.turn - 90) < 45 || Math.abs(fr.turn - 270) < 45) [x, y, w, h] = [x + (w - h) / 2, y + (h - w) / 2, h, w];
+        const props = kid(el, 'spPr');
+        const line = kid(props, 'ln');
+        const drawn = !!props && (kids(props, 'solidFill', 'gradFill', 'blipFill', 'pattFill').length > 0 || !!kid(line, 'solidFill'));
+        const isText = kid(nv, 'cNvSpPr')?.getAttribute('txBox') === '1' && !drawn;
+        const geom = kid(props, 'prstGeom')?.getAttribute('prst') ?? '';
+        if (!hint && /^line$|Connector/.test(geom)) {
+          const [fx, fy] = [fr.xf.getAttribute('flipH') === '1', fr.xf.getAttribute('flipV') === '1'];
+          lines.push({ x1: fx ? x + w : x, y1: fy ? y + h : y, x2: fx ? x : x + w, y2: fy ? y : y + h });
+        } else if (isText && !hint) {
+          if (para.length && para.join(' ').length <= 60) texts.push({ x: x + w / 2, y: y + h / 2, text: para.join(' ') });
+        } else {
+          boxes.push({ id: kid(nv, 'cNvPr')?.getAttribute('id') ?? `sp${boxes.length}`, x, y, w, h, lines: para, hint });
         }
+      } else if (el.localName === 'cxnSp') {
+        const fr = frame(el, t);
+        if (!fr) continue;
+        const nv = kid(el, 'nvCxnSpPr');
+        const glue = kid(nv, 'cNvCxnSpPr');
+        // Apply flip and rotation to find where the line really starts and ends
+        const fh = fr.xf.getAttribute('flipH') === '1' ? -1 : 1;
+        const fv = fr.xf.getAttribute('flipV') === '1' ? -1 : 1;
+        const [cx, cy] = [fr.ox + fr.w / 2, fr.oy + fr.h / 2];
+        const th = (fr.turn * Math.PI) / 180;
+        const end = (s: number) => {
+          const [px, py] = [(s * fh * fr.w) / 2, (s * fv * fr.h) / 2];
+          return t(cx + px * Math.cos(th) - py * Math.sin(th), cy + px * Math.sin(th) + py * Math.cos(th));
+        };
+        const [p, q] = [end(-1), end(1)];
+        const ln = kid(kid(el, 'spPr'), 'ln');
+        const [hd, tl] = ['headEnd', 'tailEnd'].map((n) => !['', 'none'].includes(kid(ln, n)?.getAttribute('type') ?? ''));
+        lines.push({
+          x1: p.x,
+          y1: p.y,
+          x2: q.x,
+          y2: q.y,
+          srcId: kid(glue, 'stCxn')?.getAttribute('id') ?? undefined,
+          dstId: kid(glue, 'endCxn')?.getAttribute('id') ?? undefined,
+          hint: hintOf(nv) ?? { arrow: hd === tl ? (hd ? 'both' : 'none') : 'forward' },
+        });
       }
     }
+  };
+  const tree = deep(doc, 'spTree')[0];
+  if (tree) walk(tree, (x, y) => ({ x: x * u, y: y * u }));
+  const g = shapesToGraph({ width: 1280, height: slideH * u, boxes, lines, texts }, slideTitle || 'Imported slide');
+  if (!g.nodes.length) {
+    throw new Error('This slide has no labelled shapes to import. If the diagram is a picture, save it as PNG and import it as a trace image.');
   }
+  return g;
+}
 
-  const labelSet = new Set<string>();
-  const textRx = /\(([^()]{2,40})\)\s*Tj/g;
-  for (const chunk of rawChunks) {
-    let m: RegExpExecArray | null;
-    while ((m = textRx.exec(chunk)) !== null) {
-      const clean = m[1].replace(/\\([()\\])/g, '$1').replace(/[^\x20-\x7e]/g, '').trim();
-      if (clean.length >= 2 && clean.length <= 28 && !/^(page|copyright|figure|table)$/i.test(clean)) {
-        labelSet.add(clean);
-      }
+/* ----------------------------------- PDF ---------------------------------- */
+
+export interface PdfPageResult {
+  index: number;
+  title: string;
+  /** Null when the page holds no diagram that can be read as shapes. */
+  graph: CanvasGraph | null;
+  image: string | null;
+}
+
+const PDF_PAGE_LIMIT = 60;
+
+export async function parsePdfOffline(file: File): Promise<PdfPageResult[]> {
+  const pdf = new PdfFile(new Uint8Array(await file.arrayBuffer()));
+  await pdf.open();
+  const total = pdf.pages().length;
+  if (!total) throw new Error('No pages could be read from this PDF. It may be damaged.');
+  const base = file.name.replace(/\.pdf$/i, '');
+  const out: PdfPageResult[] = [];
+  let failure = '';
+  for (let i = 0; i < Math.min(total, PDF_PAGE_LIMIT); i++) {
+    try {
+      const page = await pdf.read(i);
+      const heading = page.texts.filter((t) => t.text.length > 2).sort((a, b) => a.y - b.y)[0]?.text ?? '';
+      const g = shapesToGraph(page, total > 1 ? `${base} p${i + 1}` : base);
+      // One stray box is a frame or a logo, not a topology
+      const found = g.nodes.length > 1 || g.nodes.some((n) => matchTelcoLabel(n.name));
+      out.push({ index: i + 1, title: heading.slice(0, 60) || `Page ${i + 1}`, graph: found ? g : null, image: page.image });
+    } catch (err) {
+      failure = err instanceof Error ? err.message : 'unreadable page';
     }
   }
+  if (!out.length) throw new Error(`This PDF could not be read (${failure}).`);
+  return out;
+}
 
-  const extractedLabels = Array.from(labelSet).slice(0, 24);
-  if (extractedLabels.length === 0) {
-    return { graph: null, previewImageDataUrl, extractedLabels: [] };
-  }
+/* ----------------------------------- JSON --------------------------------- */
 
-  const nodes: NetworkNode[] = [];
-  const cols = 4;
-  extractedLabels.forEach((lbl, i) => {
-    const col = i % cols;
-    const row = Math.floor(i / cols);
-    nodes.push(buildNodeFromImport(`pdf-n-${Date.now()}-${i}`, lbl, 100 + col * 210, 100 + row * 140));
+type Raw = Record<string, unknown>;
+const isRaw = (v: unknown): v is Raw => !!v && typeof v === 'object' && !Array.isArray(v);
+const list = (v: unknown): Raw[] => (Array.isArray(v) ? v.filter(isRaw) : []);
+
+/** Makes any graph-shaped JSON safe to draw: fills missing fields, drops links without both ends. */
+export function completeGraph(raw: Raw, id = 'root', fallbackName = 'Imported architecture'): CanvasGraph {
+  const used = new Set<string>();
+  const nodes = list(raw.nodes).map((r, i) => {
+    const n = completeNode(r, i);
+    while (used.has(n.id)) n.id += '-2';
+    used.add(n.id);
+    return n;
   });
-
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const byName = new Map(nodes.map((n) => [n.name.toLowerCase(), n]));
+  const find = (...v: unknown[]) => {
+    const k = String(v.find((x) => x !== undefined && x !== null) ?? '');
+    return byId.get(k) ?? byName.get(k.toLowerCase());
+  };
   const links: NetworkLink[] = [];
-  for (let i = 0; i < nodes.length - 1; i++) {
-    const src = nodes[i];
-    const dst = nodes[i + 1];
-    const preset = inferInterface(src, dst);
-    const [sp, tp] = chooseOptimalPorts(src, dst);
-    links.push({
-      id: `pdf-l-${Date.now()}-${i}`,
-      sourceId: src.id,
-      sourcePort: sp,
-      targetId: dst.id,
-      targetPort: tp,
-      interfaceName: preset.name,
-      plane: preset.plane,
-      protocol: preset.protocol,
-      capacity: preset.defaultCapacity,
-      utilizationPct: 30,
-      media: 'Fiber',
-      latencyMs: preset.defaultLatencyMs,
-      opticalBudgetDb: 10,
-      distanceKm: 5,
-      mtu: preset.defaultMtu,
-      qos: preset.qos,
-      mefServiceType: 'E-Line',
-      mefCirMbps: 10000,
-      mefEirMbps: 10000,
-      redundancy: '1+1',
-      srcPortName: 'p0',
-      srcIp: '',
-      dstPortName: 'p0',
-      dstIp: '',
-      vlanId: '100',
-      vrf: dst.ipConfig.vrf,
-      routing: 'orthogonal',
-      arrow: 'both',
-      dashed: preset.dashed,
-      notes: 'Extracted from PDF text stream.',
+  list(raw.links ?? raw.edges).forEach((r, i) => {
+    const s = find(r.sourceId, r.source, r.from);
+    const d = find(r.targetId, r.target, r.to);
+    if (s && d) links.push(buildLinkFromImport(String(r.id ?? `l-${i}`), s, d, { ...r, interfaceName: r.interfaceName ?? r.label ?? r.name }));
+  });
+  const annotations = list(raw.annotations).map((r, i) => {
+    const a: CanvasAnnotation = { id: `ann-${i}`, x: 80, y: 40, text: '', fontSize: 12 };
+    overlay(a, r);
+    if (typeof r.color === 'string') a.color = r.color;
+    if (typeof r.calloutTargetId === 'string') a.calloutTargetId = r.calloutTargetId;
+    return a;
+  });
+  return { id, name: String(raw.name ?? fallbackName), nodes, links, containers: list(raw.containers).map(completeZone), annotations };
+}
+
+/** Project settings that travel with a file, besides its main canvas. */
+export type ProjectRestore = Partial<
+  Pick<ProjectState, 'subCanvases' | 'milestones' | 'viewMode' | 'perspective' | 'visualStyle'>
+> & {
+  metadata?: Partial<ProjectMetadata>;
+  traceUnderlay?: Partial<ProjectState['traceUnderlay']>;
+  conditionalFormatting?: Partial<ProjectState['conditionalFormatting']>;
+};
+
+function metadataFrom(get: (k: string) => unknown): Partial<ProjectMetadata> {
+  const out: Raw = {};
+  for (const k of ['title', 'subtitle', 'projectCode', 'customer', 'author', 'revision', 'date']) {
+    const v = get(k);
+    if (typeof v === 'string') out[k] = v;
+  }
+  const c = get('confidentiality');
+  if (typeof c === 'string' && ['Public', 'Internal', 'Confidential', 'Restricted'].includes(c)) out.confidentiality = c;
+  return out as Partial<ProjectMetadata>;
+}
+
+export function parseJsonProject(text: string): { graph: CanvasGraph; project?: ProjectRestore } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text.replace(/^\ufeff/, ''));
+  } catch {
+    throw new Error('This file is not valid JSON.');
+  }
+  if (isRaw(parsed) && isRaw(parsed.rootGraph) && Array.isArray(parsed.rootGraph.nodes)) {
+    const p = parsed;
+    const subCanvases: Record<string, CanvasGraph> = {};
+    if (isRaw(p.subCanvases)) Object.entries(p.subCanvases).forEach(([k, v]) => isRaw(v) && (subCanvases[k] = completeGraph(v, k)));
+    const project: ProjectRestore = {
+      subCanvases,
+      milestones: list(p.milestones)
+        .filter((m) => isRaw(m.graph))
+        .map((m, i) => ({
+          id: String(m.id ?? `ms-${i}`),
+          name: String(m.name ?? `Version ${i + 1}`),
+          timestamp: String(m.timestamp ?? ''),
+          author: String(m.author ?? ''),
+          summary: String(m.summary ?? ''),
+          graph: completeGraph(m.graph as Raw),
+        })),
+    };
+    const meta = p.metadata;
+    if (isRaw(meta)) project.metadata = metadataFrom((k) => meta[k]);
+    if (isRaw(p.traceUnderlay)) project.traceUnderlay = p.traceUnderlay;
+    if (isRaw(p.conditionalFormatting)) project.conditionalFormatting = p.conditionalFormatting;
+    if (p.viewMode === 'HLD' || p.viewMode === 'LLD') project.viewMode = p.viewMode;
+    if (p.visualStyle === '2d' || p.visualStyle === '2.5d') project.visualStyle = p.visualStyle;
+    const view = (['logical', 'physical', 'planes', 'slices', 'sync'] as const).find((v) => v === p.perspective);
+    if (view) project.perspective = view;
+    return { graph: completeGraph(p.rootGraph as Raw), project };
+  }
+  if (isRaw(parsed) && Array.isArray(parsed.nodes)) return { graph: completeGraph(parsed) };
+  throw new Error('Unrecognised JSON. Expected a NetArch project, or an object with "nodes" and "links".');
+}
+
+/* ------------------------------ XML and Draw.io --------------------------- */
+
+const attrs = (el: Element): Raw => Object.fromEntries(Array.from(el.attributes).map((a) => [a.name, a.value]));
+const jsonAttr = (el: Element, n: string): unknown => {
+  try {
+    return JSON.parse(el.getAttribute(n) ?? 'null');
+  } catch {
+    return null;
+  }
+};
+
+export async function parseXmlToGraph(xmlText: string): Promise<{ graph: CanvasGraph; metadata?: Partial<ProjectMetadata> }> {
+  const doc = parseXml(xmlText.replace(/^\ufeff/, ''), 'This file');
+  const root = doc.getElementsByTagName('netarch')[0];
+  if (!root) return { graph: await parseDrawio(doc) };
+  const all = (tag: string) => Array.from(root.getElementsByTagName(tag));
+  const graph = completeGraph({
+    name: root.getAttribute('name') ?? 'Imported NetArch XML',
+    // Node, IP and hardware fields are flat attributes with distinct names
+    nodes: all('node').map((el) => ({ ...attrs(el), ipConfig: attrs(el), specs: attrs(el), customFields: jsonAttr(el, 'customFields') })),
+    links: all('link').map(attrs),
+    containers: all('container').map((el) => ({ ...attrs(el), metadata: attrs(el) })),
+    annotations: all('annotation').map(attrs),
+  });
+  return { graph, metadata: metadataFrom((k) => root.getAttribute(k)) };
+}
+
+async function parseDrawio(doc: Document): Promise<CanvasGraph> {
+  const diagram = doc.getElementsByTagName('diagram')[0];
+  let model: Element | undefined = (diagram ?? doc).getElementsByTagName('mxGraphModel')[0];
+  if (!model && diagram?.textContent?.trim()) {
+    // Draw.io can store pages compressed: base64, raw deflate, then URL encoding
+    try {
+      const bin = atob(diagram.textContent.trim());
+      const raw = await inflate(Uint8Array.from(bin, (c) => c.charCodeAt(0)), 'deflate-raw');
+      model = parseXml(decodeURIComponent(new TextDecoder().decode(raw)), 'The diagram').documentElement;
+    } catch {
+      throw new Error('The compressed Draw.io page could not be read. In Draw.io, export it as XML without compression.');
+    }
+  }
+  if (!model) throw new Error('No Draw.io or NetArch diagram was found in this XML file.');
+
+  interface Cell {
+    id: string;
+    el: Element;
+    wrap: Element | null;
+    parent: string;
+    text: string[];
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  }
+  const cells = new Map<string, Cell>();
+  for (const el of Array.from(model.getElementsByTagName('mxCell'))) {
+    // Shapes with extra data are wrapped in <object> or <UserObject>, which then hold the id and label
+    const up = el.parentElement;
+    const wrap = up && ['object', 'UserObject'].includes(up.localName) ? up : null;
+    const id = (wrap ?? el).getAttribute('id') ?? `c${cells.size}`;
+    const value = wrap?.getAttribute('label') ?? el.getAttribute('value') ?? '';
+    const html = new DOMParser().parseFromString(value.replace(/<(br|\/div|\/p|\/li)[^>]*>/gi, '\n'), 'text/html');
+    const g = el.getElementsByTagName('mxGeometry')[0];
+    cells.set(id, {
+      id,
+      el,
+      wrap,
+      parent: el.getAttribute('parent') ?? '',
+      text: (html.body.textContent ?? '').split('\n').map((t) => t.replace(/\s+/g, ' ').trim()).filter(Boolean),
+      x: attr(g, 'x'),
+      y: attr(g, 'y'),
+      w: attr(g, 'width'),
+      h: attr(g, 'height'),
     });
   }
-
-  return {
-    graph: {
-      id: 'root',
-      name: file.name.replace(/\.pdf$/i, ''),
-      containers: [],
-      nodes,
-      links,
-      annotations: [
-        {
-          id: `pdf-ann-${Date.now()}`,
-          x: 100,
-          y: 50,
-          text: `Imported from ${file.name} (${nodes.length} detected elements)`,
-          fontSize: 12,
-        },
-      ],
-    },
-    previewImageDataUrl,
-    extractedLabels,
+  const isV = (c?: Cell) => c?.el.getAttribute('vertex') === '1';
+  const isE = (c?: Cell) => c?.el.getAttribute('edge') === '1';
+  const abs = (c: Cell) => {
+    let [x, y] = [c.x, c.y];
+    let p = cells.get(c.parent);
+    for (let i = 0; p && isV(p) && i < 30; i++) {
+      x += p.x;
+      y += p.y;
+      p = cells.get(p.parent);
+    }
+    return { x, y };
   };
+  const vertices = [...cells.values()].filter((c) => isV(c) && !isE(cells.get(c.parent)));
+  const parents = new Set(vertices.map((c) => c.parent));
+  const nodes: NetworkNode[] = [];
+  const zones: CanvasGraph['containers'] = [];
+  const annotations: CanvasAnnotation[] = [];
+  const byCell = new Map<string, NetworkNode>();
+  for (const c of vertices) {
+    const style = c.el.getAttribute('style') ?? '';
+    const p = abs(c);
+    const kind = c.wrap?.getAttribute('netarchKind') ?? '';
+    if (kind === 'zone' || (!kind && (parents.has(c.id) || /swimlane/.test(style) || (c.w >= 200 && c.h >= 160)))) {
+      if (!kind && /(^|;)group(;|$)/.test(style) && !c.text.length) continue;
+      const color = style.match(/strokeColor=(#[0-9a-f]{6})/i)?.[1];
+      zones.push(completeZone({ id: `dio-z-${c.id}`, label: c.text[0] || 'Zone', containerType: c.wrap?.getAttribute('containerType') ?? 'Domain Swimlane', x: p.x, y: p.y, width: c.w || 260, height: c.h || 240, color }, zones.length));
+    } else if (kind === 'note' || /(^|;)text(;|$)/.test(style)) {
+      if (c.text.length) annotations.push({ id: `dio-a-${c.id}`, x: p.x, y: p.y + 12, text: c.text.join('\n'), fontSize: Number(c.wrap?.getAttribute('fontSize')) || 12 });
+    } else {
+      const ip = c.wrap?.getAttribute('mgmtIp') ?? c.text.map((t) => t.match(IPV4)?.[0]).find(Boolean) ?? '';
+      const name = c.text.map((t) => (ip ? t.replace(ip, '') : t).trim()).find(Boolean);
+      if (!name && !kind) continue; // decoration without a label
+      const n = buildNodeFromImport(`dio-n-${c.id}`, name || `Node-${nodes.length + 1}`, p.x + (c.w || 112) / 2 - 56, p.y + (c.h || 86) / 2 - 43, c.wrap?.getAttribute('netarchType') ?? undefined);
+      n.ipConfig.mgmtIp = ip;
+      overlay(n, { deployment: c.wrap?.getAttribute('deployment') || undefined });
+      nodes.push(n);
+      byCell.set(c.id, n);
+    }
+  }
+  nodes.forEach((n) => {
+    const host = zones
+      .filter((z) => n.x + 56 > z.x && n.x + 56 < z.x + z.width && n.y + 43 > z.y && n.y + 43 < z.y + z.height)
+      .sort((a, b) => a.width * a.height - b.width * b.height)[0];
+    if (host) n.zoneId = host.id;
+  });
+
+  // Edges after all shapes: a file may list them in any order
+  const links: NetworkLink[] = [];
+  for (const c of cells.values()) {
+    if (!isE(c)) continue;
+    const s = byCell.get(c.el.getAttribute('source') ?? '');
+    const d = byCell.get(c.el.getAttribute('target') ?? '');
+    if (!s || !d) continue;
+    const child = [...cells.values()].find((k) => k.parent === c.id && k.text.length);
+    const given = c.wrap ? attrs(c.wrap) : {};
+    links.push(buildLinkFromImport(`dio-l-${c.id}`, s, d, { ...given, interfaceName: given.interfaceName ?? c.text[0] ?? child?.text[0] }));
+  }
+  if (!nodes.length && !zones.length) throw new Error('This Draw.io page has no labelled shapes to import.');
+  return { id: 'root', name: diagram?.getAttribute('name') || 'Imported Draw.io Diagram', containers: zones, nodes, links, annotations };
 }
+
+/* ----------------------------------- CSV ---------------------------------- */
+
+/** RFC 4180 reader: quoted fields may hold separators, quotes and line breaks. */
+export function readCsv(text: string): string[][] {
+  const s = text.replace(/^\ufeff/, '');
+  const head = s.split(/\r?\n/, 1)[0];
+  const sep = [',', ';', '\t'].sort((a, b) => head.split(b).length - head.split(a).length)[0];
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cur = '';
+  let quoted = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (quoted) {
+      if (c === '"' && s[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else if (c === '"') quoted = false;
+      else cur += c;
+    } else if (c === '"' && cur.trim() === '') {
+      quoted = true;
+      cur = '';
+    } else if (c === sep) {
+      row.push(cur);
+      cur = '';
+    } else if (c === '\n' || c === '\r') {
+      if (c === '\r' && s[i + 1] === '\n') i++;
+      row.push(cur);
+      rows.push(row);
+      row = [];
+      cur = '';
+    } else cur += c;
+  }
+  row.push(cur);
+  rows.push(row);
+  // A leading apostrophe is how the exporter stops spreadsheets from running text as a formula
+  return rows.map((r) => r.map((v) => v.trim().replace(/^'(?=[=+@])/, ''))).filter((r) => r.some(Boolean));
+}
+
+/** Parses a CSV node inventory or link matrix into a CanvasGraph. */
+export function parseCsvToGraph(csvText: string, fileName: string): CanvasGraph {
+  const rows = readCsv(csvText);
+  if (rows.length < 2) throw new Error('CSV needs a header row and at least one data row.');
+  const headers = rows[0].map((h) => h.toLowerCase());
+  const col = (...tests: RegExp[]) => {
+    for (const t of tests) {
+      const i = headers.findIndex((h) => t.test(h));
+      if (i >= 0) return i;
+    }
+    return -1;
+  };
+  const at = (r: string[], i: number) => (i >= 0 ? r[i] ?? '' : '');
+  const data = rows.slice(1);
+  const nodes: NetworkNode[] = [];
+  const links: NetworkLink[] = [];
+  const place = (i: number): [number, number] => [80 + (i % 5) * 200, 100 + Math.floor(i / 5) * 140];
+  const s = col(/^(source|from)$/, /source|^from/);
+  const t = col(/^(target|destination|to)$/, /target|destination/);
+
+  if (s >= 0 && t >= 0) {
+    const fields: Array<[string, number]> = [
+      ['interfaceName', col(/interface|ref/)], ['capacity', col(/cap|bandwidth|bw/)], ['mtu', col(/mtu/)], ['plane', col(/plane/)],
+      ['protocol', col(/protocol/)], ['latencyMs', col(/latency/)], ['vlanId', col(/vlan/)],
+    ];
+    const known = new Map<string, NetworkNode>();
+    const ensure = (name: string) => {
+      const k = name.toLowerCase();
+      let n = known.get(k);
+      if (!n) {
+        n = buildNodeFromImport(`csv-n-${nodes.length}`, name, ...place(nodes.length));
+        known.set(k, n);
+        nodes.push(n);
+      }
+      return n;
+    };
+    data.forEach((r, i) => {
+      if (!at(r, s) || !at(r, t)) return;
+      const given = Object.fromEntries(fields.filter(([, c]) => at(r, c)).map(([k, c]) => [k, at(r, c)]));
+      links.push(buildLinkFromImport(`csv-l-${i}`, ensure(at(r, s)), ensure(at(r, t)), given));
+    });
+  } else {
+    const cn = Math.max(0, col(/^(hostname|name|node)$/, /name|host/));
+    const ct = col(/^type$/, /type|role/);
+    const pick = (r: string[], spec: Array<[string, number]>) => Object.fromEntries(spec.filter(([, c]) => at(r, c)).map(([k, c]) => [k, at(r, c)]));
+    const top: Array<[string, number]> = [['deployment', col(/^deploy/)], ['vendor', col(/vendor/)], ['standardRef', col(/^standard/)]];
+    const ip: Array<[string, number]> = [
+      ['mgmtIp', col(/mgmt.*ip|management.*ip/, /^ip( address)?$/, /\bip(v4)?\b/)],
+      ['loopbackIp', col(/loopback/)], ['vrf', col(/^vrf/)], ['vlans', col(/^vlan/)], ['sliceSnssai', col(/slice|nssai/)],
+    ];
+    const sp: Array<[string, number]> = [
+      ['capacity', col(/^capacity/)], ['redundancy', col(/^redundancy/)], ['vcpu', col(/vcpu/)], ['ramGb', col(/\bram\b/)], ['unitCostUsd', col(/cost/)],
+    ];
+    data.forEach((r, i) => {
+      const type = at(r, ct);
+      const n = buildNodeFromImport(`csv-n-${i}`, at(r, cn) || `Node-${i + 1}`, ...place(i), ELEMENT_MAP[type] ? type : matchTelcoLabel(type) ?? undefined);
+      overlay(n, pick(r, top));
+      overlay(n.ipConfig, pick(r, ip));
+      overlay(n.specs, pick(r, sp));
+      nodes.push(n);
+    });
+  }
+  if (!nodes.length) throw new Error('No usable rows were found in this CSV.');
+  return { id: 'root', name: fileName.replace(/\.csv$/i, ''), containers: [], nodes, links, annotations: [] };
+}
+
+/* ---------------------------------- Photos -------------------------------- */
 
 /**
  * Offline Canvas2D Photo Auto-Vectorizer: detects rectangular node regions from clean
@@ -814,14 +654,13 @@ export async function autoVectorizePhoto(imageDataUrl: string, fileName: string)
           `vec-n-${Date.now()}-${i}`,
           `Node-${i + 1}`,
           60 + ((b.x1 + b.x2) / 2) * toWorldX - 56,
-          60 + ((b.y1 + b.y2) / 2) * toWorldY - 43,
-          i % 3 === 0 ? 'pe-router' : i % 3 === 1 ? 'amf' : 'gnb'
+          60 + ((b.y1 + b.y2) / 2) * toWorldY - 43
         )
       );
 
       if (nodes.length === 0) {
-        nodes.push(buildNodeFromImport(`vec-n-1`, 'Detected-RAN', 180, 220, 'gnb'));
-        nodes.push(buildNodeFromImport(`vec-n-2`, 'Detected-Core', 440, 220, 'amf'));
+        reject(new Error('No separate boxes were found in this picture. Use it as a trace underlay instead.'));
+        return;
       }
 
       resolve({
@@ -844,111 +683,4 @@ export async function autoVectorizePhoto(imageDataUrl: string, fileName: string)
     img.onerror = () => reject(new Error('Failed to load image for auto-vectorization.'));
     img.src = imageDataUrl;
   });
-}
-
-/**
- * Parses CSV Node Inventory or Link Matrix into a CanvasGraph.
- */
-export function parseCsvToGraph(csvText: string, fileName: string): CanvasGraph {
-  const rows = csvText
-    .split(/\r?\n/)
-    .map((r) => r.trim())
-    .filter(Boolean)
-    .map((r) => r.split(',').map((c) => c.trim().replace(/^"|"$/g, '')));
-  if (rows.length < 2) throw new Error('CSV needs a header row and at least one data row.');
-  const headers = rows[0].map((h) => h.toLowerCase());
-  const dataRows = rows.slice(1);
-
-  const isLinks = headers.some((h) => h.includes('source')) && headers.some((h) => h.includes('target'));
-  const nodes: NetworkNode[] = [];
-  const links: NetworkLink[] = [];
-
-  if (isLinks) {
-    const sIdx = headers.findIndex((h) => h.includes('source'));
-    const tIdx = headers.findIndex((h) => h.includes('target'));
-    const iIdx = headers.findIndex((h) => h.includes('interface') || h.includes('ref'));
-    const cIdx = headers.findIndex((h) => h.includes('cap') || h.includes('bw'));
-    const mIdx = headers.findIndex((h) => h.includes('mtu'));
-
-    const nodeMap = new Map<string, NetworkNode>();
-    const ensure = (name: string) => {
-      const k = name.toLowerCase();
-      if (!nodeMap.has(k)) {
-        const idx = nodeMap.size;
-        const n = buildNodeFromImport(
-          `csv-n-${idx}`,
-          name,
-          80 + (idx % 5) * 200,
-          100 + Math.floor(idx / 5) * 140
-        );
-        nodeMap.set(k, n);
-        nodes.push(n);
-      }
-      return nodeMap.get(k)!;
-    };
-
-    dataRows.forEach((r, idx) => {
-      const s = ensure(r[sIdx] || `Node-A-${idx}`);
-      const t = ensure(r[tIdx] || `Node-B-${idx}`);
-      const preset = inferInterface(s, t);
-      const [sp, tp] = chooseOptimalPorts(s, t);
-      links.push({
-        id: `csv-l-${idx}`,
-        sourceId: s.id,
-        sourcePort: sp,
-        targetId: t.id,
-        targetPort: tp,
-        interfaceName: (iIdx >= 0 ? r[iIdx] : '') || preset.name,
-        plane: preset.plane,
-        protocol: preset.protocol,
-        capacity: (cIdx >= 0 ? r[cIdx] : '') || preset.defaultCapacity,
-        utilizationPct: 30,
-        media: 'Fiber',
-        latencyMs: preset.defaultLatencyMs,
-        opticalBudgetDb: 10,
-        distanceKm: 5,
-        mtu: mIdx >= 0 ? Number(r[mIdx]) || preset.defaultMtu : preset.defaultMtu,
-        qos: preset.qos,
-        mefServiceType: 'E-Line',
-        mefCirMbps: 10000,
-        mefEirMbps: 10000,
-        redundancy: '1+1',
-        srcPortName: 'et-0/0/1',
-        srcIp: '',
-        dstPortName: 'et-0/0/2',
-        dstIp: '',
-        vlanId: '100',
-        vrf: t.ipConfig.vrf,
-        routing: 'orthogonal',
-        arrow: 'both',
-        dashed: preset.dashed,
-        notes: '',
-      });
-    });
-  } else {
-    const nIdx = headers.findIndex((h) => h.includes('name') || h.includes('host'));
-    const tIdx = headers.findIndex((h) => h.includes('type') || h.includes('role'));
-    const ipIdx = headers.findIndex((h) => h.includes('ip'));
-    dataRows.forEach((r, idx) => {
-      const name = (nIdx >= 0 ? r[nIdx] : r[0]) || `Node-${idx + 1}`;
-      const n = buildNodeFromImport(
-        `csv-n-${idx}`,
-        name,
-        80 + (idx % 5) * 200,
-        100 + Math.floor(idx / 5) * 140,
-        tIdx >= 0 ? classifyTelcoLabel(r[tIdx]) : undefined
-      );
-      if (ipIdx >= 0 && r[ipIdx]) n.ipConfig.mgmtIp = r[ipIdx];
-      nodes.push(n);
-    });
-  }
-
-  return {
-    id: 'root',
-    name: fileName.replace(/\.csv$/i, ''),
-    containers: [],
-    nodes,
-    links,
-    annotations: [],
-  };
 }

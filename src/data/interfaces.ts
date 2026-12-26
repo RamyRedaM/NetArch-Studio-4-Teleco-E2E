@@ -311,6 +311,28 @@ export function inferInterface(src: NetworkNode, dst: NetworkNode): InterfacePre
   return PRESET_MAP['eth-100g'];
 }
 
+/**
+ * Resolves a drawn interface label ("N3 GTP-U", "N3/S1-U", "25G eCPRI") to its preset, so the
+ * MTU, latency, plane and protocol follow the interface that is named, not only the node pair.
+ */
+export function presetForName(name: string): InterfacePreset | undefined {
+  const norm = (v: string) => v.trim().toLowerCase();
+  const full = norm(name);
+  if (!full) return undefined;
+  const find = (key: string) =>
+    INTERFACE_PRESETS.find((p) => norm(p.name) === key || p.id === key || norm(p.name).split(/[ /(]/)[0] === key);
+  const exact = INTERFACE_PRESETS.find((p) => norm(p.name) === full || p.id === full);
+  if (exact) return exact;
+  const tokens = full.split(/[\s/()]+/).filter((t) => t.length > 1 && !/^\d+g?$/.test(t));
+  const first = tokens[0];
+  // Generic words are not interface names
+  if (first && /^(n\d+|s\d.*|f1.*|e[12]|x[n2].*|xn.*|a1|o[12].*|r1|nai|open-fh|ecpri|cpri|nnrf|gn|gi|gx|gy|sgi|iub|abis)$/.test(first)) {
+    const hit = find(first);
+    if (hit) return hit;
+  }
+  return tokens.includes('ecpri') ? PRESET_MAP['ecpri'] : undefined;
+}
+
 export function getSuggestedNextHops(
   src: NetworkNode
 ): { elementId: string; label: string; shortCode: string; interfaceName: string }[] {

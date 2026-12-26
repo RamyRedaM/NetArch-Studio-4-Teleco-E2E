@@ -66,6 +66,8 @@ export interface RoutedLink {
   labelY: number;
   start: Point;
   end: Point;
+  /** Corner points of the route (the two ends only, for a curve). */
+  points: Point[];
 }
 
 export function routeLink(
@@ -86,6 +88,7 @@ export function routeLink(
       labelY: (start.y + end.y) / 2 - (parallelIndex % 2 === 0 ? 10 : -12),
       start,
       end,
+      points: [start, end],
     };
   }
 
@@ -108,6 +111,7 @@ export function routeLink(
       labelY: ly - 8,
       start,
       end,
+      points: [start, end],
     };
   }
 
@@ -120,6 +124,7 @@ export function routeLink(
       labelY: busY - 8,
       start,
       end,
+      points: pts,
     };
   }
 
@@ -169,5 +174,6 @@ export function routeLink(
     labelY: labelY + offset,
     start,
     end,
+    points: pts,
   };
 }
