@@ -1,0 +1,116 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: "Plus Jakarta Sans", "Manrope", "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    /* Light Mode — Print-Ready Engineering Blueprint */
+    --bg-canvas: #f4f6f9;
+    --bg-surface: #ffffff;
+    --bg-elevated: #eef2f6;
+    --bg-hover: #e5eaf1;
+    --border-subtle: #d8e0ea;
+    --border-strong: #b8c5d6;
+    --text-primary: #0f172a;
+    --text-secondary: #334155;
+    --text-muted: #64748b;
+    --grid-minor: rgba(100, 116, 139, 0.14);
+    --grid-major: rgba(71, 85, 105, 0.24);
+    --accent: #0284c7;
+    --accent-hover: #0369a1;
+  }
+
+  .dark {
+    /* CAD Dark Mode — Default Studio Surface */
+    --bg-canvas: #0b111c;
+    --bg-surface: #111927;
+    --bg-elevated: #172235;
+    --bg-hover: #1f2d45;
+    --border-subtle: #24334b;
+    --border-strong: #354b6e;
+    --text-primary: #f1f5f9;
+    --text-secondary: #cbd5e1;
+    --text-muted: #8ea0b8;
+    --grid-minor: rgba(148, 163, 184, 0.08);
+    --grid-major: rgba(148, 163, 184, 0.17);
+    --accent: #38bdf8;
+    --accent-hover: #0ea5e9;
+  }
+
+  html, body, #root {
+    height: 100%;
+    width: 100%;
+    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+  }
+}
+
+.font-mono-tab {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle custom scrollbars matching CAD surfaces */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.48);
+}
+
+/* Flow simulator animated dashes */
+@keyframes flowPulse {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-flow-pulse {
+  animation: flowPulse 1.1s linear infinite;
+}
+
+@keyframes mtuPulse {
+  0%, 100% { stroke-opacity: 1; }
+  50% { stroke-opacity: 0.45; }
+}
+
+.animate-mtu-warn {
+  animation: mtuPulse 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-flow-pulse,
+  .animate-mtu-warn {
+    animation: none;
+  }
+}
+
+/* Print-ready stylesheet for offline PDF fallback printing */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body, html, #root {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    overflow: visible !important;
+  }
+}

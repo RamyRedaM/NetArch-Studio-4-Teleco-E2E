@@ -1,0 +1,456 @@
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  FileCode2,
+  FileImage,
+  FileJson,
+  FileSpreadsheet,
+  FileText,
+  Globe,
+  Image as ImageIcon,
+  Presentation,
+  Search,
+  Sparkles,
+  Upload,
+  X,
+  Copy,
+} from 'lucide-react';
+import { ArchitectureTemplate, CanvasGraph, ElementDefinition } from '../types/network';
+import { ELEMENT_LIBRARY } from '../data/library';
+import {
+  autoVectorizePhoto,
+  inspectPptxFile,
+  parseCsvToGraph,
+  parseJsonProject,
+  parsePdfOffline,
+  parsePptxSlideToGraph,
+  parseXmlToGraph,
+  PptxSlideSummary,
+} from '../io/importers';
+import { applyDslToGraph } from '../engine/workflows';
+
+export const TemplatesModal: React.FC<{
+  templates: ArchitectureTemplate[];
+  onClose: () => void;
+  onLoad: (tpl: ArchitectureTemplate, mode: 'replace' | 'merge') => void;
+  onStartBlank: () => void;
+}> = ({ templates, onClose, onLoad, onStartBlank }) => {
+  const [q, setQ] = useState('');
+  const filtered = useMemo(
+    () =>
+      templates.filter(
+        (t) =>
+          !q.trim() ||
+          `${t.name} ${t.domain} ${t.description} ${t.standards.join(' ')}`
+            .toLowerCase()
+            .includes(q.toLowerCase())
+      ),
+    [templates, q]
+  );
+
+  return (
+    <ModalShell title="Architecture Templates (18 E2E Blueprints)" onClose={onClose} wide>
+      <div className="flex items-center justify-between gap-3 mb-4">
+        <div className="relative flex-1 max-w-md">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Filter by 5G, Open RAN, VoNR, AI-RAN, 6G, IP/MPLS, MEF..."
+            className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0b111c] border border-slate-200 dark:border-[#24334b] focus:outline-none focus:border-sky-500"
+          />
+        </div>
+        <button
+          onClick={() => {
+            onStartBlank();
+            onClose();
+          }}
+          className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-[#354b6e] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1f2d45]"
+        >
+          Blank Canvas
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[60vh] overflow-y-auto pr-1">
+        {filtered.map((t) => (
+          <div
+            key={t.id}
+            className="p-3.5 rounded-xl border border-slate-200 dark:border-[#24334b] bg-slate-50/70 dark:bg-[#0b111c]/60 flex flex-col justify-between gap-3"
+          >
+            <div>
+              <div className="text-[11px] text-sky-600 dark:text-sky-400 font-medium">{t.domain}</div>
+              <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5">{t.name}</div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{t.description}</p>
+              <div className="text-[10.5px] font-mono-tab text-slate-500 dark:text-slate-400 mt-2">
+                {t.graph.nodes.length} nodes · {t.graph.links.length} links · {t.standards.slice(0, 3).join(', ')}
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => { onLoad(t, 'replace'); onClose(); }}
+                className="flex-1 py-1.5 rounded-md bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold"
+              >
+                Replace Canvas
+              </button>
+              <button
+                onClick={() => { onLoad(t, 'merge'); onClose(); }}
+                className="px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-[#354b6e] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1f2d45] text-xs font-medium"
+              >
+                Merge
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </ModalShell>
+  );
+};
+
+export const ImportModal: React.FC<{
+  currentGraph: CanvasGraph;
+  onClose: () => void;
+  onImportGraph: (g: CanvasGraph, mode: 'replace' | 'merge', msg: string) => void;
+  onLoadTraceImage: (dataUrl: string, fileName: string) => void;
+}> = ({ currentGraph, onClose, onImportGraph, onLoadTraceImage }) => {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [status, setStatus] = useState<string>('');
+  const [error, setError] = useState<string>('');
+  const [mergeMode, setMergeMode] = useState<'replace' | 'merge'>('replace');
+
+  // Pending PPTX slide selection state
+  const [pptxPending, setPptxPending] = useState<{
+    files: Map<string, Uint8Array>;
+    slides: PptxSlideSummary[];
+    slideW: number;
+    slideH: number;
+  } | null>(null);
+
+  // Pending Photo choice state
+  const [photoPending, setPhotoPending] = useState<{ dataUrl: string; fileName: string } | null>(null);
+
+  const handleFile = async (file: File) => {
+    setError('');
+    setStatus(`Reading ${file.name}...`);
+    const ext = file.name.toLowerCase().split('.').pop() ?? '';
+
+    try {
+      if (ext === 'json') {
+        const text = await file.text();
+        const { graph } = parseJsonProject(text);
+        onImportGraph(graph, mergeMode, `Imported ${graph.nodes.length} nodes from ${file.name}`);
+        onClose();
+      } else if (ext === 'xml' || ext === 'drawio') {
+        const text = await file.text();
+        const graph = parseXmlToGraph(text);
+        onImportGraph(graph, mergeMode, `Imported ${graph.nodes.length} nodes from XML (${file.name})`);
+        onClose();
+      } else if (ext === 'csv') {
+        const text = await file.text();
+        const graph = parseCsvToGraph(text, file.name);
+        onImportGraph(graph, mergeMode, `Imported ${graph.nodes.length} nodes & ${graph.links.length} links from CSV`);
+        onClose();
+      } else if (ext === 'dsl' || ext === 'txt') {
+        const text = await file.text();
+        const graph = applyDslToGraph(text, currentGraph);
+        onImportGraph(graph, 'replace', `Applied DSL from ${file.name}`);
+        onClose();
+      } else if (ext === 'pptx') {
+        const info = await inspectPptxFile(file);
+        if (info.slides.length === 1) {
+          const g = parsePptxSlideToGraph(info.files, info.slides[0].xmlPath, info.slideW, info.slideH, info.slides[0].title);
+          onImportGraph(g, mergeMode, `Imported PPTX slide (${g.nodes.length} elements)`);
+          onClose();
+        } else {
+          setPptxPending(info);
+          setStatus(`Found ${info.slides.length} slides. Pick a slide to import.`);
+        }
+      } else if (ext === 'pdf') {
+        const res = await parsePdfOffline(file);
+        if (res.previewImageDataUrl && !res.graph) {
+          onLoadTraceImage(res.previewImageDataUrl, file.name);
+          onClose();
+        } else if (res.graph) {
+          if (res.previewImageDataUrl) onLoadTraceImage(res.previewImageDataUrl, file.name);
+          onImportGraph(res.graph, mergeMode, `Extracted ${res.graph.nodes.length} elements from PDF (${file.name})`);
+          onClose();
+        } else {
+          setError('No vector text or embedded JPEG preview was detected in this PDF. Try exporting the PDF page as PNG and importing it into the Trace Layer.');
+          setStatus('');
+        }
+      } else if (['png', 'jpg', 'jpeg', 'webp', 'svg'].includes(ext)) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          setPhotoPending({ dataUrl: reader.result as string, fileName: file.name });
+          setStatus('Choose how to import this photo:');
+        };
+        reader.readAsDataURL(file);
+      } else {
+        setError(`Unsupported file extension ".${ext}". Supported: PPTX, PDF, JSON, XML, Draw.io, CSV, DSL, PNG, JPG, WebP, SVG.`);
+        setStatus('');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to parse file.');
+      setStatus('');
+    }
+  };
+
+  return (
+    <ModalShell title="Offline Multi-Format Import (PDF · PPTX · XML · JSON · Photos)" onClose={onClose}>
+      <div className="space-y-4">
+        <div className="flex items-center justify-between text-xs">
+          <span className="text-slate-500 dark:text-slate-400">All parsing runs 100% locally in your browser.</span>
+          <div className="flex items-center gap-1 bg-slate-100 dark:bg-[#0b111c] p-0.5 rounded-md">
+            <button onClick={() => setMergeMode('replace')} className={`px-2 py-0.5 rounded text-[11px] font-medium ${mergeMode === 'replace' ? 'bg-sky-600 text-white' : 'text-slate-500'}`}>Replace</button>
+            <button onClick={() => setMergeMode('merge')} className={`px-2 py-0.5 rounded text-[11px] font-medium ${mergeMode === 'merge' ? 'bg-sky-600 text-white' : 'text-slate-500'}`}>Merge</button>
+          </div>
+        </div>
+
+        {/* File Dropzone */}
+        <div
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            const f = e.dataTransfer.files?.[0];
+            if (f) handleFile(f);
+          }}
+          onClick={() => fileRef.current?.click()}
+          className="border-2 border-dashed border-slate-300 dark:border-[#354b6e] hover:border-sky-500 rounded-xl p-8 text-center cursor-pointer transition-colors bg-slate-50/70 dark:bg-[#0b111c]/60"
+        >
+          <Upload className="w-7 h-7 text-sky-500 mx-auto mb-2" />
+          <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">Drop a project file or click to browse</div>
+          <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono-tab">
+            .pptx · .pdf · .json · .xml · .drawio · .csv · .dsl · .png · .jpg · .jpeg · .webp
+          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            className="hidden"
+            accept=".pptx,.pdf,.json,.xml,.drawio,.csv,.dsl,.txt,.png,.jpg,.jpeg,.webp,.svg"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) handleFile(f);
+            }}
+          />
+        </div>
+
+        {/* PPTX Multi-Slide Picker */}
+        {pptxPending && (
+          <div className="space-y-2 border-t border-slate-200 dark:border-[#24334b] pt-3">
+            <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">Select PPTX Slide to Import</div>
+            <div className="space-y-1.5 max-h-48 overflow-y-auto">
+              {pptxPending.slides.map((sl) => (
+                <button
+                  key={sl.xmlPath}
+                  onClick={() => {
+                    const g = parsePptxSlideToGraph(pptxPending.files, sl.xmlPath, pptxPending.slideW, pptxPending.slideH, sl.title);
+                    onImportGraph(g, mergeMode, `Imported PPTX Slide ${sl.index} (${g.nodes.length} elements)`);
+                    onClose();
+                  }}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#24334b] hover:border-sky-500 flex items-center justify-between text-xs text-left"
+                >
+                  <span className="font-medium truncate">Slide {sl.index}: {sl.title}</span>
+                  <span className="font-mono-tab text-[11px] text-slate-500">{sl.shapeCount} shapes</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Photo Import Mode Picker */}
+        {photoPending && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-slate-200 dark:border-[#24334b] pt-3">
+            <button
+              onClick={() => {
+                onLoadTraceImage(photoPending.dataUrl, photoPending.fileName);
+                onClose();
+              }}
+              className="p-3.5 text-left rounded-xl border border-slate-200 dark:border-[#24334b] hover:border-sky-500 bg-slate-50 dark:bg-[#0b111c]"
+            >
+              <ImageIcon className="w-5 h-5 text-sky-500 mb-1.5" />
+              <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">Calibrated Trace Underlay</div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Places photo behind canvas so you can trace with standard SVG icons.</p>
+            </button>
+            <button
+              onClick={async () => {
+                setStatus('Vectorizing image offline...');
+                onLoadTraceImage(photoPending.dataUrl, photoPending.fileName);
+                const g = await autoVectorizePhoto(photoPending.dataUrl, photoPending.fileName);
+                onImportGraph(g, mergeMode, `Auto-vectorized ${g.nodes.length} nodes from ${photoPending.fileName}`);
+                onClose();
+              }}
+              className="p-3.5 text-left rounded-xl border border-slate-200 dark:border-[#24334b] hover:border-emerald-500 bg-slate-50 dark:bg-[#0b111c]"
+            >
+              <Sparkles className="w-5 h-5 text-emerald-500 mb-1.5" />
+              <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">Auto-Vectorize Regions</div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Detects diagram boxes with Canvas2D and places editable elements on top.</p>
+            </button>
+          </div>
+        )}
+
+        {status && <div className="text-xs text-sky-600 dark:text-sky-400">{status}</div>}
+        {error && <div className="text-xs text-red-500">{error}</div>}
+      </div>
+    </ModalShell>
+  );
+};
+
+export const ExportModal: React.FC<{
+  onClose: () => void;
+  onExport: (fmt: 'pdf' | 'pptx' | 'json' | 'xml' | 'drawio' | 'png' | 'png4x' | 'jpeg' | 'svg' | 'csv' | 'md' | 'html' | 'clipboard') => void;
+}> = ({ onClose, onExport }) => {
+  const cards: Array<{ fmt: Parameters<typeof onExport>[0]; title: string; sub: string; icon: React.ReactNode }> = [
+    { fmt: 'pptx', title: 'PowerPoint (.pptx)', sub: 'Cover + HLD + LLD + editable table', icon: <Presentation className="w-5 h-5 text-orange-500" /> },
+    { fmt: 'pdf', title: 'Multi-Page PDF (.pdf)', sub: 'A4 Landscape HLD, LLD & Standards Audit', icon: <FileText className="w-5 h-5 text-red-500" /> },
+    { fmt: 'xml', title: 'NetArch XML (.xml)', sub: 'Lossless telecom topology XML', icon: <FileCode2 className="w-5 h-5 text-sky-500" /> },
+    { fmt: 'drawio', title: 'Draw.io XML (.drawio.xml)', sub: 'Round-trip diagrams.net format', icon: <FileCode2 className="w-5 h-5 text-indigo-400" /> },
+    { fmt: 'json', title: 'Project Archive (.json)', sub: 'Full state, sub-canvases & milestones', icon: <FileJson className="w-5 h-5 text-emerald-500" /> },
+    { fmt: 'html', title: 'Standalone Offline HTML', sub: 'Single-file interactive HLD/LLD viewer', icon: <Globe className="w-5 h-5 text-sky-400" /> },
+    { fmt: 'png', title: 'PNG Image (2× HD)', sub: 'Crisp raster for docs & slides', icon: <FileImage className="w-5 h-5 text-pink-500" /> },
+    { fmt: 'png4x', title: 'PNG Print (4× 600 DPI)', sub: 'A3 poster engineering resolution', icon: <FileImage className="w-5 h-5 text-rose-500" /> },
+    { fmt: 'jpeg', title: 'JPEG Photo (.jpg)', sub: 'Light-background compact photo', icon: <ImageIcon className="w-5 h-5 text-amber-500" /> },
+    { fmt: 'clipboard', title: 'Copy PNG to Clipboard', sub: 'Instant paste (Ctrl+Shift+C)', icon: <Copy className="w-5 h-5 text-slate-400" /> },
+    { fmt: 'svg', title: 'Vector SVG (.svg)', sub: 'Clean scalable engineering vector', icon: <FileImage className="w-5 h-5 text-teal-500" /> },
+    { fmt: 'csv', title: 'CSV IP Plan & BOM', sub: 'Excel & NetBox importable', icon: <FileSpreadsheet className="w-5 h-5 text-emerald-400" /> },
+    { fmt: 'md', title: 'Markdown LLD Report', sub: 'Git & Confluence documentation', icon: <FileText className="w-5 h-5 text-slate-400" /> },
+  ];
+
+  return (
+    <ModalShell title="Offline Export Suite" onClose={onClose} wide>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        {cards.map((c) => (
+          <button
+            key={c.fmt}
+            onClick={() => { onExport(c.fmt); onClose(); }}
+            className="p-3 rounded-xl border border-slate-200 dark:border-[#24334b] hover:border-sky-500 bg-slate-50/70 dark:bg-[#0b111c]/60 flex items-start gap-3 text-left transition-colors"
+          >
+            <span className="mt-0.5 shrink-0">{c.icon}</span>
+            <span className="min-w-0">
+              <span className="block text-xs font-semibold text-slate-900 dark:text-slate-100">{c.title}</span>
+              <span className="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{c.sub}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </ModalShell>
+  );
+};
+
+export const CommandPalette: React.FC<{
+  onClose: () => void;
+  onInsertElement: (el: ElementDefinition) => void;
+  onAction: (action: string) => void;
+}> = ({ onClose, onInsertElement, onAction }) => {
+  const [q, setQ] = useState('');
+  const quickActions = [
+    { id: 'hld', label: 'Switch to HLD View' },
+    { id: 'lld', label: 'Switch to LLD View' },
+    { id: 'validate', label: 'Open Standards Validation Panel' },
+    { id: 'ipam', label: 'Run Auto-IPAM CIDR Planner' },
+    { id: 'layout', label: 'Arrange by E2E 6-Column Auto-Layout' },
+    { id: 'export-pptx', label: 'Export PowerPoint (.pptx)' },
+    { id: 'export-pdf', label: 'Export Multi-Page PDF (.pdf)' },
+    { id: 'export-xml', label: 'Export XML (.netarch.xml)' },
+    { id: 'export-json', label: 'Export Project JSON (.netarch.json)' },
+  ].filter((a) => !q || a.label.toLowerCase().includes(q.toLowerCase()));
+
+  const matchingEls = ELEMENT_LIBRARY.filter(
+    (e) =>
+      !q ||
+      `${e.label} ${e.shortCode} ${e.standardRef} ${e.aliases.join(' ')}`
+        .toLowerCase()
+        .includes(q.toLowerCase())
+  ).slice(0, 12);
+
+  return (
+    <ModalShell title="Quick Insert & Command Palette (Ctrl+K or /)" onClose={onClose}>
+      <input
+        autoFocus
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder="Type element (AMF, gNB, O-DU, P-CSCF, PTP) or command..."
+        className="w-full px-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-[#0b111c] border border-slate-200 dark:border-[#24334b] focus:outline-none focus:border-sky-500 mb-3"
+      />
+      <div className="max-h-72 overflow-y-auto space-y-2">
+        {matchingEls.length > 0 && (
+          <div>
+            <div className="text-[10.5px] font-semibold text-slate-500 px-2 mb-1">Insert Element</div>
+            {matchingEls.map((el) => (
+              <button
+                key={el.id}
+                onClick={() => { onInsertElement(el); onClose(); }}
+                className="w-full px-2.5 py-1.5 rounded-md flex items-center justify-between text-xs hover:bg-slate-100 dark:hover:bg-[#1f2d45]"
+              >
+                <span className="font-medium text-slate-800 dark:text-slate-100">{el.label}</span>
+                <span className="font-mono-tab text-[11px] text-slate-500">{el.standardRef}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {quickActions.length > 0 && (
+          <div>
+            <div className="text-[10.5px] font-semibold text-slate-500 px-2 mb-1">Actions</div>
+            {quickActions.map((a) => (
+              <button
+                key={a.id}
+                onClick={() => { onAction(a.id); onClose(); }}
+                className="w-full px-2.5 py-1.5 rounded-md text-left text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1f2d45]"
+              >
+                {a.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </ModalShell>
+  );
+};
+
+export const ShortcutsModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
+  <ModalShell title="Keyboard Shortcuts" onClose={onClose}>
+    <div className="grid grid-cols-2 gap-2 text-xs">
+      {[
+        ['/', 'Quick insert element'],
+        ['Ctrl/Cmd + K', 'Command palette'],
+        ['V / H / L / Z / T', 'Select / Pan / Connect / Zone / Note'],
+        ['[ / ]', 'Toggle Library / Inspector'],
+        ['Ctrl/Cmd + Z / Y', 'Undo / Redo'],
+        ['Ctrl/Cmd + D', 'Duplicate selected node'],
+        ['Delete / Backspace', 'Delete selected item'],
+        ['Alt + Click node', 'Focus / Isolate connected path'],
+        ['Ctrl/Cmd + Shift + C', 'Copy 2× PNG to clipboard'],
+        ['Double-click label', 'Inline rename'],
+        ['Double-click DC zone', 'Drill down to LLD sub-canvas'],
+        ['?', 'Open shortcuts help'],
+      ].map(([k, v]) => (
+        <div key={k} className="flex items-center justify-between py-1.5 px-2 rounded bg-slate-50 dark:bg-[#0b111c] border border-slate-200/70 dark:border-[#24334b]">
+          <span className="text-slate-600 dark:text-slate-300">{v}</span>
+          <kbd className="font-mono-tab text-[10.5px] font-semibold text-sky-600 dark:text-sky-400">{k}</kbd>
+        </div>
+      ))}
+    </div>
+  </ModalShell>
+);
+
+const ModalShell: React.FC<{
+  title: string;
+  onClose: () => void;
+  wide?: boolean;
+  children: React.ReactNode;
+}> = ({ title, onClose, wide, children }) => (
+  <div
+    className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
+    onMouseDown={onClose}
+  >
+    <div
+      onMouseDown={(e) => e.stopPropagation()}
+      className={`w-full ${wide ? 'max-w-4xl' : 'max-w-lg'} rounded-2xl bg-white dark:bg-[#111927] border border-slate-200 dark:border-[#354b6e] shadow-2xl overflow-hidden`}
+    >
+      <div className="px-5 py-3.5 border-b border-slate-200 dark:border-[#24334b] flex items-center justify-between">
+        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
+        <button onClick={onClose} className="p-1 rounded text-slate-500 hover:bg-slate-100 dark:hover:bg-[#1f2d45]">
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+      <div className="p-5">{children}</div>
+    </div>
+  </div>
+);

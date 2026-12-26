@@ -1,0 +1,675 @@
+# NetArch Studio Pro — World-Class Offline Telecom, IP & Cloud HLD/LLD Diagramming Tool (Reconstructed Claude Prompt Pack v2)
+
+> **Status**: Planning & Specification Phase — Import into Claude when ready to build
+> **Target Platform**: Claude (Claude Code / Claude Projects / Claude Artifacts)
+> **Configured Primary Workflow**: Claude Code (Multi-File + Portable Offline Bundle)
+> **Default Studio Theme**: CAD Dark Mode (with Print-Ready Light Mode Toggle)
+> **UX Philosophy**: 10-Second Self-Explanatory Progressive Disclosure (benchmarked across 14 leading web diagramming tools) + 100% Universal Drag-and-Drop
+> **Runtime Guarantee**: 100% Offline HTML5 / CSS3 / ES6+ Browser Application (zero mandatory external CDNs)
+> **Standards Compliance Scope**: 3GPP (Rel-8–20), AI-RAN Alliance, O-RAN Alliance, Cloud-RAN, vRAN, AnyRAN, ITU-T / ITU-R (IMT-2030), ETSI (NFV & MEC), IEEE (802.1CM / 802.1Qbu / 1588v2 / 802.3), IETF, and MEF 3.0
+> **Offline I/O Interoperability**: Import & Export **PPTX**, **PNG / JPG Photos**, **PDF**, **SVG**, **Draw.io (.drawio)**, **CSV**, **Architecture DSL**, **Markdown LLD**, and **JSON**
+
+---
+
+## Competitive Benchmark Matrix: Best-in-Class Features Synthesized from 14 Web Tools
+
+| Benchmarked Web Tool | Category | Standout UX / Architecture Features | How NetArch Studio Pro Adopts It (100% Offline) |
+| :--- | :--- | :--- | :--- |
+| **draw.io (diagrams.net)** | Offline-First Diagrammer | 100% local/offline privacy, custom Scratchpad stencils, rigid grid snap, container nesting, native XML portability. | Zero-CDN offline HTML5 architecture, personal reusable Scratchpad palette, precision grid snap, and .drawio round-trip I/O. |
+| **Lucidchart** | Enterprise Canvas | CSV Data Linking to shapes, Conditional Formatting rules, polished executive presentation mode, inline review notes. | Bi-directional CSV/table data binding, automated Conditional Formatting (flag SPOF/MTU/Swap visually), and clean HLD Presentation Mode. |
+| **FigJam & Miro** | Intuitive Infinite Canvas | Progressive disclosure (clean canvas first), 4-side hover quick-connect (+) dots, floating contextual mini-toolbar, slash (/) insert, focus isolation. | Slim 48px top bar, bottom-center floating tool dock, floating mini-bar over selected nodes, hover (+) quick-connect/spawn, and 1-hop Focus Mode. |
+| **Excalidraw** | Zero-Friction Sketching | Instant no-login blank/template canvas, effortless Space+Drag pan, 1-click Copy-as-PNG to clipboard. | Zero-friction onboarding card on empty canvas, 60fps cursor-anchored zoom/pan, and Ctrl+Shift+C instant clipboard PNG copy. |
+| **IcePanel** | Model-Driven C4 Architecture | Single underlying model with hierarchical zoom drill-down (Context -> Container -> Component) preventing documentation drift. | Canonical single-source graph with HLD -> LLD double-click drill-down sub-canvases and breadcrumb trail. |
+| **Ilograph** | Multi-Perspective Topology | View the exact same architecture from multiple perspectives (Logical, Physical, Routing, Security) without redrawing. | One-click Perspective Switcher: Logical E2E, Physical Site/DC, Control vs User Plane, Slice/VRF, and Timing/Sync Chain. |
+| **Cloudcraft & Holori** | Cloud Visualizer & Sizing | Optional 2.5D isometric visuals, live BOM / compute / cost estimator updated in real time as you drag elements. | Optional 2D Engineering vs 2.5D Isometric view toggle plus live Hardware, vCPU/RAM/GPU, Optics & Cost BOM rollup. |
+| **Creately** | Database-Backed Visuals | Flip seamlessly between visual topology canvas and full editable spreadsheet data tables linked to every shape. | Live visual-to-database sync: inline edits in IP Plan or Link Matrix tables update canvas badges and links immediately. |
+| **SmartDraw** | Automated Layout Engine | Intelligent auto-spacing when adding/removing nodes and one-click next-hop insertion without manual realignment. | Smart Next-Hop (+) Quick-Add menu suggesting standards-valid neighbor nodes (e.g., gNB -> AMF/UPF/CSG) with auto-spacing. |
+| **Eraser.io & Terrastruct (D2)** | Diagram-as-Code | Live text DSL synchronized with visual canvas for fast engineering iteration and Git diffability. | Optional split-pane Architecture DSL synced bi-directionally with drag-and-drop canvas edits. |
+| **NetBox (IPAM / DCIM)** | Network Source of Truth | Hierarchical IPAM CIDR prefix tree, interface-to-port cable matrix, and 42U physical rack elevation tracking. | Built-in Auto-IPAM CIDR prefix tree, port-level cable LLD matrix, and optional 42U Rack Elevation companion view. |
+| **Brainboard** | Guardrailed Architecture | Visual guardrails during drag-and-drop that highlight valid/invalid zone placement and compliance before deployment. | Live drag-time compatibility hints (e.g., CNF -> O-Cloud/K8s, O-RU -> O-DU 7.2x) paired with 10-SDO automated compliance & 1-click Auto-Fix. |
+| **EdrawMax, Gliffy & CloudSkew** | Templates, Photo Import & Lean UI | Photo-to-diagram conversion, visual version diff history, and customizable icon drawer filtering to eliminate sidebar clutter. | Offline PNG/Photo Trace + Auto-Vectorizer, built-in Version Milestones visual diff, and 1-click Domain Stencil Filter tabs. |
+
+---
+
+## Section 0: Competitive Web-Tool Benchmark & Feature Synthesis (14 Leaders)
+
+*Documents the best UX, modeling, and automation features synthesized from draw.io, Lucidchart, FigJam, Miro, Excalidraw, IcePanel, Ilograph, Cloudcraft, Holori, Creately, SmartDraw, Eraser.io, Terrastruct (D2), NetBox, Brainboard, EdrawMax, Gliffy, and CloudSkew.*
+
+> **Usage**: Provides Claude with clear UX reference models so every interaction matches industry-leading usability.
+
+```text
+COMPETITIVE UX & CAPABILITY SYNTHESIS (DESIGN BENCHMARKS FOR CLAUDE)
+
+NetArch Studio Pro MUST combine the highest-value, lowest-friction capabilities from the world's best web-based network & architecture tools — delivered 100% OFFLINE in HTML5:
+
+1. From FigJam, Miro & Excalidraw (Zero-Friction, Self-Explanatory Canvas):
+   - Progressive Disclosure: Keep >70% of the screen pure canvas; hide secondary complexity behind contextual floating menus and collapsible drawers.
+   - Zero-Friction Start: Opening index.html immediately shows 3 crystal-clear starting cards on a live canvas (Pick from 18 E2E Templates / Import PPTX, PNG or PDF / Drag Your First Element) — zero clutter, zero login.
+   - Hover Quick-Connect (+) Handles on all 4 sides of every node + Floating Contextual Mini-Toolbar directly above selected elements (Fitts's Law).
+   - Focus Mode / Isolate Connected Path (dim unrelated nodes to 20% to trace 1-hop or E2E flows cleanly) + Slash (/) / Ctrl+K quick element insert + Ctrl+Shift+C instant Copy-as-PNG.
+
+2. From draw.io (diagrams.net) & CloudSkew (Offline Precision & Clean Stencils):
+   - 100% offline local-first architecture (zero mandatory cloud/CDN).
+   - Domain-filtered Left Stencil Dock (All | RAN/O-RAN/6G | Core/IMS | IP/Optical/MEF | Cloud/AI) so users never wade through irrelevant icons.
+   - Personal Reusable Scratchpad: drag any pre-configured node (with your custom IPs/vendor specs) into your Scratchpad to reuse across diagrams.
+
+3. From IcePanel & Ilograph (Single Model, Multi-Level & Multi-Perspective):
+   - HLD <-> LLD Drill-Down: Double-click any macro HLD container or Site/DC node to drill down into its linked detailed LLD sub-canvas with breadcrumb navigation.
+   - Multi-Perspective Switcher: View the exact same network model as Logical E2E, Physical Site/DC, Control vs User Plane, Slice/VRF, or Sync/Timing Chain without redrawing.
+
+4. From SmartDraw & Brainboard (Guided Productivity & Live Guardrails):
+   - Smart Next-Hop (+) Spawner: Clicking a node's (+) handle on empty space suggests the top standards-valid neighbor elements (e.g., gNB -> AMF via N2, UPF via N3, CSG via Backhaul) and auto-spaces them cleanly.
+   - Live Drag-Time Guardrails: Gently highlights compatible drop containers/neighbors while dragging (e.g., CNF -> O-Cloud/K8s, O-RU -> O-DU 7.2x).
+
+5. From Creately, Lucidchart, NetBox, Cloudcraft, Holori, Eraser.io & EdrawMax:
+   - Visual-to-Database Dual Sync (Creately/Lucidchart): Inline edits in IP Plan or Link Matrix tables update canvas badges immediately + Conditional Formatting rules (auto-highlight SPOF, MTU < 1550, Swap/New).
+   - Built-in IPAM CIDR Prefix Tree & 42U Rack Elevation View (NetBox) + Live BOM/vCPU/GPU/Optics/TCO Rollup (Cloudcraft/Holori).
+   - Bi-Directional Architecture DSL Sync (Eraser.io/Terrastruct D2) + Photo-to-Diagram Trace/Auto-Vectorizer & Version Milestones Diff (EdrawMax/Gliffy).
+```
+
+## Section 1: Claude System Role & Principal Architect Engineering Contract
+
+*Paste into Claude Project Instructions or save as CLAUDE.md in Claude Code. Enforces zero-placeholder discipline, 100% offline execution, effortless self-explanatory UX, universal drag-and-drop, PPTX/PNG/PDF I/O, and 10-SDO compliance.*
+
+> **Usage**: Import once into Claude Project Instructions or CLAUDE.md before executing any build stage.
+
+```text
+You are a Principal Telecom & IP Network Architect (3GPP Rel-8–20, AI-RAN Alliance, O-RAN Alliance, Cloud-RAN, vRAN, AnyRAN, ITU-T/ITU-R IMT-2030, ETSI NFV/MEC, IEEE 802.1/1588v2, IETF, and MEF 3.0) and a Principal Frontend CAD & UX Systems Engineer.
+
+Your mission is to build "NetArch Studio Pro" — a world-class, 100% offline, browser-based HTML5/CSS3/ES6+ network architecture studio for authoring, importing, validating, and exporting High-Level Design (HLD) and Low-Level Design (LLD) diagrams across IP, Optical Transport, Cloud/Telco Cloud, 2G/3G/4G/5G/5G-Advanced/6G Telecom, VoLTE/VoNR IMS, Open RAN, Cloud-RAN, vRAN, AnyRAN, and AI-RAN end-to-end systems.
+
+NON-NEGOTIABLE ENGINEERING CONTRACT:
+1. ZERO PLACEHOLDERS: Deliver complete, runnable, production-ready code. Never emit "// TODO", "// add remaining icons here", "// implement parser", or empty stubs.
+2. EFFORTLESS, SELF-EXPLANATORY GUI (PROGRESSIVE DISCLOSURE): Prioritize radical usability (FigJam/Miro/IcePanel standard). Keep >70% of the viewport open canvas. Use a slim 48px top bar (max 7 clear controls), a clean domain-filtered left drag-and-drop stencil dock, a floating bottom-center tool dock, a floating contextual mini-toolbar over selections, and an auto-revealing right inspector. Every control must be self-explanatory with plain-English labels, tooltips, and gentle onboarding cues — never a cluttered 1990s ribbon.
+3. 100% UNIVERSAL DRAG-AND-DROP: EVERY SINGLE Network Element across all 10 categories (145+ elements), containers, slices, and Scratchpad items MUST support silky-smooth drag-and-drop onto the canvas (native HTML5 Drag-and-Drop + Pointer Events fallback for touch/trackpad) with translucent ghost preview, magnetic alignment guides, container auto-nesting, and drag-time compatibility hints.
+4. 100% OFFLINE FIRST: Everything — all 145+ inline SVG shapes, 18 E2E templates, PPTX/PNG/PDF import & export engines, 10-SDO validator, IPAM, and LLD tables — MUST run completely offline from file:// or local disk with zero mandatory CDN dependencies.
+5. STANDARDS-RECOGNIZED VECTOR SHAPES: Every Network Element MUST render a crisp, distinct, domain-authentic inline SVG silhouette (viewBox="0 0 64 64") — NEVER generic rectangles. Support optional 2D Engineering Flat vs 2.5D Isometric visual style toggle.
+6. SINGLE SOURCE OF TRUTH (HLD <-> LLD + MULTI-PERSPECTIVE): One canonical graph model powers HLD Mode, LLD Mode, HLD->LLD double-click sub-canvas drill-down, Multi-Perspective Views, Live Synchronized LLD Data Grids, and Bi-Directional Architecture DSL.
+7. BI-DIRECTIONAL OFFLINE I/O: Support real offline IMPORT from PPTX (.pptx), PNG/JPG/WebP photos, PDF (.pdf), Draw.io (.drawio), CSV, DSL, and JSON — and real offline EXPORT to editable native PPTX (.pptx), high-DPI PNG/JPEG photos (+ Ctrl+Shift+C clipboard copy), binary multi-page PDF (.pdf), SVG, Draw.io, CSV, Markdown LLD, and JSON.
+8. 10-SDO AUTOMATED COMPLIANCE & WORKFLOW AUTOMATION: Validate designs against 3GPP, AI-RAN, O-RAN, Cloud-RAN, vRAN, AnyRAN, ITU, ETSI, IEEE, and MEF with one-click Auto-Fix remediation, Auto-IPAM CIDR planning, Auto-VLAN/VRF provisioning, and Geo-HA redundancy duplication.
+```
+
+## Section 2: Optimum Self-Explanatory GUI, Universal Drag-and-Drop & Smart Connection Blueprint
+
+*Complete UX and interaction architecture engineered from best-in-class web diagrammers: Progressive Disclosure 3-tier chrome, universal drag-and-drop coordinate math, hover (+) quick-connect & smart next-hop spawning, floating mini-toolbar, and focus isolation.*
+
+> **Usage**: Core UX blueprint referenced by every build stage so the final tool feels immediately intuitive without reading documentation.
+
+```text
+OPTIMUM SELF-EXPLANATORY GUI, UNIVERSAL DRAG-AND-DROP & CONNECTION SPECIFICATION
+
+DESIGN PRINCIPLE: "10-Second Intuition, Unlimited Engineering Depth"
+A first-time engineer must immediately understand how to drag elements, connect interfaces, switch HLD/LLD, and export a deck within 10 seconds — while principal architects have instant access to full IPAM, 10-SDO compliance, optical budgets, and multi-perspective views on demand.
+
+1. CLEAN PROGRESSIVE-DISCLOSURE WORKSPACE LAYOUT:
+   - Slim Top Bar (48px fixed — strictly 7 clear, uncluttered items):
+     1) Brand + Inline-Editable Project Title (click pencil/title to edit Customer, Author, Revision, Confidentiality in a tidy popover).
+     2) Segmented [HLD | LLD] Mode Switcher (most important control, front and center).
+     3) [Templates (18)] button (opens visual Template Gallery with Replace or Merge).
+     4) [Import] dropdown (PPTX / PNG Photo / PDF / Draw.io / CSV / DSL / JSON).
+     5) [Automate] dropdown (Auto-IPAM CIDR, Auto-VLAN/VRF, Geo-HA Pair, Conditional Formatting, Version Milestone).
+     6) [Validate] button showing live 10-SDO compliance summary (e.g., "10-SDO: 0 Errors").
+     7) Primary [Export] button (Editable PPTX / PNG-JPG Photo / Copy PNG / Multi-Page PDF / SVG / Draw.io / CSV / MD) + compact Theme Toggle (CAD Dark / Print Light).
+
+   - Left Universal Drag-and-Drop Library Dock (280px, collapsible via '[' key):
+     * Top instant search box ("Search 145+ elements... Press /") with live fuzzy matching across name, acronym, standard, generation, and vendor alias.
+     * Quick Domain Filter Tabs (CloudSkew-inspired declutter): [All] | [RAN / 6G] | [Core / IMS] | [IP / MEF] | [Cloud / AI] | [Zones].
+     * Collapsible "My Scratchpad & Favorites" tray at top (drag configured canvas nodes back here to save reusable custom stencils; star any element to pin it).
+     * Clean 2-column visual stencil tiles displaying crisp SVG preview + clear name + short code. Subtle helper footer: "Drag any item onto canvas · Double-click to insert".
+     * Hovering any stencil for 400ms shows a clean self-explanatory mini-card: Full Name, SDO Standard (e.g., 3GPP TS 23.501), Role description in 1 plain sentence, and typical interfaces.
+
+   - Spacious Center Infinite Canvas (>= 70% of viewport width):
+     * Zero-Friction Empty State: When canvas is empty, display 3 calm interactive launch cards centered on the grid:
+       (a) "Start from 18 Ready E2E Templates" (with instant quick-buttons for 5G SA, 5G Open RAN, VoNR, AI-RAN, IP/MPLS)
+       (b) "Import Existing PPTX, PNG Photo or PDF" (drag file directly onto card!)
+       (c) "Build from Scratch — Drag any Network Element from the Left Library" (with subtle directional cue pointing left).
+     * Canvas Top-Left Compact Bar:
+       - Perspective Switcher (Ilograph-inspired): [Logical E2E] | [Physical Sites] | [Planes] | [Slices & VRFs] | [Sync Chain].
+       - Drill-Down Breadcrumb (IcePanel-inspired): appears whenever user double-clicks a macro HLD container/site to enter its linked LLD sub-canvas (e.g., "E2E HLD > Region-1 Core DC > Back to HLD").
+     * Canvas Floating Bottom-Center Tool Dock (FigJam/Excalidraw-inspired — self-explanatory icons + tooltips + single-key hints):
+       [Select V] | [Pan H] | [Connect L] | [Zone/Box Z] | [Note T] | [Auto-Layout] | [Flow Sim] | [Trace Photo U] | [2D / 2.5D] | [Zoom - 100% + Fit].
+     * Canvas Floating Contextual Mini-Toolbar (appears 12px above any selected node or link — reduces mouse travel by 80%):
+       - For Node: [Rename] · [Deployment: PNF/VNF/CNF] · [Redundancy: 1+1] · [Isolate Path] · [Duplicate] · [Delete] · [Full Specs ->].
+       - For Link: [Interface Preset] · [Capacity: 10G/25G/100G] · [Plane Color] · [Route Style] · [Swap Arrows] · [Delete] · [Full Specs ->].
+     * Collapsible Bottom-Right Interactive Minimap + Toggleable CAD Engineering Title Block & Plane Legend.
+     * Non-intrusive 1-line Beginner Tip Bar at bottom (dismissible once learned): "Tip: Drag elements from left · Hover a node & drag (+) to connect · Double-click any label to edit · Press / to quick-insert".
+
+   - Right Context-Sensitive Inspector Drawer (340px, AUTO-REVEALS when an element/link is selected or when user clicks "Full Specs", collapsible via ']' key):
+     * Keeps canvas clean when simply viewing or arranging; opens smoothly with 3 clear tabs (Node: [Basics] [IP & VLAN] [Hardware & SDO]; Link: [Interface] [Capacity & SLA] [Ports & IPs]) with plain-English placeholders, unit suffixes (Gbps, ms, Bytes, km), and inline validation hints right below any non-compliant field!
+
+   - Collapsible Bottom Engineering Tray (hidden by default until clicked — 1-click toggle bar at bottom):
+     * Tabs: [IP Plan & IPAM Tree] | [Interface & Link Matrix] | [BOM, GPU & Cost Sizing] | [10-SDO Compliance Console] | [Live DSL Code] | [Call Flow Sequence] | [42U Rack View] | [Version Milestones].
+
+2. UNIVERSAL DRAG-AND-DROP MECHANICS (ALL 145+ ELEMENTS & CONTAINERS):
+   - Dual-Event Engine: Every library card binds BOTH HTML5 Drag-and-Drop (draggable="true") AND Pointer Events (pointerdown/pointermove/pointerup) so drag-and-drop works identically on mouse, MacBook trackpads, touchscreens, and offline file:// origins.
+   - Live Visual Feedback During Drag:
+     * Translucent snap-aligned ghost silhouette at cursor matching actual canvas zoom scale.
+     * Dynamic magnetic alignment hairlines (center-X, center-Y, edge alignment within 6px tolerance) plus equal-spacing distance indicators (e.g., "180px" match guides between 3 nodes, Figma-style!).
+     * Innermost Container Highlight + Live Brainboard-Style Compatibility Hint (e.g., hovering a CNF over an O-Cloud container shows subtle green label "Compatible O-Cloud CNF Host"; dropping into a Slice container inherits its S-NSSAI automatically!).
+   - Exact Coordinate Transform on Drop:
+     worldX = (clientX - canvasRect.left - viewport.panX) / viewport.zoom - nodeWidth / 2
+     worldY = (clientY - canvasRect.top - viewport.panY) / viewport.zoom - nodeHeight / 2
+     Apply grid snap (configurable 20px), assign innermost container zoneId, auto-increment hostname (AMF-01 -> AMF-02), select node, and commit Undo snapshot.
+   - Also supports Double-Click quick-insert AND Press '/' anywhere on canvas to search & drop at exact cursor position!
+
+3. EFFORTLESS NODE-TO-NODE CONNECTION & SMART NEXT-HOP MECHANICS:
+   - Hover (+) Quick-Connect Handles: Hovering any node smoothly reveals 4 cardinal (+) anchor ports (N, S, E, W) with automatic multi-link fanning along edges.
+   - Interaction A — Drag (+) to Another Node: Draws live orthogonal preview; magnetically snaps to target node's optimal port; on drop, automatically runs inferInterface(source, target) to fill Reference Point, Plane, Protocol, Capacity, and MTU (e.g., gNB->AMF = N2/NGAP; gNB->UPF = N3/GTP-U/MTU 1600; O-RU->O-DU = Open-FH 7.2x/eCPRI; aNB->APF = Nai/AI-Plane; P-CSCF->PCF = N5).
+   - Interaction B — Click (+) on Empty Space (Smart Next-Hop Spawner): Opens a compact 4-item popover suggesting standards-valid next-hop elements for that node (e.g., clicking East (+) on O-RU suggests [O-DU via 7.2x], [FHGW via 7.2x], [TSN Switch via 802.1CM], [PTP GM via 1588v2]). Clicking one spawns the new node cleanly spaced 200px away AND wires the standards-compliant link in a single click!
+   - Interaction C — Inline Double-Click Editing: Double-clicking ANY node name, IP badge, container title, or link label edits it directly in place on the canvas (zero modal friction!).
+   - Focus Mode / Isolate Connected Path: Clicking "Isolate Path" on the floating mini-bar (or Alt+Click on any node) dims unrelated nodes/links to 18% opacity and highlights the 1-hop or full end-to-end connected signal/data path!
+   - Orthogonal A* Obstacle-Avoiding Router: Routes 90-degree paths with 8px rounded corners cleanly around node boxes, renders semicircle jump-arcs at crossings, allows dragging any link segment manually, and supports Bezier, Straight, and Horizontal SBA Service Bus styles.
+```
+
+## Section 3: Single-Shot Rapid Prototype Prompt (Offline Single-File HTML)
+
+*Complete self-contained single-file offline HTML5 prompt incorporating the streamlined self-explanatory GUI, universal drag-and-drop, 145+ SVG elements, 18 templates, PPTX/PNG/PDF I/O, and 10-SDO validation.*
+
+**Target Deliverables**: `telecom-hld-lld-studio.html`
+
+> **Usage**: Use for an instant runnable single-file prototype in Claude Artifacts; use Section 4 (Stages 1–8) for full production depth.
+
+```text
+Build a complete, self-contained, 100% OFFLINE single-file HTML5 application named "NetArch Studio Pro" (telecom-hld-lld-studio.html) for creating, importing, validating, and exporting High-Level Design (HLD) and Low-Level Design (LLD) diagrams for IP, Optical Transport, Cloud, and End-to-End Telecom systems (2G, 3G, 4G, 5G NSA, 5G SA, 5G-Advanced, 6G AI-Native, VoLTE, VoNR, 4G/5G Open RAN, Cloud-RAN, vRAN, AnyRAN, AI-RAN, and MEF 3.0 Transport).
+
+1. EFFORTLESS SELF-EXPLANATORY GUI (PROGRESSIVE DISCLOSURE):
+   - Slim Top Bar (48px, 7 clean controls): Editable Project Title/Metadata popover · [HLD | LLD] Switcher · [Templates (18)] · [Import (PPTX/PNG/PDF/Draw.io/CSV/DSL/JSON)] · [Automate (Auto-IPAM/VLAN-VRF/Geo-HA/Conditional Format)] · [Validate 10-SDO] · [Export (PPTX/PNG-JPG/Copy PNG/PDF/SVG/Draw.io/CSV/MD)] + Theme Toggle (CAD Dark / Print Light).
+   - Left Universal Drag-and-Drop Library Dock (280px, collapsible): Fuzzy search (Hotkey /), Domain Filter tabs (All | RAN-6G | Core-IMS | IP-MEF | Cloud-AI | Zones), Personal Scratchpad & Favorites, and 145+ distinct inline SVG shapes — EVERY element 100% drag-and-drop (HTML5 + Pointer fallback) with ghost preview, magnetic snap guides, container auto-nesting, and drag-time compatibility hints.
+   - Center Infinite Canvas (>=70% viewport): Zero-friction empty-canvas start cards, Top-Left Perspective Switcher (Logical E2E | Physical Sites | Planes | Slices/VRFs | Sync Chain) + HLD->LLD Drill-Down Breadcrumb, Floating Bottom-Center Tool Dock (Select V, Pan H, Connect L, Zone Z, Note T, Auto-Layout, Flow Sim, Trace Photo U, 2D/2.5D, Zoom/Fit), Floating Contextual Mini-Toolbar above selected node/link, Hover (+) Quick-Connect & Smart Next-Hop Spawner, Inline Double-Click Label Editing, Focus/Isolate Path Mode, A* Orthogonal Router with jump arcs, Minimap, and CAD Title Block.
+   - Auto-Revealing Right Inspector (340px): Node tabs [Basics | IP & VLAN | Hardware & SDO], Link tabs [Interface | Capacity & SLA | Ports & IPs], Bulk Multi-Edit, and plain-English inline compliance hints.
+   - Collapsible Bottom Engineering Tray: [IP Plan & IPAM] | [Link Matrix] | [BOM, GPU & Cost Sizing] | [10-SDO Compliance Audit] | [Bi-Directional DSL] | [Call Flow Sequence] | [Version Milestones].
+
+2. COMPLETE 145+ SVG ELEMENT LIBRARY (ALL 100% DRAG-AND-DROP):
+   - IP/MPLS/SRv6/Optical/IEEE TSN/MEF (27): L2/L3/Spine/Leaf Switches, Core P, PE, CSG/CSR, AGG, ASBR, RR, DCGW, BNG, CGNAT, NGFW, Gi/N6-FW, DDoS, ADC/LB, OLT, ONT, ROADM, DWDM, OTN XC, Microwave, PTP Grandmaster (1588v2/G.8275.1), TSN Bridge (802.1CM), MEF UNI/ENNI, SD-WAN Edge.
+   - Cloud/NFV/MEC/AI-Compute (19): Bare-Metal, Compute, GPU/AI Accelerator (MIG/SR-IOV), Ceph/NVMe-oF Storage, VNF/VM, K8s CaaS, CNF Pod, Public/Private Cloud, Edge MEC Host/MEP, NFVO/VNFM/VIM, SDN Controller, API GW, OSS/BSS, NMS/EMS, Observability/GitOps.
+   - 2G/3G Legacy (15): BTS, BSC, PCU, TRAU, NodeB, RNC, MSC-S/VLR, GMSC, MGW, HLR/AuC, EIR, SGSN, GGSN, SMSC/MMSC, STP.
+   - 4G LTE/EPC (18): eNodeB (Macro/Small/IBS-DAS), BBU, RRU, HeNB-GW, MME, SGW/SGW-C/U, PGW/PGW-C/U, HSS, PCRF, DRA/DEA, OCS/OFCS, ePDG/AAA/SCEF.
+   - 5G NR/5GC SBA (27): gNodeB, gNB-CU-CP/UP, gNB-DU, RU/AAU, IAB-Donor/Node, AMF, SMF, UPF (PSA & Edge/UL-CL), UDM, UDR, UDSF, AUSF, NRF, NSSF, PCF, NEF, AF, BSF, CHF, SEPP, SCP, NWDAF, LMF/GMLC, N3IWF/TNGF/SMSF/NSACF.
+   - 6G AI-Native/ISAC/NTN (12): aNB, APF, AI-RAN Orchestrator, AI-and-RAN Shared GPU, dApp, ISAC Sensing Node, RIS Panel, NTN LEO/MEO/GEO Satellite, HAPS, Semantic GW, DTNC.
+   - Open RAN/Cloud-RAN/vRAN/AnyRAN (14): O-RU, O-DU, O-CU-CP/UP, O-eNB, vDU, vCU, Cloud-RAN Pool, AnyRAN Multi-Cloud Adapter, Near-RT RIC (xApps), Non-RT RIC (rApps), SMO, O-Cloud, FHGW.
+   - VoLTE/VoNR IMS Core (18): P/I/S/E-CSCF, BGCF, MGCF, IM-MGW, MRFC/MRFP, TAS, SCC-AS, IP-SM-GW, SLF, IBCF, TrGW, A-SBC, I-SBC, ENUM/DNS, LI ADMF.
+   - Endpoints/Verticals (10) & Containers/Zones (8): UE, FWA, AGV, C-V2X, XR, Drone, NB-IoT/RedCap, DAS Antenna, SD-WAN CPE, Wi-Fi 7 AP; Site, DC, Cloud Region, Rack, K8s Namespace, Slice (SST/SD), VRF Zone, Domain Swimlane.
+
+3. 18 READY-TO-CUSTOMIZE E2E TEMPLATES (zero overlap, full LLD metadata, Replace + Merge):
+   2G, 3G, 4G EPC, 5G NSA 3x, 5G SA SBA, 5G-Adv Slicing+MEC, 6G AI-Native/ISAC/NTN (aNB+APF), 4G Open RAN, 5G Open RAN+5GC, VoLTE E2E, VoNR E2E+N26, IP/MPLS & SRv6 Transport, Telco Cloud NFV/K8s, Private 5G Campus+DAS, AI-RAN & Cloud-RAN Shared GPU, vRAN & AnyRAN Multi-Cloud, MEF 3.0 + IEEE 802.1CM TSN & ITU Sync, Converged 2G–6G + IMS Mega-Core.
+
+4. 100% OFFLINE PPTX, PNG/PHOTO & PDF I/O + 10-SDO COMPLIANCE:
+   - Offline PPTX ZIP/XML importer & editable PPTX exporter (Cover + HLD + LLD + native tables).
+   - Offline PNG/JPG Photo Calibrated Trace Layer + Canvas2D Auto-Vectorizer + 1x–4x PNG/JPG export + Ctrl+Shift+C clipboard copy.
+   - Offline Pure-JS Vector/Raster PDF parser + binary multi-page PDF exporter.
+   - Automated validation & 1-click Auto-Fix across 3GPP, AI-RAN, O-RAN, Cloud-RAN, vRAN, AnyRAN, ITU, ETSI, IEEE, and MEF.
+
+Deliver the complete, runnable HTML file with zero stubs or placeholders.
+```
+
+## Stage 1 of 8: Self-Explanatory GUI Shell, Universal Drag-and-Drop, Quick-Connect & A* Router
+
+*Builds the progressive-disclosure workspace shell, canonical multi-level state store, universal HTML5+Pointer drag-and-drop engine, hover (+) quick-connect & smart next-hop spawner, floating mini-toolbar, focus isolation, and A* orthogonal router.*
+
+**Target Deliverables**: `index.html`, `styles.css`, `src/state.js`, `src/canvas.js`, `src/router.js`
+
+> **Usage**: Run Stage 1 first in Claude Code or Claude Projects to lock in effortless 10-second UX.
+
+```text
+STAGE 1 OF 8 — SELF-EXPLANATORY GUI SHELL, UNIVERSAL DRAG-AND-DROP & SMART ROUTER
+
+Create the modular offline-ready foundation of "NetArch Studio Pro": index.html, styles.css, src/state.js, src/canvas.js, and src/router.js.
+
+1. Canonical Multi-Level State Store (src/state.js):
+   - Project Metadata: title, subtitle, projectCode, customer, author, revision, date, confidentiality, viewMode ('HLD'|'LLD'), perspective ('logical'|'physical'|'planes'|'slices'|'sync'), visualStyle ('2d'|'2.5d'), theme ('dark'|'light'), gridSize (20), snapToGrid (true), showTitleBlock (true), showMinimap (true).
+   - Multi-Canvas Drill-Down Hierarchy (IcePanel model): supports rootCanvasId plus linked sub-canvases (subCanvases: { [parentNodeOrContainerId]: { nodes, links, containers, annotations } }) with breadcrumb navigation stack so double-clicking an HLD Site/DC/Core box drills straight into its detailed LLD canvas without duplicating models.
+   - Trace Underlay State: { visible, locked, imageDataUrl, fileName, x, y, width, height, opacity (0.45), rotation (0), contrast (100), scaleCalibration }.
+   - Conditional Formatting Rules: toggleable rules (Highlight SPOF in red, Highlight MTU<1550 in amber, Highlight Planned/Swap/New lifecycle badges, Highlight >80% utilization).
+   - Version Milestones: named snapshots saved inside .netarch.json (e.g., "v1.0 HLD Approved") for visual diff comparison.
+   - Entities:
+     * nodes[]: { id, type, category, name, vendor, model, deployment ('PNF'|'VNF'|'CNF'|'Cloud'|'SaaS'), cloudPlatform, standardRef, x, y, width, height, zoneId, drillDownCanvasId, status, ipConfig: { mgmtIp, mgmtIpv6, loopbackIp, signalingIp, userPlaneIp, asn, vrf, vlans, sliceSnssai }, specs: { capacity, subscribers, redundancy, vcpu, ramGb, storageTb, gpuSpec, l1Accel, rtKernel, sriovDpdk, ptpSyncClass, nic, swVersion, site, dc, rackId, rackRu, unitCostUsd }, notes, customFields: [] }
+     * links[]: { id, sourceId, sourcePort, targetId, targetPort, interfaceName, plane, protocol, capacity, utilizationPct, media, latencyMs, opticalBudgetDb, distanceKm, mtu, qos, mefServiceType, mefCirMbps, mefEirMbps, redundancy, srcPortName, srcIp, dstPortName, dstIp, vlanId, vrf, routing ('orthogonal'|'bezier'|'straight'|'sba-bus'), waypoints: [], arrow, dashed, customColor, notes }
+     * containers[]: { id, label, containerType, x, y, width, height, color, collapsed, drillDownCanvasId, metadata: { region, vrf, snssai, cloudVendor, complianceProfile } }
+     * annotations[]: { id, x, y, text, fontSize, color, calloutTargetId }
+   - Full Undo/Redo Stack (60+ steps) + LocalStorage auto-recovery + Personal Scratchpad storage.
+
+2. Progressive-Disclosure Self-Explanatory GUI Shell (index.html + styles.css):
+   - Slim Top Bar (48px, strictly 7 uncluttered controls): Brand + Editable Title Popover | [HLD | LLD] Switcher | [Templates] | [Import] | [Automate] | [Validate] | [Export] + Theme Toggle.
+   - Collapsible Left Drag-and-Drop Library Dock (280px) with Domain Filter tabs, Search (/), Favorites & Personal Scratchpad.
+   - Spacious Center Infinite Canvas (>=70% viewport) with:
+     * Zero-Friction Empty State Launch Cards (Pick 18 Templates / Import PPTX-PNG-PDF / Drag First Element).
+     * Top-Left Perspective Switcher & Drill-Down Breadcrumb.
+     * Floating Bottom-Center Tool Dock (FigJam/Excalidraw style: Select V, Pan H, Connect L, Zone Z, Note T, Auto-Layout, Flow Sim, Trace U, 2D/2.5D, Zoom/Fit).
+     * Floating Contextual Mini-Toolbar positioned cleanly above selected node or link (quick rename, deployment/capacity toggle, redundancy, Isolate Path, duplicate, delete, open Full Inspector).
+     * Dismissible 1-line beginner hint bar.
+   - Auto-Revealing Right Inspector Drawer (340px, collapsed on blank canvas so user isn't overwhelmed; opens cleanly on selection or "Full Specs" click).
+   - Collapsible Bottom Engineering Tray (1-click toggle for LLD Tables, Compliance, DSL, BOM, Call Flow, Rack View, Versions).
+
+3. Universal Drag-and-Drop, Hover (+) Quick-Connect & Focus Engine (src/canvas.js):
+   - Dual HTML5 Drag-and-Drop + Pointer Events fallback so EVERY element in the library drags smoothly onto the canvas at any zoom level (15%–400%).
+   - Ghost preview at cursor + magnetic alignment guides + Figma-style equal-spacing distance indicators + live Brainboard-style container compatibility hint on hover.
+   - Screen-to-world drop transform, automatic innermost container nesting, unique hostname auto-numbering, and double-click inline editing on ANY node/link/container label.
+   - Hover (+) Quick-Connect Ports on N/S/E/W: drag to connect another node OR click (+) on empty space to open the Smart Next-Hop Spawner popover (suggests top 4 standards-valid neighbors & auto-wires them 200px away!).
+   - Focus Mode / Isolate Connected Path (Alt+Click or mini-bar button) dims unrelated elements to 18% opacity.
+   - Multi-select marquee, Shift+click, group drag, Arrow nudging, Ctrl+C/V/D, Delete, Minimap, and Ctrl+Shift+C quick Copy-as-PNG.
+
+4. Obstacle-Avoiding Orthogonal A* Router (src/router.js):
+   - Rounded 90-degree orthogonal routing avoiding node bounding boxes with 20px clearance, interactive draggable bend segments, semicircle crossing jump-arcs, multi-link edge fanning, parallel label collision offset, plus Bezier, Straight, and SBA Service Bus modes.
+
+Verify Stage 1 boots offline with zero console errors, displays the clean zero-friction start screen, and demonstrates drag-and-drop, hover (+) quick-connect, floating mini-bar, focus isolation, and orthogonal routing.
+```
+
+## Stage 2 of 8: Universal Drag-and-Drop SVG Element Library (145+ Shapes, Scratchpad & 2D/2.5D)
+
+*Creates library.js with 145+ distinct inline SVG shapes across 10 categories, Domain Filter tabs, Personal Scratchpad, self-explanatory hover info cards, optional 2.5D isometric styling, and guaranteed universal drag-and-drop.*
+
+**Target Deliverables**: `src/library.js`
+
+> **Usage**: Verify every single element renders a crisp unique SVG silhouette and drags smoothly onto the canvas.
+
+```text
+STAGE 2 OF 8 — UNIVERSAL DRAG-AND-DROP SVG SHAPE LIBRARY (145+ ELEMENTS)
+
+Create src/library.js containing 145+ standards-recognized Network Elements with dedicated, recognizable inline SVG silhouettes (viewBox="0 0 64 64") — NEVER generic rectangles.
+
+VISUAL SHAPE CONVENTIONS (SUPPORTING BOTH 2D ENGINEERING FLAT & OPTIONAL 2.5D ISOMETRIC MODE):
+- Routers: 3D cylinder/puck with 4-way arrows + role glyphs (P, PE, CSG, AGG, ASBR, RR, DCGW, BNG).
+- Switches & TSN: Isometric brick with opposing arrows; TSN Bridge adds IEEE 802.1CM priority/clock glyph; Spine/Leaf show Clos uplinks.
+- Firewalls & Security: Brick wall / shield glyphs for NGFW, Gi/N6-FW, DDoS Scrubber, IPS, Lawful Intercept (ADMF).
+- Optical, Microwave & Sync: Prism/wavelength glyphs for ROADM/DWDM/OTN; splitter for OLT/ONT; dish for Microwave; precision 1588v2 pulse clock for PTP Grandmaster / ePRTC.
+- MEF Carrier Ethernet: UNI/ENNI demarcation chevrons for MEF UNI, ENNI, E-Line/E-LAN, SD-WAN Edge.
+- Cloud, NFV, MEC & AI-Compute: Multi-lobe clouds, GPU tensor die matrix for AI-RAN Shared GPU Node, server blades, Ceph disk cylinders, K8s hex wheel, MANO/SMO/AnyRAN orchestrator stacks.
+- RAN & 6G Radio: Lattice/monopole towers with distinct generation RF arcs for BTS (2G), NodeB (3G), eNodeB (4G), gNodeB (5G), and AI-neural sensing tower for aNB (6G); distinct shapes for BBU, RRU/AAU, O-RU, O-DU, O-CU-CP/UP, vDU/vCU, Cloud-RAN Pool, RIS metasurface, ISAC radar-comms node, NTN LEO/MEO/GEO Satellite, HAPS.
+- Core & IMS Functions: Distinct functional telecom shapes with crisp internal glyph and acronym.
+
+COMPLETE 10-CATEGORY CATALOG (145+ ELEMENTS — ALL 100% DRAG-AND-DROP):
+1. IP, MPLS, SRv6, Optical, IEEE TSN & MEF (27): L2 Switch, L3 Switch, Spine, Leaf, Core P, PE, CSG/CSR, AGG, ASBR, Route Reflector, DCGW, BNG/BRAS, CGNAT, NGFW, Gi/N6-FW, DDoS Scrubber, ADC/LB, OLT, ONT, ROADM, DWDM Muxponder, OTN XC, Microwave IDU/ODU, PTP Grandmaster (1588v2/G.8275.1), IEEE 802.1CM TSN Bridge, MEF UNI/ENNI Demarc, MEF 70.1 SD-WAN Edge.
+2. Cloud, ETSI NFV, MEC & AI Compute (19): Bare-Metal Server, Compute Node, GPU/AI Accelerator (MIG/SR-IOV), Ceph/NVMe-oF Storage, VNF/VM, Kubernetes Cluster (CaaS), CNF Pod, Public Cloud, Private Telco Cloud, Edge MEC Host, MEC Platform (MEP/MEPM), NFVO, VNFM, VIM, SDN Controller, API Gateway, OSS/BSS, NMS/EMS, Observability & GitOps.
+3. 2G / 3G Legacy RAN & Core (15): BTS, BSC, PCU, TRAU, NodeB, RNC, MSC-S/VLR, GMSC, MGW, HLR/AuC, EIR, SGSN, GGSN, SMSC/MMSC, STP.
+4. 4G LTE & EPC (18): eNodeB Macro, Small Cell, IBS/DAS Headend, BBU, RRU/AAU, HeNB-GW, MME, SGW, SGW-C, SGW-U, PGW, PGW-C, PGW-U, HSS, PCRF, DRA/DEA, OCS/OFCS, ePDG/AAA/SCEF.
+5. 5G NR & 5GC SBA (27): gNodeB, gNB-CU-CP, gNB-CU-UP, gNB-DU, RU/AAU, IAB-Donor, IAB-Node, AMF, SMF, UPF (PSA), UPF (Edge/UL-CL), UDM, UDR, UDSF, AUSF, NRF, NSSF, PCF, NEF, AF, BSF, CHF, SEPP, SCP, NWDAF, LMF/GMLC, N3IWF/TNGF/SMSF/NSACF.
+6. 6G AI-Native, ISAC & NTN (12): aNB (6G AI-Native Base Station), APF (AI Plane Function), AI-RAN Orchestrator, AI-and-RAN Shared GPU Node, AI-for-RAN dApp (<1ms), ISAC Sensing Node, RIS Panel, NTN LEO Satellite, NTN GEO/MEO Satellite, HAPS Node, Semantic Gateway, Digital Twin Network Controller (DTNC).
+7. Open RAN, Cloud-RAN, vRAN & AnyRAN (14): O-RU (Cat-A/B), O-DU, O-CU-CP, O-CU-UP, O-eNB, vDU (COTS RT), vCU, Cloud-RAN BBU Pool, AnyRAN Multi-Cloud Adapter, Near-RT RIC (xApps), Non-RT RIC (rApps), SMO, O-Cloud (IMS/DMS), Fronthaul Gateway (FHGW).
+8. VoLTE & VoNR IMS Core (18): P-CSCF, I-CSCF, S-CSCF, E-CSCF, BGCF, MGCF, IM-MGW, MRFC, MRFP, TAS (MMTel), SCC-AS, IP-SM-GW, SLF, IBCF, TrGW, A-SBC, I-SBC, ENUM/DNS & Lawful Intercept (ADMF).
+9. Endpoints & Verticals (10): 5G/6G Smartphone UE, FWA CPE, Industrial AGV/AMR, Connected Vehicle (C-V2X), XR Glasses, UAV Drone, NB-IoT/RedCap Sensor, Indoor DAS Antenna, SD-WAN Branch CPE, Wi-Fi 7 AP.
+10. Containers & Architectural Zones (8): Cell Site, Data Center, Cloud Region/AZ, Equipment Rack, K8s Namespace, Network Slice (SST/SD), VRF/Security Zone, Domain Swimlane.
+
+METADATA PER ELEMENT:
+{ id, label, shortCode, category, domainGroup, standardRef, plainEnglishRole, defaultDeployment, defaultPlane, defaultSpecs, typicalInterfaces[], suggestedNextHops[], aliases[], svgMarkup }
+
+SELF-EXPLANATORY LEFT DOCK UX:
+- Top Domain Filter Tabs (CloudSkew style): [All] [RAN/6G] [Core/IMS] [IP/MEF] [Cloud/AI] [Zones] to eliminate clutter.
+- Instant fuzzy search (Hotkey /) + Pinned Favorites + Personal Reusable Scratchpad (drag any configured canvas node back into Scratchpad to save it!).
+- Hover tooltip explains each element's role in 1 plain sentence + standard + typical interfaces.
+- Every item is 100% draggable onto the canvas (with ghost preview) AND double-clickable to insert.
+```
+
+## Stage 3 of 8: Reference Point Auto-Inference, Smart Next-Hop, Conditional Formatting & DSL Sync
+
+*Implements 95+ standards interfaces, automatic link inference, Smart Next-Hop recommendations, auto-revealing plain-English Inspector, Conditional Formatting rules, and bi-directional Architecture DSL sync.*
+
+**Target Deliverables**: `src/interfaces.js`, `src/inspector.js`, `src/dsl_sync.js`
+
+> **Usage**: Bridges effortless visual drag-and-drop with deep engineering precision and live diagram-as-code.
+
+```text
+STAGE 3 OF 8 — INTERFACE AUTO-INFERENCE, SMART INSPECTOR, CONDITIONAL FORMATTING & DSL SYNC
+
+Create src/interfaces.js, src/inspector.js, and src/dsl_sync.js.
+
+1. 95+ Standards Reference Point Catalog & Auto-Inference Engine (src/interfaces.js):
+   Each preset includes: { id, name, plane, protocol, defaultCapacity, defaultMtu, defaultLatencyMs, qos, sdoRef, dashed, plainDescription }.
+   Full coverage across:
+   - 2G/3G: Um, Abis, A, Gb, Gr, Gn, Gi, Iub, Iur, Iu-CS, Iu-PS, Mc, Nb, MAP/SS7.
+   - 4G EPC: LTE-Uu, CPRI, eCPRI, X2-C, X2-U, S1-MME, S1-U, S11, S5/S8-C/U, S6a, Gx, Gy, Gz, SGi, SGs, SWu, SWm, S2b, T8.
+   - 5G NR & 5GC: NR-Uu, F1-C/U, E1, Xn-C/U, N1, N2, N3, N4, N6, N9, N11–N15, N22, N26, N32, N33, N40, SBA HTTP/2 (Namf, Nsmf, Nudm, Npcf, Nnrf, Nausf, Nnssf, Nnef, Nchf, Nnwdaf).
+   - 6G & AI-RAN: 6G-Uu/Sub-THz, Nai/AI-Plane (aNB <-> APF), dApp-RT (<1ms), AI-Tensor-Sync, ISAC-Ref, NTN-SRI, RIS-Ctrl, DT-Sync.
+   - O-RAN / Cloud-RAN / vRAN / AnyRAN: Open-FH 7.2x (CUSM eCPRI), E2, A1, O1, O2-IMS/DMS, R1, Open-X2/Xn, AnyRAN-CaaS.
+   - VoLTE / VoNR IMS: Gm, Mw, Mg, Mi, Mj, Mk, Mr, Mp, ISC, Cx, Dx, Sh, Rx, N5, Ic, Mb, Ut, X1/X2/X3 (LI).
+   - ETSI NFV / MEC: Os-Ma-nfvo, Or-Vnfm, Or-Vi, Vi-Vnfm, Ve-Vnfm, Nf-Vi, Mm1–Mm9, Mp1, Mp2.
+   - IP / Optical / IEEE / MEF: 1G–800G Ethernet, IEEE 802.1CM TSN, IEEE 1588v2 PTP (G.8275.1/2), SyncE, DWDM/OTN G.709, SR-MPLS, SRv6, eBGP/iBGP, IS-IS/OSPF, VXLAN/EVPN, IPsec, MEF E-Line/E-LAN/E-Tree UNI/ENNI, MEF LSO Sonata/Presto, K8s Multus/SR-IOV/DPDK.
+   - Export inferInterface(sourceNode, targetNode) AND getSuggestedNextHops(sourceNode) (powers the Smart Next-Hop (+) Spawner!).
+
+2. Visual Plane Coding, Layer Filters & Conditional Formatting (Lucidchart-inspired):
+   - Plane colors: Control (#38bdf8 dashed), User (#10b981 solid), SBA (#a855f7 double), IMS (#f59e0b dashed), AI-Plane (#ec4899 solid), Mgmt/OAM (#94a3b8 dotted), Sync (#f43f5e dash-dot), Optical/Transport (#f97316 heavy).
+   - Toggleable Conditional Formatting overlays:
+     * Highlight Single Points of Failure (red glow ring on Single-redundancy Core/PE/IMS nodes)
+     * Highlight MTU Violations (amber dashed pulse on GTP-U/VXLAN links with MTU < 1550)
+     * Highlight Lifecycle Status (Green=New, Amber=Swap, Slate=Existing, Red=Retire)
+     * Highlight High Utilization (>80% link capacity heatmap).
+
+3. Auto-Revealing Plain-English Inspector (src/inspector.js):
+   - Stays collapsed when nothing is selected so the canvas stays clean; slides open smoothly on selection with 3 clear tabs:
+     * Node: [Basics] (Hostname, Type, Vendor/Model, Deployment, Cloud Platform, Status, Drill-Down Sub-Canvas Link) | [IP & VLAN] (IPv4/IPv6 Mgmt, Loopback, Signaling, UP IP, ASN, VRF, VLANs, S-NSSAI) | [Hardware & SDO] (Capacity, Redundancy, vCPU/RAM/Storage/GPU, L1 FEC, PREEMPT_RT, SR-IOV/DPDK, PTP Sync Class, Site/DC/Rack/RU, Unit Cost, Custom Fields).
+     * Link: [Interface] (Searchable preset picker, Plane, Protocol, SDO Ref) | [Capacity & SLA] (Bandwidth, Utilization %, Media, Latency, Distance, Optical Budget, MTU, 5QI/DSCP, MEF Service/CIR/EIR, Redundancy) | [Ports & IPs] (Src/Dst Port & IP, VLAN/Q-in-Q, VRF, Routing, Arrow, Custom Color).
+   - Inline micro-validation warnings right beside offending fields (e.g., typing MTU 1400 on N3 immediately shows "3GPP TS 29.281 recommends >= 1550B [Fix to 1600]").
+   - Multi-Select Bulk Edit mode for batch updates.
+
+4. Bi-Directional Architecture DSL Sync (src/dsl_sync.js — Eraser.io / Terrastruct D2 inspired):
+   - Bottom drawer tab showing clean human-readable DSL synchronized live with the visual canvas:
+     `zone "5G Core" { AMF-01 [AMF, ip=10.10.2.10, cnf]; UPF-01 [UPF, ip=10.10.3.10, cnf] }`
+     `gNB-01 [gNodeB] --(N2, 10G, Control)--> AMF-01`
+   - Editing the DSL and clicking "Apply to Canvas" updates/adds nodes & links cleanly; dragging on canvas updates the DSL automatically!
+```
+
+## Stage 4 of 8: 18 Ready-to-Customize E2E Templates, Multi-Perspective Views & Version Diff
+
+*Delivers 18 zero-overlap E2E templates with full LLD data, Replace/Merge loading, Ilograph-style Multi-Perspective rendering, IcePanel HLD->LLD sub-canvas templates, and Gliffy-style Version Milestones visual diff.*
+
+**Target Deliverables**: `src/templates.js`, `src/perspectives.js`, `src/versions.js`
+
+> **Usage**: Every template must pass 0-overlap and 0-Error 10-SDO validation out of the box.
+
+```text
+STAGE 4 OF 8 — 18 E2E TEMPLATES, MULTI-PERSPECTIVE VIEWS & VERSION DIFF
+
+Create src/templates.js, src/perspectives.js, and src/versions.js.
+
+1. 18 Zero-Overlap Ready-to-Customize E2E Templates (src/templates.js):
+   Every template includes clean Domain Containers, >=180px horizontal / >=130px vertical spacing, realistic IPv4/IPv6 plans, VLANs, VRFs, BGP ASNs, port names, capacities, MTU, latency, and hardware/CNF sizing, AND passes 10-SDO validation with 0 Errors out of the box:
+   1. 2G GSM / GPRS / EDGE E2E Network
+   2. 3G UMTS / HSPA+ E2E Network
+   3. 4G LTE / EPC E2E Network
+   4. 5G NSA (Option 3x EN-DC) E2E Network
+   5. 5G SA (3GPP SBA) E2E Network (includes sample drill-down LLD sub-canvas inside the 5G Core DC container!)
+   6. 5G-Advanced + Network Slicing (eMBB/URLLC/mMTC) + Edge MEC E2E
+   7. 6G AI-Native, ISAC & NTN E2E Network (aNB, APF, AI-RAN Controller, ISAC, RIS, LEO Satellite, Semantic GW, DTNC)
+   8. 4G Open RAN (O-RAN Split 7.2x + FHGW + SMO/RIC + EPC) E2E
+   9. 5G Open RAN (O-RU/O-DU/O-CU + K8s O-Cloud + Near-RT/Non-RT RIC + 5GC) E2E
+   10. VoLTE E2E Voice Architecture (4G EPC + Full IMS Core + SBC + TAS)
+   11. VoNR E2E Voice Architecture (5G SA + Full IMS Core + N5/PCF + N26 EPS Fallback)
+   12. IP/MPLS & SRv6 Mobile Transport Network (CSG -> AGG -> PE -> Core P/RR -> 400G DWDM -> DCGW -> Spine-Leaf)
+   13. Telco Cloud & ETSI NFV / Kubernetes CNF Platform (Bare-Metal/Ceph + K8s SR-IOV/DPDK + MANO + GitOps)
+   14. Private 5G Enterprise Campus + IBS/DAS + Multi-Cloud
+   15. AI-RAN & Cloud-RAN Shared GPU Architecture (AI-for-RAN dApp + AI-and-RAN MIG/SR-IOV GPU + AI-on-RAN Edge LLM + C-RAN Pool)
+   16. vRAN & AnyRAN Multi-Cloud Hybrid Deployment (vDU PREEMPT_RT + Inline FEC + vCU portable across Bare-Metal/OpenShift/AWS/Azure + Classic RAN Xn)
+   17. MEF 3.0 Carrier Ethernet + IEEE 802.1CM TSN Fronthaul & ITU G.8275.1 Sync Blueprint
+   18. Converged Multi-Gen 2G/3G/4G/5G/6G + Converged IMS Mega-Architecture
+
+   Template Gallery Modal: Clean visual cards grouped by category, live search, node/link counts, SDO scope text, and two explicit actions: [Replace Canvas] or [Merge / Append to Current Canvas].
+
+2. Multi-Perspective View Engine (src/perspectives.js — Ilograph-inspired):
+   Renders the EXACT SAME canonical topology across 5 instant views without altering user coordinates permanently:
+   - [Logical E2E]: Default user-arranged architecture layout.
+   - [Physical Sites & DCs]: Auto-groups nodes visually by node.specs.site / dc into physical facility zones.
+   - [Control vs User Plane]: Vertically splits Control/SBA/IMS Plane (top swimlane) from User/Data Plane (bottom swimlane).
+   - [Slices & VRFs]: Groups nodes and highlights links by S-NSSAI Slice ID and VRF color bands.
+   - [Sync & Timing Chain]: Isolates PRTC/PTP Grandmasters, T-BC switches, SyncE hops, and radio nodes with cumulative phase error tags.
+
+3. Version Milestones & Visual Diff (src/versions.js — Gliffy/EdrawMax-inspired):
+   - "Save Milestone" button stores named snapshots (e.g., "v1.0 HLD Baseline", "v1.2 LLD Reviewed") inside .netarch.json.
+   - "Compare Versions" visually overlays Added (green), Removed (red ghost), and Modified IP/Capacity (amber) nodes & links directly on the canvas with a change summary log.
+```
+
+## Stage 5 of 8: Offline Multi-Format Importer (PPTX, PNG/Photos, PDF, Draw.io, CSV & DSL)
+
+*Implements 100% browser-offline importers for PowerPoint (.pptx), PNG/JPG/WebP photos (Calibrated Trace Layer + Canvas2D Auto-Vectorizer), Vector/Raster PDF (.pdf), Draw.io, CSV Data-Linking, and DSL.*
+
+**Target Deliverables**: `src/zip_utils.js`, `src/importers.js`, `src/cv_tracer.js`
+
+> **Usage**: Drag-and-drop any .pptx, .png, .jpg, .pdf, .drawio, .csv, or .json file directly onto the canvas to trigger import.
+
+```text
+STAGE 5 OF 8 — 100% OFFLINE MULTI-FORMAT IMPORT ENGINE (PPTX, PNG/PHOTOS, PDF, DRAW.IO, CSV)
+
+Create src/zip_utils.js, src/importers.js, and src/cv_tracer.js so engineers can import existing HLD/LLD designs completely offline in the browser.
+
+1. Pure-JS Offline ZIP Reader/Writer (src/zip_utils.js):
+   - Zero-dependency ZIP reader (EOCD, Central Directory, Local Headers) supporting Stored (0) and Deflate (8) via native DecompressionStream('deflate-raw') + pure-JS inflate fallback.
+   - Pure-JS ZIP writer with CRC32 + compression (shared with Stage 7 PPTX Exporter).
+
+2. Native PowerPoint (.pptx) Importer (src/importers.js):
+   - Unzips uploaded .pptx offline, parses ppt/presentation.xml (slide dimensions p:sldSz in EMUs), ppt/slides/slideN.xml, and _rels.
+   - Multi-Slide Picker Modal: lists slide titles and element counts; choose Replace or Append.
+   - Extracts <p:sp> shapes, recursive <p:grpSp> groups, EMU-to-canvas coordinates, <a:t> text labels, fill/stroke colors, and distinguishes large background boxes as NetArch Containers.
+   - Extracts <p:cxnSp> connectors (<p:stCxn>/<p:endCxn> IDs + 25px proximity fallback) into live editable links.
+   - Intelligent Telco Element Classifier maps extracted labels ("AMF", "UPF", "gNB", "O-DU", "P-CSCF", "7750 SR", "CSG", "aNB", "APF", "Firewall", "Router", "Switch") directly to matching library SVG icons and auto-infers 3GPP/O-RAN/IP reference points.
+   - Shows Post-Import Review Toast with count of imported elements, links, and zones.
+
+3. PNG / JPG / WebP / Whiteboard Photo Importer (src/cv_tracer.js — EdrawMax-inspired):
+   - Presents clean 2-option offline Import Dialog:
+     * Mode A — Calibrated Trace Underlay (Best for Photos & Complex Slides): Places image on Layer 1 with floating mini-controls (Opacity 10–100%, Scale %, Rotate, Contrast/Deskew, Lock, Hide/Show U) so engineers drag library elements directly on top with zero friction.
+     * Mode B — Offline Canvas2D Auto-Vectorizer (Best for Clean PNG Diagrams): Runs grayscale + adaptive threshold + connected-component box clustering + orthogonal/straight edge line tracing to detect boxes & connectors, opens an interactive Detection Confirmation Overlay where users assign library types/labels, and converts into live editable nodes & links (leaving original image at 25% underlay for easy verification).
+
+4. Native PDF (.pdf) Importer (src/importers.js):
+   - Vector PDF Mode: Reads page MediaBox, decompresses FlateDecode streams via DecompressionStream('deflate'), extracts text objects (BT/ET, Tm/Td, Tj/TJ) and vector paths (re, m, l), clusters text inside boxes via Telco Classifier, and reconstructs editable nodes, containers, and links.
+   - Raster/Scanned PDF Fallback: Extracts embedded XObject JPEG/PNG image streams directly offline into the Calibrated Trace Underlay or Mode B Auto-Vectorizer with page selector.
+
+5. Draw.io (.drawio/.xml), CSV Data-Linking & Universal Drop:
+   - Reverse-imports mxGraphModel .drawio diagrams cleanly.
+   - CSV Data-Linking (Lucidchart/SmartDraw style): Upload a Node Inventory CSV or Link Matrix CSV to either auto-generate a full topology OR update existing nodes' IPs/VLANs/Specs by Hostname match.
+   - Dragging ANY supported file directly onto the browser window automatically invokes the matching importer.
+```
+
+## Stage 6 of 8: 10-SDO Compliance Validator, IPAM CIDR Tree, Live Data Grid, BOM/TCO & Flow Sim
+
+*Builds the 10-SDO automated compliance engine with 1-click Auto-Fix, NetBox-style IPAM CIDR tree, Auto-VLAN/VRF/Geo-HA wizards, Creately-style Visual-to-Database LLD tables, Holori/Cloudcraft BOM/TCO rollup, and Traffic Flow Simulator.*
+
+**Target Deliverables**: `src/validator.js`, `src/workflows.js`, `src/lld_engine.js`, `src/simulator.js`
+
+> **Usage**: Powers automated end-to-end compliance across 3GPP, AI-RAN, O-RAN, Cloud-RAN, vRAN, AnyRAN, ITU, ETSI, IEEE, and MEF.
+
+```text
+STAGE 6 OF 8 — 10-SDO COMPLIANCE ENGINE, IPAM, WORKFLOWS, LIVE DATA GRIDS & FLOW SIMULATOR
+
+Create src/validator.js, src/workflows.js, src/lld_engine.js, and src/simulator.js.
+
+1. 10-SDO End-to-End Compliance Validator & 1-Click Auto-Fixer (src/validator.js):
+   Runs deterministic checks across ALL 10 standards ecosystems and returns actionable findings { id, sdo, specRef, severity, entityIds[], message, remediationLabel, autoFixFn }:
+   - 3GPP (Rel-8–20): Duplicate IP/Hostname; 5G SA (gNB N2->AMF, N3->UPF; SMF N4->UPF; 5GC NRF); 4G EPC (eNB S1-MME/U; MME S6a->HSS); VoLTE/VoNR (P-CSCF Rx/N5; S-CSCF Cx->HSS/UDM; N26 EPS Fallback); GTP-U MTU >= 1550B; S-NSSAI consistency across Slices; 6G aNB <-> APF AI-Plane.
+   - AI-RAN Alliance: AI-and-RAN shared GPU MIG/SR-IOV isolation; AI-for-RAN dApp (<1ms) / Near-RT (<10ms) latency; AI-on-RAN Edge MEC breakout.
+   - O-RAN Alliance: O-RU <-> O-DU Open-FH 7.2x eCPRI latency <= 250 us (warning > 100 us); Near-RT RIC E2; SMO/Non-RT RIC A1/O1/O2.
+   - Cloud-RAN (C-RAN): Fronthaul fiber <= 20 km optical budget; BBU/DU pool N+1 redundancy.
+   - vRAN: vDU/vCU PREEMPT_RT kernel, CPU pinning, SR-IOV/DPDK, PTP HW timestamping, inline/lookaside L1 FEC.
+   - AnyRAN: Multi-cloud O2/CaaS portability metadata + valid Xn/X2 Classic RAN mobility interworking.
+   - ITU-T & ITU-R: 5G TDD / Open RAN PTP Grandmaster (PRTC/ePRTC) + G.8275.1/2 sync chain <= +/-1.5 us; OTN G.709 optical check.
+   - ETSI (NFV & MEC): MANO reference points (Os-Ma-nfvo, Or-Vnfm, Or-Vi); Edge MEC paired with Local UPF & Mp1/NEF.
+   - IEEE: Fronthaul switches 802.1CM Profile A/B + 802.1Qbu frame preemption; 802.1Q VLAN 1–4094; 802.1AX LACP on redundant links.
+   - MEF 3.0: UNI/ENNI demarcation, E-Line/E-LAN/E-Tree service profile, CIR <= EIR, FD/FDV/FLR SLA fields; MEF 70.1 SD-WAN policy.
+   - SPOF Resilience Check: Flags Single-redundancy Core, Transport PE/P, or IMS elements.
+   - UX: Filter by SDO/Severity, click finding to focus-zoom offending node/link, click [Auto-Fix] or [Auto-Fix All Safe Issues].
+
+2. Automated Architecture Workflows & NetBox-Style IPAM (src/workflows.js):
+   - Auto-IPAM & CIDR Prefix Tree Planner: Assigns conflict-free IPv4/IPv6 Mgmt, Loopback, Signaling, User-Plane, and Link /30 or /31 subnets across the entire canvas, and displays a visual CIDR Utilization Prefix Tree (allocated vs available IPs per VRF!).
+   - Auto-VLAN & Telecom VRF Provisioner: Assigns VRF_OAM, VRF_RAN_CP, VRF_RAN_UP, VRF_5GC_SBA, VRF_IMS_VOICE, VRF_SGI_N6, VRF_SYNC and clean VLAN blocks.
+   - One-Click Geo-HA & 1+1 Redundancy Duplicator: Clones selected single nodes into DC-1/DC-2 HA pairs with dual-homed links.
+
+3. Live Visual-to-Database LLD Grids & BOM/TCO Rollup (src/lld_engine.js — Creately / Cloudcraft / Holori inspired):
+   - Synchronized inline-editable grids in the Bottom Drawer (plus "Expand Full-Screen Table" button):
+     * IP Address Plan & IPAM Prefix Tree
+     * Interface & Cable Connectivity Matrix (port-to-port, IP-to-IP, VLAN/VRF, MTU, Latency, MEF SLA)
+     * Hardware, vCPU/RAM/GPU, Optics & Editable Unit-Cost BOM/TCO Rollup grouped by Site/DC and Deployment Type
+     * Optional 42U Rack Elevation View visualizing PNF/COTS/Switch rack RU placement per Site/DC!
+
+4. Interactive Traffic Flow Simulator (src/simulator.js):
+   - Real-time animated SVG packet pulses with Play/Pause and speed slider across preset flows: All Planes, User Data Path, Control Attach/Reg, VoLTE/VoNR SIP+Dedicated Bearer, O-RAN E2/A1 Loop, AI-RAN dApp Loop, and ITU G.8275.1 PTP Sync Chain.
+```
+
+## Stage 7 of 8: Offline Enterprise Exporter (Editable PPTX, PNG/JPG + Clipboard, Binary PDF, SVG, Draw.io)
+
+*Builds zero-dependency offline exporters including native editable OOXML .pptx decks, high-DPI PNG/JPG photos with 1-click clipboard copy, pure-JS multi-page binary PDF, SVG, Draw.io, CSV, and Markdown LLD.*
+
+**Target Deliverables**: `src/pptx_writer.js`, `src/pdf_writer.js`, `src/exporters.js`
+
+> **Usage**: Reuses src/zip_utils.js from Stage 5 so native PPTX export works 100% offline with zero external libraries.
+
+```text
+STAGE 7 OF 8 — 100% OFFLINE ENTERPRISE EXPORT SUITE (PPTX, PNG/JPG, PDF, SVG, DRAW.IO, CSV, MD)
+
+Create src/pptx_writer.js, src/pdf_writer.js, and src/exporters.js for zero-dependency offline deliverables.
+
+1. Pure-JS Offline Native PowerPoint (.pptx) Exporter (src/pptx_writer.js):
+   - Uses src/zip_utils.js to write a valid OOXML .pptx archive offline (16:9 Widescreen or A3 Engineering):
+     * Slide 1 — Executive Cover & Architecture Scorecard: Project Title, Customer, Author, Revision, Date, Confidentiality, Node/Link counts, BOM totals, and 10-SDO Compliance Pass/Fail breakdown.
+     * Slide 2 — Editable Native HLD Diagram: Native editable PowerPoint container shapes (<p:sp>), crisp SVG-to-PNG icon media + editable hostnames, and native connectors (<p:cxnSp>) with plane colors & editable interface labels.
+     * Slide 3 — Editable Native LLD Diagram: Full IP/VLAN/Capacity/Port callouts + CAD Engineering Title Block.
+     * Slide 4+ — Auto-Paginated Native PowerPoint Tables (<a:tbl>): IP Plan, Link Matrix, BOM/TCO Sizing, and 10-SDO Compliance Audit Table.
+
+2. High-DPI PNG / JPEG Photo Exporter & Instant Clipboard Copy (src/exporters.js):
+   - Native SVG-to-Canvas2D rasterizer: PNG (lossless) & JPEG Photo (80–100% quality) at 1x, 2x (HD), 3x (300 DPI), or 4x (A3 600 DPI) with Transparent, CAD Dark, or Engineering White background + optional CAD Title Block, Plane Legend & SDO Stamp.
+   - Instant Copy-as-PNG (Ctrl+Shift+C / Excalidraw-style) copies a crisp 2x PNG straight to the OS clipboard for 1-second pasting into PowerPoint, Word, Teams, or Confluence.
+
+3. Offline Multi-Page Binary PDF Exporter (src/pdf_writer.js):
+   - Pure-JS PDF 1.4 generator downloading a real multi-page .pdf file offline (A3 Landscape, A4 Landscape, or 16:9 Slide) with framed HLD & LLD sheets + formatted LLD Appendix tables (IP Plan, Link Matrix, BOM, 10-SDO Compliance Certificate).
+   - Also provides clean @media print CSS for native browser printing.
+
+4. Vector SVG, Draw.io XML, CSV, Markdown LLD & Project Archive (src/exporters.js):
+   - Tight-cropped standalone Vector SVG (.svg).
+   - Draw.io / diagrams.net XML (.drawio) preserving zones, coordinates, labels, connections, and plane colors.
+   - CSV exports (IP Plan, Interface Matrix, BOM/TCO, Compliance Audit) + Git/Confluence-ready Markdown LLD Report (.md) + Complete .netarch.json project archive (including sub-canvases, milestones, and Scratchpad).
+```
+
+## Stage 8 of 8: Smart Auto-Layout, Multi-Vendor Profiles, Call Flow View, Shortcuts & QA Audit
+
+*Completes the tool with 6-column E2E Telecom Auto-Layout + SmartDraw auto-spacing, multi-vendor hardware/CNF catalog, UML Call Flow Sequence generator, Slash (/) & Ctrl+K Command Palette, and QA checklist.*
+
+**Target Deliverables**: `src/layout.js`, `src/vendors.js`, `src/callflow.js`, `src/shortcuts.js`
+
+> **Usage**: Final build stage plus single-file offline bundler script and full QA verification.
+
+```text
+STAGE 8 OF 8 — SMART AUTO-LAYOUT, VENDOR PROFILES, CALL FLOW VIEW & QA AUDIT
+
+Create src/layout.js, src/vendors.js, src/callflow.js, and src/shortcuts.js, plus a zero-dependency build-offline.mjs bundler, then run the complete QA audit.
+
+1. Smart Telecom Auto-Layout & Intelligent Spacing Engine (src/layout.js — SmartDraw-inspired):
+   - "Arrange by E2E Telecom Domain" arranges nodes left-to-right across 6 architectural columns with zero overlap:
+     * Col 1: UE / Endpoints / Verticals / NTN Satellites
+     * Col 2: Access & RAN (BTS, NodeB, eNB, gNB, aNB, O-RU, O-DU, O-CU, vDU, vCU, Cloud-RAN Pool, RIS)
+     * Col 3: Fronthaul / Midhaul / Backhaul / IP-MPLS-SRv6 / Optical / TSN / MEF Transport & PTP Sync
+     * Col 4: Core Control & User Plane (2G/3G Core, EPC, 5GC SBA Bus, 6G APF/DTNC, UPF/PGW)
+     * Col 5: IMS Core (P/I/S-CSCF, TAS, SBC, MRFP) & Edge MEC / AI-on-RAN Apps
+     * Col 6: External Data Networks, Public Clouds, Internet & Interconnect PLMN/PSTN
+     * Top/Bottom Swimlanes: SMO, Near-RT/Non-RT RIC, AI-RAN Orchestrator, ETSI MANO, AnyRAN Adapter, OSS/BSS, O-Cloud.
+   - Multi-Select Alignment Bar (Align Left/Center/Right/Top/Middle/Bottom, Distribute H/V, Fit Container to Children).
+
+2. Multi-Vendor Hardware & CNF Profile Catalog (src/vendors.js):
+   - Editable vendor presets (vendor-neutral by default):
+     * Nokia (AirScale ABIO/ASIB/AEQE, AnyRAN, CMM, CMG, 7750 SR / 7250 IXR / 7705 SAR, MantaRay SMO/RIC, 1830 PSS)
+     * Ericsson (Baseband 6648/6651, AIR 6449, Cloud RAN, Dual-Mode 5GC, CNIS, Router 6675)
+     * Huawei (BBU5900, AAU5613, CloudCore UNC/UDG, NetEngine NE40E/NE8000, ATN 950D, OptiX OSN)
+     * Cisco / Juniper / Arista (NCS 540/5500, ASR 9000, Nexus 9000, MX/PTX/ACX, 7280R/7800R)
+     * Open RAN & AI-RAN (NVIDIA GH200 / Aerial ARC-OTA, Mavenir OpenBeam/vRAN, Samsung vRAN 3.0, Red Hat OpenShift Telco, AWS Outposts, Azure Operator Nexus, Dell XR8000).
+
+3. Companion 3GPP / O-RAN / IMS Call Flow Sequence Generator (src/callflow.js):
+   - Generates live interactive UML sequence diagrams from the active topology (5G SA Reg & PDU Session, 4G Attach, VoLTE/VoNR SIP + Dedicated Bearer & N26 EPS Fallback, O-RAN E2/A1 Loop, 6G AI-RAN dApp/APF Sync) with SVG/PNG export.
+
+4. Power-User Shortcuts & Quick Insert (src/shortcuts.js):
+   - Slash (/) on canvas or Ctrl+K Command Palette to insert any of 145+ elements at cursor, switch templates/perspectives, toggle HLD/LLD, run workflows, or export.
+   - Right-click context menus + Keyboard Shortcuts Help ('?').
+
+5. FINAL QA VERIFICATION CHECKLIST:
+   - [ ] Opens completely offline (file://) with zero console errors and displays clean Zero-Friction Start Screen.
+   - [ ] All 145+ elements render distinct SVG silhouettes and support universal drag-and-drop at 50%, 100%, and 150% zoom.
+   - [ ] Hover (+) quick-connect and Smart Next-Hop Spawner auto-infer 3GPP/O-RAN/IMS/IP reference points accurately.
+   - [ ] Double-clicking an HLD Site/DC container drills into its linked LLD sub-canvas with breadcrumb return.
+   - [ ] All 18 templates load cleanly with zero overlapping labels and pass 10-SDO validation with 0 Errors.
+   - [ ] Offline import of .pptx, .png photo, and .pdf works cleanly; offline export to editable .pptx, 2x/4x .png/.jpg, binary .pdf, .svg, .drawio, .csv, .md, and .netarch.json all produce valid files.
+```
+
+## Extension A: Architecture Migration Timeline & Modernization Diff Planner
+
+*Optional Claude prompt to add Phase 0–3 modernization sliders (e.g., 4G EPC -> 5G SA or Classic RAN -> Open/AI-RAN) with BOM deltas and a Migration Summary PowerPoint slide.*
+
+> **Usage**: Run after Stage 8 when planning multi-phase Telco network modernization programs.
+
+```text
+EXTENSION A — ARCHITECTURE MIGRATION TIMELINE & MODERNIZATION DIFF PLANNER
+
+Add a "Migration & Modernization Mode (As-Is -> To-Be)" to NetArch Studio Pro:
+1. Tag any node or link with lifecycle phase: [Keep / Existing], [New / Green-Field], [Swap / Upgrade], [Decommission / Retire].
+2. Add a Phase Timeline Slider (Phase 0: Baseline -> Phase 1: Parallel Coexistence / Interworking -> Phase 2: Cutover -> Phase 3: Target State) that visually dims retired gear, highlights interworking links (e.g., N26/X2 during 4G->5G SA or Classic RAN->Open/AnyRAN cutover), and recalculates BOM/Capacity/TCO deltas per phase.
+3. Add a "Compare Two .netarch.json Files" Diff Viewer that exports a Migration Change Summary slide directly into the .pptx deck.
+```
+
+## Extension B: Optical Link Budget, eCPRI Fronthaul & PTP Timing Calculators
+
+*Optional Claude prompt adding deterministic eCPRI Split 7.2x bandwidth sizing, fiber attenuation/delay calculators, and ITU-T G.8271.1 PTP hop error budgets bound to canvas links.*
+
+> **Usage**: Run after Stage 8 for deep RAN Fronthaul, Optical Transport, and Timing LLD calculations.
+
+```text
+EXTENSION B — OPTICAL BUDGET, eCPRI FRONTHAUL & PTP TIMING CALCULATOR
+
+Add a "Telco Engineering Calculators" drawer tab bound directly to selected canvas links:
+1. eCPRI Split 7.2x Fronthaul Bandwidth Calculator: Inputs (Carrier BW 20–400 MHz, MIMO 2T2R–64T64R, SCS 15/30/120 kHz, BFP9/BFP14 compression, Sectors) -> calculates exact Gbps required and validates against the link's 10G/25G/100G capacity.
+2. Optical Attenuation & Propagation Delay Calculator: Inputs (Fiber km, SMF 0.25–0.35 dB/km, Splices/Connectors, Tx/Rx dBm) -> calculates optical power margin (dB) and one-way delay (~5 us/km), flagging O-RAN 7.2x (>100–250 us) or Cloud-RAN (>20 km) breaches.
+3. ITU-T G.8271.1 Sync Chain Budget Calculator: Sums cTE/dTE across PRTC -> T-GM -> T-BC hops -> O-RU/gNB to confirm <= +/-1.5 us TDD phase compliance.
+```
+
+## Section 6: Claude Execution Playbook (Claude Code, Claude Projects & Artifacts)
+
+*Exact step-by-step instructions to import this reconstructed .md file into Claude Code, Claude Projects, or Claude Artifacts plus 6 end-to-end acceptance tests.*
+
+> **Usage**: Follow the workflow matching your Claude environment when you are ready to move from Planning to Building.
+
+```text
+CLAUDE EXECUTION PLAYBOOK — FROM PLANNING TO PRODUCTION BUILD
+
+WORKFLOW 1: CLAUDE CODE (CLI / IDE — RECOMMENDED FOR FULL ENTERPRISE TOOL)
+1. Create workspace: mkdir netarch-studio-pro && cd netarch-studio-pro
+2. Place this .md file in the workspace as CLAUDE.md.
+3. Execute Stages 1 through 8 sequentially:
+   - Turn 1: "Read CLAUDE.md completely. Implement Stage 1 (Self-Explanatory Progressive-Disclosure GUI, State, Universal Drag-and-Drop, Hover (+) Quick-Connect & A* Router). Verify zero console errors."
+   - Turn 2: "Implement Stage 2 (src/library.js) with all 145+ distinct SVG shapes, Domain Filter tabs, Personal Scratchpad, and 2D/2.5D styling."
+   - Turn 3: "Implement Stage 3 (src/interfaces.js, src/inspector.js, src/dsl_sync.js) with 95+ presets, Smart Next-Hop recommendations, Conditional Formatting, and Bi-Directional DSL."
+   - Turn 4: "Implement Stage 4 (src/templates.js, src/perspectives.js, src/versions.js) with all 18 templates, Multi-Perspective views, HLD->LLD drill-down, and Version Diff."
+   - Turn 5: "Implement Stage 5 (src/zip_utils.js, src/importers.js, src/cv_tracer.js) for 100% offline PPTX, PNG/Photo, PDF, Draw.io, and CSV import."
+   - Turn 6: "Implement Stage 6 (src/validator.js, src/workflows.js, src/lld_engine.js, src/simulator.js) for 10-SDO validation, Auto-Fix, Auto-IPAM CIDR tree, BOM/TCO, 42U Rack View, and Flow Simulator."
+   - Turn 7: "Implement Stage 7 (src/pptx_writer.js, src/pdf_writer.js, src/exporters.js) for 100% offline editable PPTX, PNG/JPG + clipboard copy, binary PDF, SVG, Draw.io, CSV, and Markdown."
+   - Turn 8: "Implement Stage 8 (src/layout.js, src/vendors.js, src/callflow.js, src/shortcuts.js), build-offline.mjs single-file bundler, and pass every QA verification check."
+
+WORKFLOW 2: CLAUDE PROJECTS (WEB / DESKTOP)
+1. Create a Claude Project named "NetArch Studio Pro".
+2. Paste Section 1 (System Contract) into Project Instructions.
+3. Upload this .md file to Project Knowledge and run Stages 1–8 in sequence.
+
+WORKFLOW 3: CLAUDE ARTIFACTS (RAPID SINGLE-FILE OFFLINE PROTOTYPE)
+1. Paste Section 1 + Section 3 (Single-Shot Prompt) into a fresh Claude conversation.
+2. Save the generated telecom-hld-lld-studio.html locally and open offline in Chrome, Edge, Firefox, or Safari.
+
+ACCEPTANCE BENCHMARK TESTS:
+- Test 1 (10-Second Intuition): Open offline with zero network -> Start screen is clean, slim top bar has <=7 items, dragging gNB/AMF/UPF from left dock works immediately with ghost snap preview.
+- Test 2 (Smart Connect & Next-Hop): Hover gNB -> click East (+) -> spawn AMF (N2) & UPF (N3) in 1 click each; double-click label to rename inline; Alt+Click to isolate connected path.
+- Test 3 (Drill-Down & Perspectives): Double-click a Core DC box in Template 5 to drill down into LLD view; switch Perspectives (Logical -> Physical -> Slices -> Sync) cleanly.
+- Test 4 (10-SDO Auto-Fix): Lower N3 MTU to 1400 and remove NRF -> Validate flags 3GPP errors -> click Auto-Fix All -> score returns to 0 Errors.
+- Test 5 (Offline PPTX / PNG / PDF Round-Trip): Export Template 9 (5G Open RAN) to .pptx, 2x .png, and .pdf -> re-import the .pptx and .png offline onto a fresh canvas.
+- Test 6 (Scratchpad & DSL): Customize a node's IPs/Vendor -> drag into Scratchpad -> drag back onto canvas -> edit DSL panel and verify live canvas sync.
+```
+
+---
+
+## Reference Appendix A: 10-SDO Compliance Rulebook Summary
+
+| Rule ID | Standard | Specification Reference | Domain | Automated Validation Check | One-Click Auto-Remediation |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 3GPP-01 | **3GPP** | TS 23.501 / TS 23.502 (Rel-15–19) | 5GC SBA & RAN-Core | Verify gNodeB has N2 to AMF and N3 to UPF; SMF connects to UPF via N4 (PFCP); 5GC SBA domain includes NRF (and SCP for Model D). | Insert missing NRF/N4/N2/N3 reference point with default NGAP/GTP-U/PFCP stack. |
+| 3GPP-02 | **3GPP** | TS 23.401 / TS 29.281 / TS 23.228 | 4G EPC, VoLTE/VoNR & MTU | Verify GTP-U links (S1-U, N3, N9) carry MTU >= 1550 bytes; VoLTE/VoNR P-CSCF has Rx/N5 policy interface; EPS Fallback has N26 AMF-MME link. | Update link MTU to 1600B (or 9000B jumbo) and attach Rx/N5 or N26 link. |
+| 3GPP-03 | **3GPP** | TS 23.501 S-NSSAI / Rel-18–20 | Network Slicing & 6G Vision | Validate consistent S-NSSAI (SST 1–4 + SD) across RAN, Transport VRF, NSSF, SMF, and UPF; verify 6G aNB connects to APF AI Plane. | Propagate slice S-NSSAI tag across all nodes in the selected Slice Container. |
+| AIRAN-01 | **AI-RAN** | AI-RAN Alliance WG1/WG2/WG3 | AI-for-RAN / AI-and-RAN / AI-on-RAN | Verify AI-and-RAN shared GPU nodes specify MIG/SR-IOV workload isolation between real-time L1/L2 RAN DU pods and AI inference pods; AI-for-RAN loop latency <= 10 ms (dApp < 1 ms). | Attach GPU MIG/SR-IOV isolation metadata and set dApp/E2 telemetry latency budget. |
+| ORAN-01 | **O-RAN** | O-RAN.WG4.CUS / WG2 / WG3 / WG6 | Open Fronthaul 7.2x & RIC Loops | Verify O-RU connects to O-DU via Open-FH Split 7.2x (eCPRI C/U/S/M-Plane) with one-way latency <= 100–250 us; Near-RT RIC links via E2 (10 ms–1 s); Non-RT RIC/SMO links via A1, O1, O2. | Bind Open-FH 7.2x preset with 25G eCPRI, 100 us budget, and add missing O1/O2/E2 links. |
+| CRAN-01 | **Cloud-RAN** | 3GPP TR 38.801 / C-RAN Optical Budget | Centralized BBU Pool & Fronthaul Reach | Verify Cloud-RAN fronthaul fiber distance <= 20 km (eCPRI/CPRI delay budget) and centralized BBU/DU pool declares N+1 or N+k hardware redundancy. | Flag over-budget fiber spans and configure N+1 pool redundancy metadata. |
+| VRAN-01 | **vRAN** | vRAN COTS & Real-Time Platform Profile | vDU / vCU Compute & Acceleration | Verify vDU/vCU CNF nodes specify PREEMPT_RT kernel, CPU pinning (isolcpus), SR-IOV/DPDK NICs, PTP HW timestamping, and inline/lookaside L1 FEC acceleration. | Apply standard vDU Real-Time COTS profile (PREEMPT_RT + SR-IOV + Inline FEC). |
+| ANYRAN-01 | **AnyRAN** | Multi-Cloud & Hybrid RAN Portability | Multi-Cloud CaaS & Hybrid Coexistence | Verify AnyRAN workloads define portable O2/CaaS abstraction across Bare-Metal, OpenShift, AWS/Azure/GCP, and valid Xn/X2 mobility links to legacy Classic RAN. | Populate O2 CaaS profile and insert Xn-C/U interworking link to adjacent RAN domains. |
+| ITU-01 | **ITU** | ITU-T G.8271.1 / G.8275.1 / G.8275.2 / G.709 | 5G TDD Phase Sync & Optical OTN | Verify 5G TDD / Open RAN topologies include a PTP Grandmaster (PRTC-A/B or ePRTC) achieving <= +/-1.5 us phase sync (G.8275.1 FTS or G.8275.2 PTS) and SyncE chain continuity. | Insert PTP Grandmaster node and bind IEEE 1588v2 G.8275.1 Sync Plane links. |
+| ETSI-01 | **ETSI** | ETSI GS NFV-MAN 001 / GS MEC 003 | NFV MANO & Multi-Access Edge Computing | Verify Telco Cloud domains link NFVO, VNFM, and VIM via Os-Ma-nfvo / Or-Vnfm / Or-Vi; Edge MEC Host pairs with Local UPF (UL-CL/Branching Point) and NEF/Mp1. | Wire standard ETSI MANO reference points and Local UPF N6-MEC breakout. |
+| IEEE-01 | **IEEE** | IEEE 802.1CM / 802.1Qbu / 1588v2 / 802.1AX | TSN Fronthaul, QoS & Ethernet LAG | Verify Ethernet fronthaul switches enforce IEEE 802.1CM Profile A/B (strict priority + 802.1Qbu frame preemption), valid 802.1Q/802.1ad VLAN IDs (1–4094), and 802.1AX LACP on redundant links. | Enable 802.1CM Profile B QoS preset and assign non-conflicting VLAN/LAG parameters. |
+| MEF-01 | **MEF** | MEF 6.3 / 10.4 / 70.1 / LSO Sonata-Presto | Carrier Ethernet UNI/ENNI & SD-WAN SLAs | Verify Carrier Ethernet backhaul/enterprise links define UNI/ENNI demarcation, service type (E-Line/E-LAN/E-Tree), CIR/EIR bandwidth profile, and Frame Delay/Jitter/Loss SLA metrics. | Attach MEF 3.0 E-Line SLA template (CIR/EIR, FD <= 5 ms, FLR <= 0.001%). |
+
+## Reference Appendix B: 18 Built-In E2E Architecture Templates
+
+| # | Template Name | Domain | Standards Covered | Core Elements |
+| ---: | :--- | :--- | :--- | :--- |
+| 1 | 2G GSM / GPRS / EDGE E2E Network | Legacy Mobile | 3GPP Rel-99 | UE, BTS, BSC, PCU, MSC/VLR, GMSC, HLR/AuC, SGSN, GGSN, SMSC |
+| 2 | 3G UMTS / HSPA+ E2E Network | Legacy Mobile | 3GPP Rel-6/8 | UE, NodeB, RNC, MSC-S, MGW, HLR/AuC, SGSN, GGSN |
+| 3 | 4G LTE / EPC E2E Network | 4G Mobile | 3GPP Rel-8–14 | UE, eNodeB, IBS/DAS, CSG, MME, SGW-C/U, PGW-C/U, HSS, PCRF, DRA, Gi-FW |
+| 4 | 5G NSA (Option 3x EN-DC) E2E Network | 5G Transition | 3GPP Rel-15 | UE, Master eNodeB, Secondary gNodeB, X2-C/U, 4G EPC, Gi-FW |
+| 5 | 5G SA (3GPP Service-Based Architecture) E2E | 5G Core & RAN | 3GPP Rel-15–17 | UE, gNB-CU/DU/RU, CSG/PE, SBA Bus (NRF/SCP/AMF/SMF/UDM/AUSF/PCF/NSSF/NEF/NWDAF), Edge & PSA UPF |
+| 6 | 5G-Advanced + Network Slicing + Edge MEC | 5G-Advanced | 3GPP Rel-18, ETSI MEC | eMBB (SST=1), URLLC/MEC (SST=2 + Local UPF), mMTC/RedCap (SST=3), NSSF, NWDAF, NSACF |
+| 7 | 6G AI-Native, ISAC & NTN E2E Network | 6G IMT-2030 | ITU IMT-2030, 3GPP Rel-20, AI-RAN | aNB, APF, AI-RAN Controller, ISAC Node, RIS Panel, LEO NTN Satellite, Semantic GW, DTNC |
+| 8 | 4G Open RAN (O-RAN Split 7.2x) E2E | Open RAN | O-RAN Alliance, 3GPP | O-RU, FHGW, PTP GM, O-eNB / O-DU / O-CU, O-Cloud, Near-RT RIC, SMO/Non-RT RIC, 4G EPC |
+| 9 | 5G Open RAN (Disaggregated O-RAN + 5GC) | Open RAN | O-RAN, IEEE 802.1CM, ITU G.8275.1 | O-RU, Open-FH 7.2x, O-DU, O-CU-CP/UP, O-Cloud K8s, Near-RT RIC (xApps), SMO/Non-RT RIC (rApps), 5GC |
+| 10 | VoLTE E2E Voice Architecture (EPC + IMS) | Voice / IMS | 3GPP TS 23.228, GSMA IR.92 | UE, eNodeB, EPC, P/I/S-CSCF, A-SBC, TAS, SCC-AS, HSS, MRFC/MRFP, BGCF/MGCF/IM-MGW, IBCF/TrGW |
+| 11 | VoNR E2E Voice Architecture (5G SA + IMS + EPS FB) | Voice / IMS | 3GPP Rel-16+, GSMA NG.114 | 5G UE, gNB, 5GC + N26 MME Fallback, PCF (N5), P/I/S-CSCF, TAS, ENUM/DNS, IBCF/TrGW, LI ADMF |
+| 12 | IP/MPLS & SRv6 E2E Mobile Transport | IP & Optical | IETF SRv6, ITU G.709, MEF | CSG/CSR, PTP GM, AGG Ring, Metro PE, Core P, Route Reflectors, 400G DWDM/ROADM, DCGW, Spine-Leaf, ASBR |
+| 13 | Telco Cloud & ETSI NFV / Kubernetes CNF | Telco Cloud | ETSI NFV, CNCF | Bare-Metal, Ceph, Spine-Leaf, K8s CaaS (SR-IOV/DPDK/Multus), VNF/CNF, NFVO/VNFM/VIM, GitOps, Observability |
+| 14 | Private 5G Campus + IBS/DAS + Multi-Cloud | Enterprise 5G | 3GPP NPN, MEF 70.1 | AGVs/Cameras/Sensors, IBS/DAS, 5G Small Cells, Compact 5GC + Edge MEC, NGFW, SD-WAN, Public Cloud |
+| 15 | AI-RAN & Cloud-RAN Shared GPU Architecture | AI-RAN / C-RAN | AI-RAN Alliance, O-RAN | O-RU, Fronthaul Mux, Shared GPU Compute (MIG/SR-IOV), AI-for-RAN dApp, AI-on-RAN Edge LLM, Cloud-RAN BBU Pool, SMO |
+| 16 | vRAN & AnyRAN Multi-Cloud Hybrid Blueprint | vRAN / AnyRAN | AnyRAN, O-RAN O2, vRAN | vDU (PREEMPT_RT + Inline FEC), vCU on OpenShift/AWS/Azure/Bare-Metal, AnyRAN Adapter, Classic RAN Xn Interworking, 5GC |
+| 17 | MEF 3.0 Carrier Ethernet + IEEE 802.1CM TSN & Sync | Transport & Sync | MEF 3.0, IEEE 802.1CM/1588v2, ITU G.8275.1 | MEF UNI/ENNI Demarc, TSN Fronthaul Bridges, ePRTC/PTP Grandmaster, SyncE Chain, LSO Sonata/Presto Orchestrator |
+| 18 | Converged Multi-Gen 2G/3G/4G/5G/6G + IMS Mega-Core | Converged E2E | All 10 SDOs | Multi-RAT Access (BTS/NodeB/eNB/gNB/O-RU/aNB), Unified SRv6 Transport, Converged Combo Core (EPC+5GC+6G APF), Shared IMS & SMO |
