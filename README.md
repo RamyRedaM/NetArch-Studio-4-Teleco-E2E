@@ -5,7 +5,7 @@
 **Offline-first Telecom, IP, Optical & Cloud HLD/LLD Architecture Studio**  
 Design, validate, automate, and export end-to-end **2G–6G, Open RAN, AI-RAN, vRAN, IP/MPLS, SRv6, IMS, and MEF 3.0** architectures directly in your browser — **zero installation, zero cloud lock-in, zero external dependencies.**
 
-### [Download Standalone Offline HTML (`NetArch-Studio-Pro-Offline.html` · 0.61 MB)](./NetArch-Studio-Pro-Offline.html)
+### [Download Standalone Offline HTML (`NetArch-Studio-Pro-Offline.html` · 0.63 MB)](./NetArch-Studio-Pro-Offline.html)
 <sub>On GitHub, click <strong>Download raw file</strong> (or press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>S</kbd>), then double-click the HTML file to run offline in any modern browser.</sub>
 
 <br />
@@ -25,6 +25,7 @@ Design, validate, automate, and export end-to-end **2G–6G, Open RAN, AI-RAN, v
 [Templates](#all-18-built-in-e2e-architecture-templates) ·
 [Step-by-Step Guide](#step-by-step-user-guide) ·
 [Import & Export](#offline-import--export-matrix) ·
+[Roadmap](#roadmap) ·
 [Build Offline HTML](#local-development--building-the-offline-html) ·
 [License](#license)
 
@@ -47,11 +48,25 @@ Telecom and IP architects routinely juggle disconnected Visio/Draw.io drawings, 
 | **Standards compliance** | Manual PDF cross-checking | **Live 11-SDO validation engine** with **1-click Auto-Fix** |
 | **HLD ↔ LLD consistency** | Separate files that drift apart | **Single source of truth** with HLD/LLD toggle, 5 perspectives & DC drill-down |
 | **IPAM, VLAN & BOM tracking** | Maintained separately in Excel | **Built-in Auto-IPAM, Auto-VLAN/VRF, Link Matrix, BOM & Sizing, 42U Rack** |
-| **Offline & air-gapped use** | SaaS login or cloud storage | **One `0.61 MB` HTML file** — runs locally from `file://` with full PDF/PPTX/XML/JSON I/O |
+| **Offline & air-gapped use** | SaaS login or cloud storage | **One `0.63 MB` HTML file** — runs locally from `file://` with full PDF/PPTX/XML/JSON I/O |
 
 ---
 
 ## What's New (December 2026)
+
+### v1.1: Trust and daily editing
+
+![Several nodes selected, with the alignment bar and the bulk editor](docs/screenshots/14-v11-bulk-edit.png)
+
+- **Project library.** Keep many projects in the browser, and create, open, duplicate or delete them from **Projects**.
+- **Save to a real file.** `Ctrl/Cmd + S` saves to the same file each time in Chrome and Edge. Other browsers download a copy.
+- **Edit faster.** Drag a box to select, then copy, paste, align, space evenly, or use **Edit all** to change vendor, site, VRF, redundancy and more in one step.
+- **Results you can trust.** Auto-IPAM never repeats an address in a project. Single points of failure are found from the paths you draw. You are warned if work cannot be saved.
+- **Reliable undo.** Moves can be undone, and undo stays on the canvas where you made the change.
+
+> **Changed in v1.1:** dragging on empty canvas now selects. To pan, hold `Space` and drag, use the hand tool, or drag with the middle or right mouse button.
+
+### v1.0.1: Import and export
 
 ![Editable PowerPoint slide (left) and vector PDF page (right) exported from the 5G SA template](docs/screenshots/13-pptx-pdf-exports.png)
 
@@ -70,7 +85,7 @@ Telecom and IP architects routinely juggle disconnected Visio/Draw.io drawings, 
 - **168 Standards-Recognized Elements** — Inline SVG silhouettes across RAN/6G, Core/IMS, IP/MEF, Optical, Timing/Sync, Security, Cloud/K8s, AI-RAN GPU, and Zones (both **2D Flat** and **2.5D Isometric**).
 - **18 Zero-Overlap E2E Templates** — Ready-to-edit operator blueprints from 2G GSM through 5G SA, 5G-Advanced, Open RAN, AI-RAN, vRAN/AnyRAN, VoNR, IP/MPLS & SRv6, MEF 3.0 + TSN, and 6G IMT-2030.
 - **Hierarchical HLD → LLD Drill-Down** — Double-click zone containers (e.g., `5GC SBA Core DC`) to inspect and edit internal Clos EVPN leaf-spine fabrics, K8s CaaS, and storage nodes.
-- **8 Integrated Engineering Tabs** — `Standards Validation`, `IP Plan & IPAM`, `Link Matrix`, `BOM & Sizing`, `DSL Sync`, `Call Flow`, `42U Rack`, and `Versions`.
+- **8 Integrated Engineering Tabs** — `Standards Validation`, `IP Plan & IPAM`, `Link Matrix`, `BOM & Sizing`, `DSL Sync`, `Link Sequence`, `42U Rack`, and `Versions`.
 - **Automation & Conditional Overlays** — One-click **Auto-IPAM** (IPv4/IPv6 + `/31` links), **Auto-VLAN/VRF**, **Geo-HA Pair Duplicator**, **6-Column E2E Auto-Layout**, milestone diffing, plus live overlays for **SPOF**, **MTU `< 1550B`**, **Lifecycle (`New`/`Swap`)**, and **High Utilization (`>80%`)**.
 - **Dual CAD Themes** — Default **CAD Dark Mode** for engineering sessions and **Print-Ready Light Mode** (featured in all screenshots below) for RFPs, slide decks, and PDFs.
 - **100% Client-Side Privacy** — Zero telemetry, zero backend calls, zero API keys, and full local browser persistence with Undo/Redo.
@@ -246,7 +261,7 @@ Open **Automate** in the top bar to run:
 - **Conditional Formatting** — Toggle **SPOF**, **MTU `< 1550B`**, **Lifecycle Badges**, and **High Utilization (`>80%`)**.
 
 ### Step 9 — Review All 8 Engineering Tabs
-Use the collapsible bottom tray: **Standards Validation**, **IP Plan & IPAM**, **Link Matrix**, **BOM & Sizing**, **DSL Sync** (bidirectional text-to-diagram), **Call Flow**, **42U Rack**, and **Versions**.
+Use the collapsible bottom tray: **Standards Validation**, **IP Plan & IPAM**, **Link Matrix**, **BOM & Sizing**, **DSL Sync** (bidirectional text-to-diagram), **Link Sequence** (every drawn link in order), **42U Rack**, and **Versions**.
 
 ### Step 10 — Import Existing Diagrams & Photos Offline
 Click **Import** (choose **Replace** or **Merge**). All parsing runs **100% locally in your browser**:
@@ -288,13 +303,32 @@ Click **Export** (or **All export options** for 4× PNG / JPEG quality controls)
 
 ---
 
+## Roadmap
+
+| Phase | Theme | Highlights | Status |
+| :--- | :--- | :--- | :--- |
+| **v1.1** | Trust and daily editing | Project library, Save to file, copy and paste, bulk edit, path-based SPOF check, unique Auto-IPAM | **Ready** |
+| **v1.2** | Real network data | NetBox import and export, Containerlab export, failure simulation, better auto-layout, start wizard, tablet view | Next |
+| **v1.3** | Engineering depth | 3GPP call flows, capacity calculator, optical check with GNPy, guided tour, Arabic interface | Planned |
+| **v2.0** | Reach | Optional AI assistant, Visio import and export, router configuration drafts, Nephio templates | Planned |
+
+See the full checklist in **[ROADMAP.md](./ROADMAP.md)**, or [suggest a feature](https://github.com/RamyRedaM/NetArch-Studio-4-Teleco-E2E/issues).
+
+---
+
 ## Keyboard Shortcuts
 
 | Shortcut | Action |
 | :--- | :--- |
 | `Ctrl / Cmd + K` or `/` | Open Quick Insert & Command Palette |
 | `Ctrl / Cmd + Z` / `Y` | Undo / Redo |
-| `Ctrl / Cmd + D` | Duplicate selected node |
+| `Ctrl / Cmd + S` / `O` | Save to a file / Open a file |
+| `Ctrl / Cmd + A` | Select all nodes |
+| `Ctrl / Cmd + C` / `X` / `V` | Copy / Cut / Paste, also between projects |
+| `Ctrl / Cmd + D` | Duplicate the selection |
+| Drag on canvas | Box select (`Shift` adds, and also works inside a zone) |
+| `Space` + drag | Pan |
+| Arrow keys | Nudge the selection (`Shift` for 1 px) |
 | `Ctrl / Cmd + Shift + C` | Copy 2× PNG diagram to clipboard |
 | `Delete` / `Backspace` | Delete selected element(s) |
 | `[` / `]` | Toggle left library dock / right inspector |
@@ -317,15 +351,16 @@ npm install
 # 2. Start local dev server (http://localhost:3000)
 npm run dev
 
-# 3. Type-check with TypeScript
+# 3. Type-check with TypeScript and run the engine tests
 npm run lint
+npm test
 
 # 4. Build production bundle (dist/)
 npm run build
 
 # 5. Build and bundle everything into the single-file standalone offline HTML
 npm run build:offline
-# → Outputs: NetArch-Studio-Pro-Offline.html (~0.61 MB)
+# → Outputs: NetArch-Studio-Pro-Offline.html (~0.63 MB)
 
 # 6. Preview production build locally
 npm run preview
@@ -336,7 +371,9 @@ npm run preview
 ## Project Structure
 
 ```text
-├── NetArch-Studio-Pro-Offline.html  # Standalone single-file offline HTML app (0.61 MB)
+├── NetArch-Studio-Pro-Offline.html  # Standalone single-file offline HTML app (0.63 MB)
+├── ROADMAP.md                       # Phases and feature checklist
+├── tests/                           # Engine tests (npm test)
 ├── LICENSE                          # MIT License
 ├── docs/screenshots/                # Light Mode screenshots featured in this README
 ├── scripts/
@@ -347,7 +384,10 @@ npm run preview
 │   │   ├── LibraryDock.tsx          # Searchable 168-element SVG library & favorites scratchpad
 │   │   ├── CanvasViewport.tsx       # Pan/zoom CAD canvas, perspectives, drill-down, ports, mini-toolbar, minimap
 │   │   ├── InspectorDrawer.tsx      # Context-sensitive Node, Link & Container editor
-│   │   ├── BottomTray.tsx           # Validation, IPAM, Link Matrix, BOM, DSL, Call Flow, 42U Rack, Versions
+│   │   ├── BottomTray.tsx           # Validation, IPAM, Link Matrix, BOM, DSL, Link Sequence, 42U Rack, Versions
+│   │   ├── SelectionBar.tsx         # Align, space, edit, duplicate & delete a multi-selection
+│   │   ├── BulkEditor.tsx           # Edits many nodes at once
+│   │   ├── ProjectsModal.tsx        # Project library
 │   │   └── Modals.tsx               # Templates Gallery, Import, Export, Command Palette & Shortcuts
 │   ├── data/
 │   │   ├── library.ts               # 168 telecom/IP/cloud/AI/RAN element definitions
@@ -356,9 +396,13 @@ npm run preview
 │   │   └── templates.ts             # 18 end-to-end architecture blueprints + Core DC drill-down
 │   ├── engine/
 │   │   ├── router.ts                # Orthogonal / bezier / straight / SBA bus link router
+│   │   ├── ipam.ts                  # Unique address planning (Auto-IPAM)
+│   │   ├── resilience.ts            # Finds single points of failure from the drawn paths
+│   │   ├── edit.ts                  # Copy & paste, align, bulk edit, zone moves
 │   │   ├── validator.ts             # 11-SDO compliance checker & 1-click Auto-Fix engine
-│   │   └── workflows.ts             # Auto-IPAM, Auto-VLAN/VRF, Geo-HA, 6-column layout & DSL sync
+│   │   └── workflows.ts             # Auto-VLAN/VRF, Geo-HA, 6-column layout & DSL sync
 │   └── io/
+│       ├── projectStore.ts          # Project library, auto-save & Save to file
 │       ├── importers.ts             # PPTX, PDF, XML/Draw.io, JSON, CSV & photo import
 │       ├── importModel.ts           # Label recognition and completion of nodes, links & zones
 │       ├── shapeGraph.ts            # Turns drawn shapes (PPTX/PDF) into nodes, links & zones
@@ -379,7 +423,7 @@ npm run preview
 
 - **100% Client-Side Execution:** Every import, validation check, layout pass, and export (PDF, PPTX, XML, JSON, HTML, PNG/SVG) runs locally in browser memory.
 - **No Telemetry or External Calls:** The standalone `NetArch-Studio-Pro-Offline.html` file operates completely air-gapped via `file://`.
-- **No Accounts or API Keys Required:** Projects persist locally in your browser's `localStorage` and can be archived anytime via `.netarch.json`.
+- **No Accounts or API Keys Required:** Projects persist locally in your browser's storage and can be archived anytime via `.netarch.json`.
 
 ---
 
@@ -388,7 +432,7 @@ npm run preview
 Contributions are welcome — especially new **standards validation rules**, **element SVG stencils**, **E2E architecture templates**, and **import/export enhancements**.
 
 1. Fork the repository and create a feature branch (`git checkout -b feat/my-improvement`).
-2. Make your changes and verify both `npm run lint` and `npm run build:offline`.
+2. Make your changes and verify `npm run lint`, `npm test` and `npm run build:offline`.
 3. Open a pull request describing the scenario or standard reference covered.
 
 ---

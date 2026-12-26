@@ -378,6 +378,9 @@ export const CommandPalette: React.FC<{
   const quickActions = [
     { id: 'hld', label: 'Switch to HLD View' },
     { id: 'lld', label: 'Switch to LLD View' },
+    { id: 'projects', label: 'Open Projects' },
+    { id: 'save-file', label: 'Save Project to File' },
+    { id: 'open-file', label: 'Open Project File' },
     { id: 'validate', label: 'Open Standards Validation Panel' },
     { id: 'ipam', label: 'Run Auto-IPAM CIDR Planner' },
     { id: 'layout', label: 'Arrange by E2E 6-Column Auto-Layout' },
@@ -448,7 +451,13 @@ export const ShortcutsModal: React.FC<{ onClose: () => void }> = ({ onClose }) =
         ['V / H / L / Z / T', 'Select / Pan / Connect / Zone / Note'],
         ['[ / ]', 'Toggle Library / Inspector'],
         ['Ctrl/Cmd + Z / Y', 'Undo / Redo'],
-        ['Ctrl/Cmd + D', 'Duplicate selected node'],
+        ['Ctrl/Cmd + D', 'Duplicate selection'],
+        ['Ctrl/Cmd + C / X / V', 'Copy / Cut / Paste'],
+        ['Ctrl/Cmd + A', 'Select all nodes'],
+        ['Drag on canvas', 'Box select (Shift adds)'],
+        ['Space + drag', 'Pan canvas'],
+        ['Arrow keys', 'Nudge selection (Shift: 1 px)'],
+        ['Ctrl/Cmd + S / O', 'Save to file / Open file'],
         ['Delete / Backspace', 'Delete selected item'],
         ['Alt + Click node', 'Focus / Isolate connected path'],
         ['Ctrl/Cmd + Shift + C', 'Copy 2× PNG to clipboard'],
@@ -465,7 +474,7 @@ export const ShortcutsModal: React.FC<{ onClose: () => void }> = ({ onClose }) =
   </ModalShell>
 );
 
-const ModalShell: React.FC<{
+export const ModalShell: React.FC<{
   title: string;
   onClose: () => void;
   wide?: boolean;

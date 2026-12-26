@@ -2,6 +2,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import {
   ChevronDown,
   Download,
+  FolderOpen,
+  Save,
   FileUp,
   LayoutTemplate,
   Moon,
@@ -41,6 +43,9 @@ interface TopBarProps {
   onUpdateMetadata: (meta: Partial<ProjectMetadata>) => void;
   onSetViewMode: (m: ViewMode) => void;
   onToggleTheme: () => void;
+  saveStatus: 'saved' | 'saving' | 'failed';
+  onOpenProjects: () => void;
+  onSaveFile: () => void;
   onOpenTemplates: () => void;
   onOpenImport: () => void;
   onOpenExport: () => void;
@@ -64,6 +69,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   onUpdateMetadata,
   onSetViewMode,
   onToggleTheme,
+  saveStatus,
+  onOpenProjects,
+  onSaveFile,
   onOpenTemplates,
   onOpenImport,
   onOpenExport,
@@ -113,6 +121,13 @@ export const TopBar: React.FC<TopBarProps> = ({
           <span className="truncate font-medium">{metadata.title}</span>
           <Pencil className="w-3 h-3 opacity-50 group-hover:opacity-100 shrink-0" />
         </button>
+        <span
+          data-testid="save-status"
+          title={saveStatus === 'failed' ? 'Browser storage is full or blocked. Save to a file.' : 'Saved in this browser. Use Ctrl/Cmd + S to save to a file.'}
+          className={`text-[11px] whitespace-nowrap ${saveStatus === 'failed' ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-slate-500 dark:text-slate-400'}`}
+        >
+          {saveStatus === 'failed' ? 'Not saved' : saveStatus === 'saving' ? 'Saving...' : 'Saved'}
+        </span>
 
         {openMenu === 'meta' && (
           <div className="absolute top-11 left-0 w-80 p-4 rounded-xl bg-white dark:bg-[#172235] border border-slate-200 dark:border-[#354b6e] shadow-xl z-50 space-y-3">
@@ -194,6 +209,22 @@ export const TopBar: React.FC<TopBarProps> = ({
 
       {/* 3–7) Clean Action Controls */}
       <div className="flex items-center gap-1.5 shrink-0">
+        <button
+          onClick={onOpenProjects}
+          className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1f2d45] rounded-md transition-colors whitespace-nowrap shrink-0"
+        >
+          <FolderOpen className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+          Projects
+        </button>
+        <button
+          onClick={onSaveFile}
+          title="Save to a file (Ctrl/Cmd + S)"
+          aria-label="Save to a file"
+          className="p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#1f2d45] rounded-md transition-colors shrink-0"
+        >
+          <Save className="w-3.5 h-3.5" />
+        </button>
+
         <button
           onClick={onOpenTemplates}
           className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1f2d45] rounded-md transition-colors whitespace-nowrap shrink-0"

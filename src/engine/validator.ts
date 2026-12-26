@@ -1,3 +1,4 @@
+import { findCutNodes } from './resilience';
 import {
   CanvasGraph,
   NetworkLink,
@@ -24,6 +25,8 @@ function linkedTypes(nodeId: string, nodes: NetworkNode[], links: NetworkLink[])
   }
   return types;
 }
+
+const CRITICAL_CATEGORIES = new Set(['5G NR / 5GC', '4G LTE / EPC', 'VoLTE / VoNR IMS']);
 
 /**
  * True only for user-plane tunnels (GTP-U). GTPv2-C control links (S11, S5/S8-C, N26) and
@@ -370,25 +373,31 @@ export function validateGraph(graph: CanvasGraph): ValidationFinding[] {
     }
   }
 
-  // SPOF Check on critical Core/Transport/IMS nodes
-  const criticalCategories = new Set(['5G NR / 5GC', '4G LTE / EPC', 'VoLTE / VoNR IMS']);
+  // Single points of failure, judged from the links that are drawn. A node marked 1+1, N+1,
+  // Geo-HA or Active-Active stands for a protected pair, so only "Single" nodes can qualify.
+  const critical = (n: NetworkNode) => CRITICAL_CATEGORIES.has(n.category) || ['pe-router', 'p-router'].includes(n.type);
+  const cutNodes = findCutNodes(graph);
+  const nodeById = new Map(nodes.map((n) => [n.id, n]));
   for (const n of nodes) {
-    if (
-      (criticalCategories.has(n.category) || ['pe-router', 'p-router'].includes(n.type)) &&
-      n.specs.redundancy === 'Single'
-    ) {
-      findings.push({
-        id: `spof-${n.id}`,
-        ruleId: 'RES-01',
-        sdo: 'ETSI',
-        specRef: 'Five-Nines Resilience',
-        severity: 'warning',
-        entityIds: [n.id],
-        message: `Critical node "${n.name}" is configured as Single (SPOF). Upgrade to 1+1 or Geo-HA.`,
-        remediationLabel: 'Set 1+1 Redundancy',
-        fixType: `fix-ha:${n.id}`,
-      });
-    }
+    if (n.specs.redundancy !== 'Single') continue;
+    const lost = (cutNodes.get(n.id) ?? []).map((id) => nodeById.get(id)!);
+    const splits = lost.length > 0 && (critical(n) || lost.some(critical) || lost.length > 2);
+    const only = critical(n) && !nodes.some((o) => o.id !== n.id && o.type === n.type);
+    if (!splits && !only) continue;
+    const names = lost.slice(0, 3).map((x) => x.name).join(', ') + (lost.length > 3 ? ` and ${lost.length - 3} more` : '');
+    findings.push({
+      id: `spof-${n.id}`,
+      ruleId: 'RES-01',
+      sdo: 'ETSI',
+      specRef: 'Five-Nines Resilience',
+      severity: 'warning',
+      entityIds: [n.id],
+      message: splits
+        ? `"${n.name}" is a single point of failure: there is no other path to ${names}. Add a second path or a redundant peer.`
+        : `"${n.name}" is a single point of failure: it is the only ${ELEMENT_MAP[n.type]?.shortCode ?? n.type} and has no redundancy.`,
+      remediationLabel: 'Set 1+1 Redundancy',
+      fixType: `fix-ha:${n.id}`,
+    });
   }
 
   return findings;

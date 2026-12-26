@@ -22,7 +22,6 @@ import { inferInterface } from './data/interfaces';
 import { validateGraph, applyValidationFix } from './engine/validator';
 import {
   autoLayoutByDomain,
-  runAutoIpam,
   runAutoVlanVrf,
   runGeoHaDuplicate,
 } from './engine/workflows';
@@ -38,7 +37,27 @@ import {
   exportSvg,
   exportXml,
 } from './io/exporters';
-import type { ProjectRestore } from './io/importers';
+import { parseJsonProject, ProjectRestore } from './io/importers';
+import { AddressPool, runAutoIpam, usedAddresses } from './engine/ipam';
+import { arrange, ArrangeMode, bulkEdit, BulkPatch, Clip, copySelection, moveZone, pasteClip, rezone } from './engine/edit';
+import {
+  canSaveInPlace,
+  deleteProject,
+  isCancel,
+  loadProject,
+  newProjectId,
+  pickProjectFile,
+  pickSaveFile,
+  projectJson,
+  ProjectRecord,
+  readMirror,
+  saveProject,
+  toRecord,
+  writeFile,
+  writeMirror,
+} from './io/projectStore';
+import { ProjectsModal } from './components/ProjectsModal';
+import { SelectionBar } from './components/SelectionBar';
 import { TopBar } from './components/TopBar';
 import { LibraryDock } from './components/LibraryDock';
 import { CanvasViewport } from './components/CanvasViewport';
@@ -52,7 +71,7 @@ import {
   TemplatesModal,
 } from './components/Modals';
 
-const STORAGE_KEY = 'netarch-studio-pro-v1';
+const NOTHING: SelectionState = { nodeIds: [], linkIds: [], containerId: null, annotationId: null };
 const FAV_KEY = 'netarch-studio-favs';
 const SCRATCH_KEY = 'netarch-studio-scratchpad';
 
@@ -105,25 +124,23 @@ function createInitialState(): ProjectState {
   };
 }
 
-function loadSavedState(): ProjectState {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as ProjectState;
-      if (parsed.rootGraph && Array.isArray(parsed.rootGraph.nodes)) {
-        return parsed;
-      }
-    }
-  } catch {
-    // ignore storage parse failure
-  }
-  return createInitialState();
-}
+type HistoryEntry = { canvasId: string; graph: CanvasGraph };
+type SaveStatus = 'saved' | 'saving' | 'failed';
+
+const canvasOf = (s: ProjectState, id: string) => (id === 'root' ? s.rootGraph : s.subCanvases[id]);
+const withCanvas = (s: ProjectState, id: string, graph: CanvasGraph): ProjectState =>
+  id === 'root' ? { ...s, rootGraph: graph } : { ...s, subCanvases: { ...s.subCanvases, [id]: graph } };
 
 export default function App() {
   const templates = useMemo(() => createTemplates(), []);
-  const [state, setState] = useState<ProjectState>(() => loadSavedState());
-  const [history, setHistory] = useState<{ past: CanvasGraph[]; future: CanvasGraph[] }>({
+  const [mirror] = useState(readMirror);
+  const [state, setState] = useState<ProjectState>(() => mirror.state ?? createInitialState());
+  const [projectId, setProjectId] = useState(mirror.id);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved');
+  const [ready, setReady] = useState(false);
+  const fileHandle = useRef<FileSystemFileHandle | null>(null);
+  const clipboard = useRef<{ clip: Clip; pastes: number } | null>(null);
+  const [, setHistory] = useState<{ past: HistoryEntry[]; future: HistoryEntry[] }>({
     past: [],
     future: [],
   });
@@ -144,7 +161,7 @@ export default function App() {
   });
 
   const [modal, setModal] = useState<
-    null | 'templates' | 'import' | 'export' | 'palette' | 'shortcuts'
+    null | 'templates' | 'import' | 'export' | 'palette' | 'shortcuts' | 'projects'
   >(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
@@ -181,14 +198,58 @@ export default function App() {
     document.documentElement.classList.toggle('dark', state.theme === 'dark');
   }, [state.theme]);
 
-  // Persist locally (100% offline auto-save)
-  useEffect(() => {
+  // Auto-save on this device. The project store keeps the full copy; the mirror opens instantly.
+  const latest = useRef({ projectId, state });
+  latest.current = { projectId, state };
+  const persist = useCallback(async () => {
+    const { projectId: id, state: s } = latest.current;
+    const rec = toRecord(id, s);
+    const mirrored = writeMirror(id, rec.savedAt, s);
+    let stored = true;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      await saveProject(rec);
     } catch {
-      // ignore quota error when huge trace image is present
+      stored = false;
     }
-  }, [state]);
+    if (latest.current.state === s) setSaveStatus(mirrored || stored ? 'saved' : 'failed');
+  }, []);
+
+  // The mirror is missing or older when a project is too large for it: load the full copy
+  useEffect(() => {
+    let live = true;
+    loadProject(mirror.id)
+      .then((rec) => {
+        if (live && rec && rec.savedAt > mirror.savedAt) setState(rec.state);
+      })
+      .catch(() => undefined)
+      .finally(() => live && setReady(true));
+    return () => {
+      live = false;
+    };
+  }, [mirror]);
+
+  useEffect(() => {
+    if (!ready) return;
+    setSaveStatus((v) => (v === 'failed' ? v : 'saving'));
+    const t = window.setTimeout(persist, 300);
+    return () => window.clearTimeout(t);
+  }, [ready, state, projectId, persist]);
+
+  // Leaving the page must not lose the last few edits
+  useEffect(() => {
+    const flush = () => {
+      if (document.visibilityState === 'hidden' && ready) persist();
+    };
+    const warn = (e: BeforeUnloadEvent) => {
+      if (saveStatus === 'failed') e.preventDefault();
+    };
+    document.addEventListener('visibilitychange', flush);
+    window.addEventListener('beforeunload', warn);
+    return () => {
+      document.removeEventListener('visibilitychange', flush);
+      window.removeEventListener('beforeunload', warn);
+    };
+  }, [persist, ready, saveStatus]);
 
   useEffect(() => {
     try {
@@ -214,25 +275,53 @@ export default function App() {
   const commitGraph = useCallback(
     (updater: (g: CanvasGraph) => CanvasGraph, pushUndo = true) => {
       setState((prev) => {
-        const cur = prev.activeCanvasId === 'root' ? prev.rootGraph : prev.subCanvases[prev.activeCanvasId] ?? prev.rootGraph;
+        const id = prev.subCanvases[prev.activeCanvasId] ? prev.activeCanvasId : 'root';
+        const cur = canvasOf(prev, id);
         const next = updater(cur);
+        if (next === cur) return prev;
         if (pushUndo) {
           setHistory((h) => ({
-            past: [...h.past.slice(-49), cur],
+            // The identity check keeps one entry when React replays an update
+            past: h.past[h.past.length - 1]?.graph === cur ? h.past : [...h.past.slice(-49), { canvasId: id, graph: cur }],
             future: [],
           }));
         }
-        if (prev.activeCanvasId === 'root') {
-          return { ...prev, rootGraph: next };
-        }
-        return {
-          ...prev,
-          subCanvases: { ...prev.subCanvases, [prev.activeCanvasId]: next },
-        };
+        return withCanvas(prev, id, next);
       });
     },
     []
   );
+
+  /** The project's other canvases, whose addresses must not be reused. */
+  const otherGraphs = useMemo(
+    () => [state.rootGraph, ...Object.values(state.subCanvases)].filter((g) => g !== activeGraph),
+    [activeGraph, state.rootGraph, state.subCanvases]
+  );
+  const pool = useCallback(() => new AddressPool(usedAddresses([activeGraph, ...otherGraphs])), [activeGraph, otherGraphs]);
+
+  /** Remembers the canvas before a drag, so that the whole move is one undo step. */
+  const beginMove = useCallback(() => {
+    const { state: s } = latest.current;
+    const id = s.subCanvases[s.activeCanvasId] ? s.activeCanvasId : 'root';
+    setHistory((h) => ({ past: [...h.past.slice(-49), { canvasId: id, graph: canvasOf(s, id) }], future: [] }));
+  }, []);
+
+  const stepHistory = useCallback((back: boolean) => {
+    setHistory((h) => {
+      const from = back ? h.past : h.future;
+      const entry = back ? from[from.length - 1] : from[0];
+      if (!entry) return h;
+      const { state: s } = latest.current;
+      const now = canvasOf(s, entry.canvasId);
+      if (!now) return { past: [], future: [] };
+      const undone = { canvasId: entry.canvasId, graph: now };
+      setState((prev) => withCanvas(prev, entry.canvasId, entry.graph));
+      return back
+        ? { past: h.past.slice(0, -1), future: [undone, ...h.future.slice(0, 49)] }
+        : { past: [...h.past.slice(-49), undone], future: h.future.slice(1) };
+    });
+    setSelection(NOTHING);
+  }, []);
 
   const findings = useMemo(() => validateGraph(activeGraph), [activeGraph]);
   const errorCount = findings.filter((f) => f.severity === 'error').length;
@@ -305,10 +394,7 @@ export default function App() {
         zoneId,
         status: 'New',
         ipConfig: {
-          mgmtIp: `10.10.0.${(idx % 240) + 1}/24`,
-          mgmtIpv6: `fd00:10::${(idx % 240) + 1}/64`,
-          loopbackIp: `10.255.0.${(idx % 240) + 1}/32`,
-          signalingIp: `10.20.1.${(idx % 240) + 1}/24`,
+          ...pool().node(),
           userPlaneIp: '',
           asn: '64512',
           vrf: def.defaultPlane === 'SBA' ? 'VRF_5GC_SBA' : def.defaultPlane === 'IMS' ? 'VRF_IMS_VOICE' : 'VRF_RAN_UP',
@@ -343,7 +429,7 @@ export default function App() {
       setSelection({ nodeIds: [nid], linkIds: [], containerId: null, annotationId: null });
       return nid;
     },
-    [activeGraph.nodes.length, commitGraph, makeNextName]
+    [activeGraph.nodes.length, commitGraph, makeNextName, pool]
   );
 
   const createLink = useCallback(
@@ -376,9 +462,8 @@ export default function App() {
         mefEirMbps: 10000,
         redundancy: '1+1 LACP',
         srcPortName: 'et-0/0/1',
-        srcIp: '172.16.10.0/31',
+        ...pool().link(),
         dstPortName: 'et-0/0/2',
-        dstIp: '172.16.10.1/31',
         vlanId: '100',
         vrf: dst.ipConfig.vrf,
         routing: 'orthogonal',
@@ -390,7 +475,7 @@ export default function App() {
       setSelection({ nodeIds: [], linkIds: [lid], containerId: null, annotationId: null });
       notify(`Connected ${src.name} → ${dst.name} (${preset.name} · ${preset.protocol})`);
     },
-    [activeGraph.nodes, commitGraph, notify]
+    [activeGraph.nodes, commitGraph, notify, pool]
   );
 
   const handleSpawnNextHop = useCallback(
@@ -401,7 +486,6 @@ export default function App() {
       const def = ELEMENT_MAP[elementId];
       if (!def) return;
       const nid = `n-${Date.now()}-${Math.floor(Math.random() * 999)}`;
-      const idx = activeGraph.nodes.length + 20;
       const newNode: NetworkNode = {
         id: nid,
         type: def.id,
@@ -419,10 +503,7 @@ export default function App() {
         zoneId: srcNode.zoneId,
         status: 'New',
         ipConfig: {
-          mgmtIp: `10.10.0.${(idx % 240) + 1}/24`,
-          mgmtIpv6: `fd00:10::${(idx % 240) + 1}/64`,
-          loopbackIp: `10.255.0.${(idx % 240) + 1}/32`,
-          signalingIp: `10.20.1.${(idx % 240) + 1}/24`,
+          ...pool().node(),
           userPlaneIp: '',
           asn: '64512',
           vrf: srcNode.ipConfig.vrf,
@@ -476,9 +557,8 @@ export default function App() {
         mefEirMbps: 10000,
         redundancy: '1+1',
         srcPortName: 'et-0/0/1',
-        srcIp: '172.16.20.0/31',
+        ...pool().link(),
         dstPortName: 'et-0/0/2',
-        dstIp: '172.16.20.1/31',
         vlanId: '100',
         vrf: newNode.ipConfig.vrf,
         routing: 'orthogonal',
@@ -490,7 +570,7 @@ export default function App() {
       setSelection({ nodeIds: [nid], linkIds: [], containerId: null, annotationId: null });
       notify(`Spawned ${newNode.name} via ${preset.name}`);
     },
-    [activeGraph.nodes.length, commitGraph, makeNextName, notify]
+    [commitGraph, makeNextName, notify, pool]
   );
 
   const handleDeleteSelection = useCallback(() => {
@@ -511,26 +591,134 @@ export default function App() {
     setSelection({ nodeIds: [], linkIds: [], containerId: null, annotationId: null });
   }, [commitGraph, selection]);
 
+  const paste = useCallback(
+    (clip: Clip, offset: number) => {
+      const { graph, selection: sel } = pasteClip(activeGraph, clip, offset, otherGraphs);
+      commitGraph(() => graph);
+      setSelection(sel);
+    },
+    [activeGraph, commitGraph, otherGraphs]
+  );
   const handleDuplicateSelection = useCallback(() => {
-    if (selection.nodeIds.length === 0) return;
-    const clones: NetworkNode[] = [];
-    const ts = Date.now();
-    selection.nodeIds.forEach((id, i) => {
-      const src = activeGraph.nodes.find((n) => n.id === id);
-      if (!src) return;
-      clones.push({
-        ...src,
-        id: `n-dup-${ts}-${i}`,
-        name: `${src.name}-COPY`,
-        x: src.x + 40,
-        y: src.y + 40,
-      });
-    });
-    if (clones.length > 0) {
-      commitGraph((g) => ({ ...g, nodes: [...g.nodes, ...clones] }));
-      setSelection({ nodeIds: clones.map((c) => c.id), linkIds: [], containerId: null, annotationId: null });
+    const clip = copySelection(activeGraph, selection);
+    if (clip) paste(clip, 40);
+  }, [activeGraph, paste, selection]);
+  const handleCopy = useCallback((): boolean => {
+    const clip = copySelection(activeGraph, selection);
+    if (!clip) return false;
+    clipboard.current = { clip, pastes: 0 };
+    const n = clip.nodes.length;
+    notify(n ? `Copied ${n} node${n === 1 ? '' : 's'} and ${clip.links.length} link${clip.links.length === 1 ? '' : 's'}.` : 'Copied.');
+    return true;
+  }, [activeGraph, notify, selection]);
+  const handlePaste = useCallback(() => {
+    const c = clipboard.current;
+    if (!c) return;
+    c.pastes++;
+    paste(c.clip, 40 * c.pastes);
+  }, [paste]);
+  const handleArrange = (mode: ArrangeMode) => commitGraph((g) => arrange(g, selection.nodeIds, mode));
+  const handleBulkEdit = (patch: BulkPatch) => {
+    commitGraph((g) => bulkEdit(g, selection.nodeIds, patch));
+    notify(`Updated ${selection.nodeIds.length} nodes.`);
+  };
+
+  /* ---------------------------- Projects and files --------------------------- */
+
+  const showProject = useCallback((rec: Pick<ProjectRecord, 'id' | 'state'>, handle: FileSystemFileHandle | null = null) => {
+    fileHandle.current = handle;
+    // Theme is the user's choice for the app, not a property of one design
+    setState((prev) => ({ ...rec.state, theme: prev.theme }));
+    setProjectId(rec.id);
+    setHistory({ past: [], future: [] });
+    setSelection(NOTHING);
+    setDiffOverlay(null);
+    setIsolatedNodeId(null);
+    setInspectorOpen(false);
+    setModal(null);
+  }, []);
+  const openProject = async (id: string) => {
+    if (id === projectId) return setModal(null);
+    try {
+      await persist();
+      const rec = await loadProject(id);
+      if (!rec) throw new Error('missing');
+      showProject(rec);
+      notify(`Opened "${rec.title}".`);
+    } catch {
+      notify('That project could not be opened.');
     }
-  }, [activeGraph.nodes, commitGraph, selection.nodeIds]);
+  };
+  const newProject = async () => {
+    await persist();
+    const base = createInitialState();
+    const blank: CanvasGraph = { id: 'root', name: 'Untitled Architecture', containers: [], nodes: [], links: [], annotations: [] };
+    showProject({
+      id: newProjectId(),
+      state: { ...base, metadata: { ...state.metadata, title: 'Untitled Architecture', subtitle: base.metadata.subtitle, revision: '1.0', date: base.metadata.date }, rootGraph: blank, subCanvases: {}, breadcrumbStack: [{ id: 'root', label: 'Untitled' }] },
+    });
+  };
+  const duplicateProject = async (id: string) => {
+    if (id === projectId) await persist();
+    const rec = await loadProject(id);
+    if (!rec) return;
+    const title = `${rec.title} (copy)`;
+    await saveProject(toRecord(newProjectId(), { ...rec.state, metadata: { ...rec.state.metadata, title } }));
+  };
+  const removeProject = async (id: string) => {
+    await deleteProject(id);
+    if (id !== projectId) return;
+    // The open project was deleted: continue in a fresh one
+    const base = createInitialState();
+    showProject({ id: newProjectId(), state: base });
+  };
+
+  const saveToFile = useCallback(async () => {
+    const text = projectJson(state);
+    if (!canSaveInPlace()) return handleExportRef.current('json');
+    try {
+      if (!fileHandle.current) {
+        const name = state.metadata.title.replace(/[^\p{L}\p{N}._ -]+/gu, ' ').replace(/\s+/g, ' ').trim() || 'project';
+        fileHandle.current = await pickSaveFile(`${name}.netarch.json`);
+      }
+      await writeFile(fileHandle.current, text);
+      notify(`Saved to ${fileHandle.current.name}.`);
+    } catch (err) {
+      if (isCancel(err)) return;
+      fileHandle.current = null; // moved, deleted or access refused: ask again next time
+      notify('The file could not be written. Save again to choose a new location.');
+    }
+  }, [notify, state]);
+
+  const openFromFile = useCallback(async () => {
+    try {
+      const picked = await pickProjectFile();
+      if (!picked) return;
+      const { graph, project } = parseJsonProject(await picked.file.text());
+      await persist();
+      const base = createInitialState();
+      const { metadata, traceUnderlay, conditionalFormatting, ...rest } = project ?? {};
+      showProject(
+        {
+          id: newProjectId(),
+          state: {
+            ...base,
+            ...rest,
+            subCanvases: rest.subCanvases ?? {},
+            rootGraph: { ...graph, id: 'root' },
+            breadcrumbStack: [{ id: 'root', label: graph.name }],
+            metadata: { ...base.metadata, title: graph.name, ...metadata },
+            traceUnderlay: { ...base.traceUnderlay, ...traceUnderlay },
+            conditionalFormatting: { ...base.conditionalFormatting, ...conditionalFormatting },
+          },
+        },
+        picked.handle
+      );
+      notify(`Opened ${picked.file.name}.`);
+    } catch (err) {
+      if (!isCancel(err)) notify(err instanceof Error ? err.message : 'This file could not be opened.');
+    }
+  }, [notify, persist, showProject]);
 
   const handleExport = useCallback(
     async (fmt: 'pdf' | 'pptx' | 'json' | 'xml' | 'drawio' | 'png' | 'png4x' | 'jpeg' | 'svg' | 'csv' | 'md' | 'html' | 'clipboard') => {
@@ -560,93 +748,88 @@ export default function App() {
     [activeGraph, findings, notify, state]
   );
 
+  const handleExportRef = useRef(handleExport);
+  handleExportRef.current = handleExport;
+
   // Keyboard shortcuts
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       const inInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      const mod = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
+      if (mod && !e.altKey && ['k', 's', 'o'].includes(key)) {
         e.preventDefault();
-        setModal('palette');
+        if (key === 'k') setModal('palette');
+        else if (key === 's') saveToFile();
+        else openFromFile();
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'c') {
+      if (mod && e.shiftKey && key === 'c') {
         e.preventDefault();
         handleExport('clipboard');
         return;
       }
       if (inInput) return;
-      if (e.key === '/') {
-        e.preventDefault();
-        setModal('palette');
-      } else if (e.key === '?') {
-        setModal('shortcuts');
-      } else if (e.key === '[') {
-        setLibraryOpen((o) => !o);
-      } else if (e.key === ']') {
-        setInspectorOpen((o) => !o);
-      } else if (e.key.toLowerCase() === 'v') {
-        setToolMode('select');
-      } else if (e.key.toLowerCase() === 'h') {
-        setToolMode('pan');
-      } else if (e.key.toLowerCase() === 'l') {
-        setToolMode('connect');
-      } else if (e.key.toLowerCase() === 'z' && !(e.ctrlKey || e.metaKey)) {
-        setToolMode('zone');
-      } else if (e.key.toLowerCase() === 't') {
-        setToolMode('note');
-      } else if (e.key.toLowerCase() === 'u' && state.traceUnderlay.imageDataUrl) {
-        setState((s) => ({ ...s, traceUnderlay: { ...s.traceUnderlay, visible: !s.traceUnderlay.visible } }));
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-        e.preventDefault();
-        setHistory((h) => {
-          if (h.past.length === 0) return h;
-          const prevG = h.past[h.past.length - 1];
-          setState((s) =>
-            s.activeCanvasId === 'root'
-              ? { ...s, rootGraph: prevG }
-              : { ...s, subCanvases: { ...s.subCanvases, [s.activeCanvasId]: prevG } }
-          );
-          return { past: h.past.slice(0, -1), future: [activeGraph, ...h.future.slice(0, 30)] };
-        });
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
-        e.preventDefault();
-        setHistory((h) => {
-          if (h.future.length === 0) return h;
-          const nextG = h.future[0];
-          setState((s) =>
-            s.activeCanvasId === 'root'
-              ? { ...s, rootGraph: nextG }
-              : { ...s, subCanvases: { ...s.subCanvases, [s.activeCanvasId]: nextG } }
-          );
-          return { past: [...h.past, activeGraph], future: h.future.slice(1) };
-        });
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
-        e.preventDefault();
-        handleDuplicateSelection();
-      } else if (e.key === 'Delete' || e.key === 'Backspace') {
-        handleDeleteSelection();
-      } else if (e.key === 'Escape') {
+      if (e.key === 'Escape') {
         setModal(null);
         setIsolatedNodeId(null);
+        if (!modal) setSelection(NOTHING);
+        return;
       }
+      if (modal) return; // editing keys must not change the canvas behind a dialog
+      if (mod) {
+        if (e.altKey) return;
+        // Text the user has highlighted, in a table for example, is copied by the browser
+        const hasText = !!window.getSelection()?.toString();
+        const run: Record<string, () => boolean | void> = {
+          z: () => stepHistory(!e.shiftKey),
+          y: () => stepHistory(false),
+          d: handleDuplicateSelection,
+          a: () => setSelection({ ...NOTHING, nodeIds: activeGraph.nodes.map((n) => n.id) }),
+          v: handlePaste,
+          c: () => (hasText ? false : handleCopy()),
+          x: () => {
+            if (hasText || !handleCopy()) return false;
+            handleDeleteSelection();
+          },
+        };
+        if (run[key] && run[key]() !== false) e.preventDefault();
+        return;
+      }
+      const nudge = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (nudge) {
+        if (!selection.nodeIds.length || state.perspective !== 'logical') return;
+        e.preventDefault();
+        const step = e.shiftKey ? 1 : state.gridSize;
+        const ids = new Set(selection.nodeIds);
+        commitGraph((g) => rezone({ ...g, nodes: g.nodes.map((n) => (ids.has(n.id) ? { ...n, x: n.x + nudge[0] * step, y: n.y + nudge[1] * step } : n)) }, ids));
+      } else if (e.key === '/') {
+        e.preventDefault();
+        setModal('palette');
+      } else if (e.key === '?') setModal('shortcuts');
+      else if (e.key === '[') setLibraryOpen((o) => !o);
+      else if (e.key === ']') setInspectorOpen((o) => !o);
+      else if (key === 'v') setToolMode('select');
+      else if (key === 'h') setToolMode('pan');
+      else if (key === 'l') setToolMode('connect');
+      else if (key === 'z') setToolMode('zone');
+      else if (key === 't') setToolMode('note');
+      else if (key === 'u' && state.traceUnderlay.imageDataUrl) {
+        setState((s) => ({ ...s, traceUnderlay: { ...s.traceUnderlay, visible: !s.traceUnderlay.visible } }));
+      } else if (e.key === 'Delete' || e.key === 'Backspace') handleDeleteSelection();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [activeGraph, handleDeleteSelection, handleDuplicateSelection, handleExport, state.traceUnderlay.imageDataUrl]);
+  }, [activeGraph, commitGraph, handleCopy, handleDeleteSelection, handleDuplicateSelection, handleExport, handlePaste, modal, openFromFile, saveToFile, selection.nodeIds, state.gridSize, state.perspective, state.traceUnderlay.imageDataUrl, stepHistory]);
 
   const handleLoadTemplate = (tpl: ArchitectureTemplate, mode: 'replace' | 'merge') => {
     setDiffOverlay(null);
     if (mode === 'replace') {
-      setState((prev) => ({
-        ...prev,
+      replaceRoot(tpl.graph, (prev) => ({
         metadata: { ...prev.metadata, title: tpl.name },
-        activeCanvasId: 'root',
-        breadcrumbStack: [{ id: 'root', label: tpl.graph.name }],
-        rootGraph: tpl.graph,
         subCanvases: tpl.subCanvases ?? {},
       }));
-      setSelection({ nodeIds: [], linkIds: [], containerId: null, annotationId: null });
       notify(`Loaded template: ${tpl.name}`);
     } else {
       const offsetX = activeGraph.nodes.reduce((m, n) => Math.max(m, n.x + n.width), 0) + 120;
@@ -665,7 +848,7 @@ export default function App() {
   const replaceRoot = (graph: CanvasGraph, patch: (prev: ProjectState) => Partial<ProjectState>) => {
     setDiffOverlay(null);
     setHistory((h) => ({
-      past: state.activeCanvasId === 'root' ? [...h.past.slice(-49), state.rootGraph] : [state.rootGraph],
+      past: [...h.past.filter((x) => x.canvasId === 'root').slice(-49), { canvasId: 'root', graph: state.rootGraph }],
       future: [],
     }));
     setState((prev) => ({
@@ -735,7 +918,7 @@ export default function App() {
   };
 
   const handleApplyFix = (fixType: string) => {
-    commitGraph((g) => applyValidationFix(g, fixType, runAutoIpam));
+    commitGraph((g) => applyValidationFix(g, fixType, (x) => runAutoIpam(x, otherGraphs)));
     notify('Applied standards auto-fix.');
   };
 
@@ -747,11 +930,11 @@ export default function App() {
       for (const f of fixable) {
         if (!f.fixType || seen.has(f.fixType)) continue;
         seen.add(f.fixType);
-        cur = applyValidationFix(cur, f.fixType, runAutoIpam);
+        cur = applyValidationFix(cur, f.fixType, (x) => runAutoIpam(x, otherGraphs));
       }
       return cur;
     });
-    notify('Applied all safe 10-SDO auto-fixes.');
+    notify('Applied all safe 11-SDO auto-fixes.');
   };
 
   const handleDrillDown = (container: NetworkContainer) => {
@@ -794,6 +977,9 @@ export default function App() {
         onToggleTheme={() =>
           setState((s) => ({ ...s, theme: s.theme === 'dark' ? 'light' : 'dark' }))
         }
+        saveStatus={saveStatus}
+        onOpenProjects={() => setModal('projects')}
+        onSaveFile={saveToFile}
         onOpenTemplates={() => setModal('templates')}
         onOpenImport={() => setModal('import')}
         onOpenExport={() => setModal('export')}
@@ -802,15 +988,15 @@ export default function App() {
           setTrayOpen(true);
         }}
         onAutoIpam={() => {
-          commitGraph(runAutoIpam);
-          notify('Assigned conflict-free Auto-IPAM IPv4/IPv6 & /31 link addresses.');
+          commitGraph((g) => runAutoIpam(g, otherGraphs));
+          notify('Assigned unique IPv4/IPv6 addresses and /31 links across the project.');
         }}
         onAutoVlanVrf={() => {
           commitGraph(runAutoVlanVrf);
           notify('Provisioned standard telecom VRFs & 802.1Q VLAN blocks.');
         }}
         onGeoHa={() => {
-          commitGraph((g) => runGeoHaDuplicate(g, selection.nodeIds));
+          commitGraph((g) => runGeoHaDuplicate(g, selection.nodeIds, otherGraphs));
           notify('Cloned Geo-HA 1+1 redundant pair(s).');
         }}
         onAutoLayout={() => {
@@ -829,6 +1015,13 @@ export default function App() {
         }
         onQuickExport={handleExport}
       />
+
+      {saveStatus === 'failed' && (
+        <div role="alert" className="no-print flex items-center justify-center gap-3 px-3 py-1.5 bg-amber-500 text-slate-950 text-xs font-medium">
+          Your latest changes are not saved. This browser's storage is full or blocked.
+          <button onClick={saveToFile} className="px-2 py-0.5 rounded bg-slate-950 text-white">Save to file</button>
+        </div>
+      )}
 
       {/* Middle 3-Pane Workspace */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
@@ -896,6 +1089,7 @@ export default function App() {
               setInspectorOpen(false);
             }
           }}
+          onBeginMove={beginMove}
           onMoveNodes={(updates) => {
             const byId = new Map(updates.map((u) => [u.id, u]));
             commitGraph(
@@ -910,13 +1104,7 @@ export default function App() {
             );
           }}
           onMoveContainer={(id, x, y) => {
-            commitGraph(
-              (g) => ({
-                ...g,
-                containers: g.containers.map((c) => (c.id === id ? { ...c, x, y } : c)),
-              }),
-              false
-            );
+            commitGraph((g) => moveZone(g, id, x, y), false);
           }}
           onDropLibraryElement={(elId, wx, wy, zoneId) => {
             addElementAt(elId, wx, wy, zoneId);
@@ -988,11 +1176,25 @@ export default function App() {
           onOpenImport={() => setModal('import')}
           onAddZone={(x, y) => addElementAt('zone-domain', x, y)}
           onClearDiff={() => setDiffOverlay(null)}
+          overlay={
+            selection.nodeIds.length > 1 && (
+              <SelectionBar
+                count={selection.nodeIds.length}
+                onArrange={handleArrange}
+                onEdit={() => setInspectorOpen(true)}
+                onDuplicate={handleDuplicateSelection}
+                onDelete={handleDeleteSelection}
+              />
+            )
+          }
         />
 
         <InspectorDrawer
           open={inspectorOpen}
           onClose={() => setInspectorOpen(false)}
+          selectedNodes={selection.nodeIds.length > 1 ? activeGraph.nodes.filter((n) => selection.nodeIds.includes(n.id)) : []}
+          innerLinks={activeGraph.links.filter((l) => selection.nodeIds.includes(l.sourceId) && selection.nodeIds.includes(l.targetId))}
+          onBulkEdit={handleBulkEdit}
           selectedNode={selectedNode}
           selectedLink={selectedLink}
           selectedContainer={selectedContainer}
@@ -1108,13 +1310,28 @@ export default function App() {
             if (a === 'hld') setState((s) => ({ ...s, viewMode: 'HLD' }));
             if (a === 'lld') setState((s) => ({ ...s, viewMode: 'LLD' }));
             if (a === 'validate') { setTrayTab('validation'); setTrayOpen(true); }
-            if (a === 'ipam') commitGraph(runAutoIpam);
+            if (a === 'ipam') commitGraph((g) => runAutoIpam(g, otherGraphs));
+            if (a === 'projects') setTimeout(() => setModal('projects'));
+            if (a === 'save-file') saveToFile();
+            if (a === 'open-file') openFromFile();
             if (a === 'layout') commitGraph(autoLayoutByDomain);
             if (a === 'export-pptx') handleExport('pptx');
             if (a === 'export-pdf') handleExport('pdf');
             if (a === 'export-xml') handleExport('xml');
             if (a === 'export-json') handleExport('json');
           }}
+        />
+      )}
+      {modal === 'projects' && (
+        <ProjectsModal
+          currentId={projectId}
+          onClose={() => setModal(null)}
+          onOpen={openProject}
+          onNew={newProject}
+          onDuplicate={duplicateProject}
+          onDelete={removeProject}
+          onOpenFile={openFromFile}
+          onSaveFile={saveToFile}
         />
       )}
       {modal === 'shortcuts' && <ShortcutsModal onClose={() => setModal(null)} />}

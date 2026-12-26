@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Box,
   ChevronRight,
@@ -105,6 +105,9 @@ interface CanvasViewportProps {
   onOpenImport: () => void;
   onAddZone: (x: number, y: number) => void;
   onClearDiff: () => void;
+  /** Called once when a drag starts to move something. */
+  onBeginMove: () => void;
+  overlay?: React.ReactNode;
 }
 
 const PERSPECTIVES: Array<{ id: PerspectiveMode; label: string }> = [
@@ -165,6 +168,8 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
   onOpenImport,
   onAddZone,
   onClearDiff,
+  onBeginMove,
+  overlay,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState({ panX: 36, panY: 36, zoom: 0.92 });
@@ -182,6 +187,29 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
     ox: number;
     oy: number;
   } | null>(null);
+  const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number; keep: string[] } | null>(null);
+  const moveStarted = useRef(false);
+  const spaceHeld = useRef(false);
+  useEffect(() => {
+    const onSpace = (e: KeyboardEvent) => {
+      if (e.code !== 'Space') return;
+      const t = e.target as HTMLElement;
+      if (/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(t.tagName)) return;
+      e.preventDefault();
+      spaceHeld.current = e.type === 'keydown';
+    };
+    const release = () => {
+      spaceHeld.current = false;
+    };
+    window.addEventListener('keydown', onSpace);
+    window.addEventListener('keyup', onSpace);
+    window.addEventListener('blur', release);
+    return () => {
+      window.removeEventListener('keydown', onSpace);
+      window.removeEventListener('keyup', onSpace);
+      window.removeEventListener('blur', release);
+    };
+  }, []);
   const [connecting, setConnecting] = useState<{
     srcId: string;
     srcPort: PortSide;
@@ -432,12 +460,25 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
       onSetToolMode('select');
       return;
     }
-    if (toolMode === 'pan' || e.button === 1 || e.shiftKey) {
+    // Pan with the hand tool, Space, the middle or right button, or one finger
+    const pans = toolMode === 'pan' || e.button !== 0 || spaceHeld.current || e.pointerType === 'touch';
+    if (!e.shiftKey && toolMode !== 'pan') onSelect({ nodeIds: [], linkIds: [], containerId: null, annotationId: null });
+    if (pans) {
       setPanState({ sx: e.clientX, sy: e.clientY, px: viewport.panX, py: viewport.panY });
       return;
     }
-    onSelect({ nodeIds: [], linkIds: [], containerId: null, annotationId: null });
-    setPanState({ sx: e.clientX, sy: e.clientY, px: viewport.panX, py: viewport.panY });
+    const w = toWorld(e.clientX, e.clientY);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    setBox({ x0: w.x, y0: w.y, x1: w.x, y1: w.y, keep: e.shiftKey ? selection.nodeIds : [] });
+  };
+
+  /** False until the pointer has really moved, so a click neither moves a node nor adds an undo step. */
+  const beginMove = (dx: number, dy: number): boolean => {
+    if (moveStarted.current) return true;
+    if (Math.hypot(dx, dy) * viewport.zoom < 3) return false;
+    moveStarted.current = true;
+    onBeginMove();
+    return true;
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
@@ -449,6 +490,11 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
       }));
       return;
     }
+    if (box) {
+      const w = toWorld(e.clientX, e.clientY);
+      setBox({ ...box, x1: w.x, y1: w.y });
+      return;
+    }
     if (connecting) {
       const w = toWorld(e.clientX, e.clientY);
       setConnecting({ ...connecting, x: w.x, y: w.y, moved: true });
@@ -457,12 +503,14 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
     if (dragZone && perspective === 'logical') {
       const dx = (e.clientX - dragZone.sx) / viewport.zoom;
       const dy = (e.clientY - dragZone.sy) / viewport.zoom;
+      if (!beginMove(dx, dy)) return;
       onMoveContainer(dragZone.id, snap(dragZone.ox + dx), snap(dragZone.oy + dy));
       return;
     }
     if (dragNode && perspective === 'logical') {
       const dx = (e.clientX - dragNode.startMouseX) / viewport.zoom;
       const dy = (e.clientY - dragNode.startMouseY) / viewport.zoom;
+      if (!beginMove(dx, dy)) return;
       const updates = dragNode.ids.map((id) => {
         const orig = dragNode.origins[id];
         let nx = snap(orig.x + dx);
@@ -494,6 +542,17 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
   };
 
   const handlePointerUp = (e: React.PointerEvent) => {
+    moveStarted.current = false;
+    if (box) {
+      const [l, r] = [Math.min(box.x0, box.x1), Math.max(box.x0, box.x1)];
+      const [t, b] = [Math.min(box.y0, box.y1), Math.max(box.y0, box.y1)];
+      setBox(null);
+      if ((r - l) * viewport.zoom > 4 || (b - t) * viewport.zoom > 4) {
+        const hit = effectiveView.nodes.filter((n) => n.x < r && n.x + n.width > l && n.y < b && n.y + n.height > t).map((n) => n.id);
+        onSelect({ nodeIds: [...new Set([...box.keep, ...hit])], linkIds: [], containerId: null, annotationId: null });
+      }
+      return;
+    }
     if (connecting) {
       if (!connecting.moved) {
         const n = effectiveView.nodes.find((x) => x.id === connecting.srcId);
@@ -546,7 +605,11 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
     setDropHint(null);
   };
 
+  /** True when a press should pan or place something, even on top of a node or zone. */
+  const actsOnCanvas = (e: React.PointerEvent) => ['pan', 'note', 'zone'].includes(toolMode) || e.button !== 0 || spaceHeld.current;
+
   const startNodeDrag = (node: NetworkNode, e: React.PointerEvent) => {
+    if (actsOnCanvas(e)) return;
     e.stopPropagation();
     if (toolMode === 'connect') {
       const p = getPortPoint(node, 'E');
@@ -619,6 +682,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
       onPointerUp={handlePointerUp}
       onDragOver={handleDragOver}
       onDrop={handleDrop}
+      onContextMenu={(e) => e.preventDefault()}
     >
       {/* Top-Left Compact Perspective Switcher & Breadcrumb */}
       <div
@@ -791,6 +855,8 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
               backgroundColor: `${c.color}${isDark ? '14' : '12'}`,
             }}
             onPointerDown={(e) => {
+              // Shift starts a selection box inside a zone; the other tools and panning act on the canvas
+              if (e.shiftKey || actsOnCanvas(e)) return;
               e.stopPropagation();
               onSelect({ nodeIds: [], linkIds: [], containerId: c.id, annotationId: null });
               if (perspective === 'logical') {
@@ -980,7 +1046,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
           const dim = focusSet && !focusSet.nodes.has(n.id);
           const hasErr = errorEntityIds.errs.has(n.id);
           const hasWarn = errorEntityIds.warns.has(n.id);
-          const spofRing = conditionalFormatting.highlightSpof && n.specs.redundancy === 'Single';
+          const spofRing = conditionalFormatting.highlightSpof && findings.some((f) => f.ruleId === 'RES-01' && f.entityIds.includes(n.id));
           const isAdded = diffOverlay?.addedIds.has(n.id);
           const isMod = diffOverlay?.modifiedIds.has(n.id);
           const svgMarkup = getElementSvgMarkup(
@@ -1068,7 +1134,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
               </div>
 
               {/* 4-Side Hover Quick-Connect (+) Handles */}
-              {(isHovered || isSelected || toolMode === 'connect') &&
+              {(isHovered || (isSelected && selection.nodeIds.length === 1) || toolMode === 'connect') &&
                 (['N', 'S', 'E', 'W'] as PortSide[]).map((side) => {
                   const posCls =
                     side === 'N'
@@ -1246,6 +1312,14 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
           </div>
         ))}
 
+        {/* Selection box */}
+        {box && (
+          <div
+            style={{ left: Math.min(box.x0, box.x1), top: Math.min(box.y0, box.y1), width: Math.abs(box.x1 - box.x0), height: Math.abs(box.y1 - box.y0) }}
+            className="absolute border border-sky-500 bg-sky-500/10 pointer-events-none z-20"
+          />
+        )}
+
         {/* Live drag-time compatibility hint */}
         {dropHint && (
           <div
@@ -1257,13 +1331,15 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
         )}
       </div>
 
+      {overlay}
+
       {/* Floating Bottom-Center Tool Dock */}
       <div
         data-ui-overlay="true"
         className="no-print absolute bottom-9 left-1/2 -translate-x-1/2 z-30 flex items-center gap-0.5 px-2 py-1.5 rounded-xl bg-white/95 dark:bg-[#111927]/95 backdrop-blur border border-slate-200 dark:border-[#24334b] shadow-lg"
       >
-        <DockBtn active={toolMode === 'select'} onClick={() => onSetToolMode('select')} title="Select (V)"><MousePointer2 className="w-4 h-4" /></DockBtn>
-        <DockBtn active={toolMode === 'pan'} onClick={() => onSetToolMode('pan')} title="Pan Canvas (H)"><Hand className="w-4 h-4" /></DockBtn>
+        <DockBtn active={toolMode === 'select'} onClick={() => onSetToolMode('select')} title="Select (V): click, or drag a box around nodes"><MousePointer2 className="w-4 h-4" /></DockBtn>
+        <DockBtn active={toolMode === 'pan'} onClick={() => onSetToolMode('pan')} title="Pan Canvas (H), or hold Space and drag"><Hand className="w-4 h-4" /></DockBtn>
         <DockBtn active={toolMode === 'connect'} onClick={() => onSetToolMode('connect')} title="Connect Links (L)"><GitFork className="w-4 h-4" /></DockBtn>
         <DockBtn active={toolMode === 'zone'} onClick={() => onSetToolMode('zone')} title="Add Zone Box (Z)"><Box className="w-4 h-4" /></DockBtn>
         <DockBtn active={toolMode === 'note'} onClick={() => onSetToolMode('note')} title="Add Note (T)"><StickyNote className="w-4 h-4" /></DockBtn>
@@ -1369,7 +1445,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
         >
           <span className="flex items-center gap-1.5 truncate">
             <SlidersHorizontal className="w-3 h-3 shrink-0" />
-            Drag elements from left · Hover a node &amp; drag (+) to connect · Click (+) for Smart Next-Hop · Double-click labels to rename · Double-click Core DC for LLD
+            Drag a box to select · Hold Space and drag to pan · Hover a node &amp; drag (+) to connect · Click (+) for Smart Next-Hop · Double-click labels to rename · Double-click Core DC for LLD
           </span>
           <button onClick={() => setTipDismissed(true)} className="ml-2 hover:text-slate-800 dark:hover:text-slate-200 shrink-0">
             <X className="w-3 h-3" />
