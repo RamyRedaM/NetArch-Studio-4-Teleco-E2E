@@ -5,7 +5,7 @@
 **Offline-first Telecom, IP, Optical & Cloud HLD/LLD Architecture Studio**  
 Design, validate, automate, and export end-to-end **2G–6G, Open RAN, AI-RAN, vRAN, IP/MPLS, SRv6, IMS, and MEF 3.0** architectures directly in your browser — **zero installation, zero cloud lock-in, zero external dependencies.**
 
-### [Download Standalone Offline HTML (`NetArch-Studio-Pro-Offline.html` · 0.73 MB)](./NetArch-Studio-Pro-Offline.html)
+### [Download Standalone Offline HTML (`NetArch-Studio-Pro-Offline.html` · 0.72 MB)](./NetArch-Studio-Pro-Offline.html)
 <sub>On GitHub, click <strong>Download raw file</strong> (or press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>S</kbd>), then double-click the HTML file to run offline in any modern browser.</sub>
 
 <br />
@@ -48,11 +48,16 @@ Telecom and IP architects routinely juggle disconnected Visio/Draw.io drawings, 
 | **Standards compliance** | Manual PDF cross-checking | **Live 11-SDO validation engine** with **1-click Auto-Fix** |
 | **HLD ↔ LLD consistency** | Separate files that drift apart | **Single source of truth** with HLD/LLD toggle, 5 perspectives & DC drill-down |
 | **IPAM, VLAN & BOM tracking** | Maintained separately in Excel | **Built-in Auto-IPAM, Auto-VLAN/VRF, Link Matrix, BOM & Sizing, 42U Rack** |
-| **Offline & air-gapped use** | SaaS login or cloud storage | **One `0.73 MB` HTML file** — runs locally from `file://` with full PDF/PPTX/XML/JSON I/O |
+| **Offline & air-gapped use** | SaaS login or cloud storage | **One `0.72 MB` HTML file** — runs locally from `file://` with full PDF/PPTX/XML/JSON I/O |
 
 ---
 
 ## What's New (December 2026)
+
+### v1.1.2: HLD-style icons
+
+- **Navy tiles with white symbols.** All 160 network elements now use the look of operator HLD slides: a loop for gateways and mobility functions, a cylinder for databases, four arrows for routers, a rack for baseband and controllers, a cloud, an antenna and a phone handset.
+- **Same icons in exports.** PowerPoint, PDF, SVG and PNG use them too. Each tile keeps its short name and its element colour.
 
 ### v1.1.1: New look
 
@@ -87,7 +92,7 @@ Telecom and IP architects routinely juggle disconnected Visio/Draw.io drawings, 
 
 ## Highlights
 
-- **168 Standards-Recognized Elements** — Inline SVG silhouettes across RAN/6G, Core/IMS, IP/MEF, Optical, Timing/Sync, Security, Cloud/K8s, AI-RAN GPU, and Zones (both **2D Flat** and **2.5D Isometric**).
+- **168 Standards-Recognized Elements** — Navy tile icons with white symbols across RAN/6G, Core/IMS, IP/MEF, Optical, Timing/Sync, Security, Cloud/K8s, AI-RAN GPU, and Zones (both **2D Flat** and **2.5D Isometric**).
 - **18 Zero-Overlap E2E Templates** — Ready-to-edit operator blueprints from 2G GSM through 5G SA, 5G-Advanced, Open RAN, AI-RAN, vRAN/AnyRAN, VoNR, IP/MPLS & SRv6, MEF 3.0 + TSN, and 6G IMT-2030.
 - **Hierarchical HLD → LLD Drill-Down** — Double-click zone containers (e.g., `5GC SBA Core DC`) to inspect and edit internal Clos EVPN leaf-spine fabrics, K8s CaaS, and storage nodes.
 - **8 Integrated Engineering Tabs** — `Standards Validation`, `IP Plan & IPAM`, `Link Matrix`, `BOM & Sizing`, `DSL Sync`, `Link Sequence`, `42U Rack`, and `Versions`.
@@ -310,11 +315,11 @@ Click **Export** (or **All export options** for 4× PNG / JPEG quality controls)
 
 ## Roadmap
 
-**Done: v1.1 (latest release v1.1.1). Next: v1.2.** 15 of 30 items are complete. Work on each phase is tracked in the [milestones](https://github.com/RamyRedaM/NetArch-Studio-4-Teleco-E2E/milestones?state=all).
+**Done: v1.1 (latest release v1.1.2). Next: v1.2.** 16 of 31 items are complete. Work on each phase is tracked in the [milestones](https://github.com/RamyRedaM/NetArch-Studio-4-Teleco-E2E/milestones?state=all).
 
 | Phase | Theme | Highlights | Items done | Status |
 | :--- | :--- | :--- | :---: | :--- |
-| **v1.1** | Trust and daily editing | Project library, Save to file, copy and paste, bulk edit, path-based SPOF check, unique Auto-IPAM, new font and top bar (v1.1.1) | 15 of 15 | ✅ Done |
+| **v1.1** | Trust and daily editing | Project library, Save to file, copy and paste, bulk edit, path-based SPOF check, unique Auto-IPAM, new font and top bar (v1.1.1), HLD-style icons (v1.1.2) | 16 of 16 | ✅ Done |
 | **v1.2** | Real network data | NetBox import and export, Containerlab export, failure simulation, better auto-layout, start wizard, tablet view | 0 of 6 | ⏭️ Next |
 | **v1.3** | Engineering depth | 3GPP call flows, capacity calculator, optical check with GNPy, more rules, guided tour, Arabic interface | 0 of 5 | 🗓️ Planned |
 | **v2.0** | Reach | Optional AI assistant, Visio import and export, router configuration drafts, Nephio templates | 0 of 4 | 🗓️ Planned |
@@ -367,7 +372,7 @@ npm run build
 
 # 5. Build and bundle everything into the single-file standalone offline HTML
 npm run build:offline
-# → Outputs: NetArch-Studio-Pro-Offline.html (~0.73 MB)
+# → Outputs: NetArch-Studio-Pro-Offline.html (~0.72 MB)
 
 # 6. Preview production build locally
 npm run preview
@@ -378,7 +383,7 @@ npm run preview
 ## Project Structure
 
 ```text
-├── NetArch-Studio-Pro-Offline.html  # Standalone single-file offline HTML app (0.73 MB)
+├── NetArch-Studio-Pro-Offline.html  # Standalone single-file offline HTML app (0.72 MB)
 ├── ROADMAP.md                       # Phases and feature checklist
 ├── tests/                           # Engine tests (npm test)
 ├── LICENSE                          # MIT License

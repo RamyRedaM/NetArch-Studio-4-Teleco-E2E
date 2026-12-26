@@ -4,7 +4,7 @@ NetArch Studio grows in four phases. Each phase is released only when its featur
 
 | Phase | Theme | Items done | Status |
 | :--- | :--- | :---: | :--- |
-| [v1.1](#v11-trust-and-daily-editing) | Trust and daily editing | 15 of 15 | ✅ Done (December 2026) |
+| [v1.1](#v11-trust-and-daily-editing) | Trust and daily editing | 16 of 16 | ✅ Done (December 2026) |
 | [v1.2](#v12-real-network-data) | Real network data | 0 of 6 | ⏭️ Next |
 | [v1.3](#v13-engineering-depth) | Engineering depth | 0 of 5 | 🗓️ Planned |
 | [v2.0](#v20-reach) | AI assistant and wider formats | 0 of 4 | 🗓️ Planned |
@@ -37,6 +37,9 @@ Fixes results that could mislead, and adds the editing tools that people expect.
 **Update v1.1.1: new look**
 - [x] Built-in IBM Plex fonts, so the tool looks the same on every computer
 - [x] Deep violet top bar, with clear red and amber validation states
+
+**Update v1.1.2: HLD-style icons**
+- [x] Navy tile icons with white symbols for all 160 network elements, on screen and in exports
 
 ## v1.2: Real network data
 
