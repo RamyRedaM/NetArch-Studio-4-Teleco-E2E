@@ -8,10 +8,16 @@ import {
   ValidationFinding,
 } from '../types/network';
 import { INTERFACE_PRESETS, PRESET_MAP } from '../data/interfaces';
+import { BulkPatch } from '../engine/edit';
+import { BulkEditor } from './BulkEditor';
 
 interface InspectorDrawerProps {
   open: boolean;
   onClose: () => void;
+  /** Two or more nodes, or empty. */
+  selectedNodes: NetworkNode[];
+  innerLinks: NetworkLink[];
+  onBulkEdit: (patch: BulkPatch) => void;
   selectedNode: NetworkNode | null;
   selectedLink: NetworkLink | null;
   selectedContainer: NetworkContainer | null;
@@ -26,6 +32,9 @@ interface InspectorDrawerProps {
 export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   open,
   onClose,
+  selectedNodes,
+  innerLinks,
+  onBulkEdit,
   selectedNode,
   selectedLink,
   selectedContainer,
@@ -55,6 +64,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               ? `${selectedLink.interfaceName} Interface`
               : selectedContainer
               ? selectedContainer.label
+              : selectedNodes.length
+              ? `${selectedNodes.length} nodes`
               : 'Inspector'}
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-tab truncate">
@@ -64,6 +75,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               ? `${selectedLink.plane} · ${selectedLink.protocol}`
               : selectedContainer
               ? selectedContainer.containerType
+              : selectedNodes.length
+              ? 'Only the fields you change are applied'
               : 'Select a node, link, or zone'}
           </div>
         </div>
@@ -96,6 +109,10 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             </div>
           ))}
         </div>
+      )}
+
+      {selectedNodes.length > 1 && (
+        <BulkEditor key={selectedNodes.map((n) => n.id).join()} nodes={selectedNodes} links={innerLinks} onApply={onBulkEdit} />
       )}
 
       {/* Node Inspector */}
@@ -351,7 +368,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         </div>
       )}
 
-      {!selectedNode && !selectedLink && !selectedContainer && (
+      {!selectedNode && !selectedLink && !selectedContainer && selectedNodes.length < 2 && (
         <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-xs text-slate-500 dark:text-slate-400 gap-2">
           <CheckCircle2 className="w-6 h-6 text-slate-400/70" />
           Select any network element, interface link, or zone container to edit IP plans, VLANs, capacity, MTU, and hardware specs.

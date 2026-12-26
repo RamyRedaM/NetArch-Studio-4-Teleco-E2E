@@ -1,0 +1,69 @@
+# Roadmap
+
+NetArch Studio grows in four phases. Each phase is released only when its features are tested, and the tool stays a single offline HTML file with no account and no server.
+
+| Phase | Theme | Items done | Status |
+| :--- | :--- | :---: | :--- |
+| [v1.1](#v11-trust-and-daily-editing) | Trust and daily editing | 13 of 13 | ✅ Done (December 2026) |
+| [v1.2](#v12-real-network-data) | Real network data | 0 of 6 | ⏭️ Next |
+| [v1.3](#v13-engineering-depth) | Engineering depth | 0 of 5 | 🗓️ Planned |
+| [v2.0](#v20-reach) | AI assistant and wider formats | 0 of 4 | 🗓️ Planned |
+
+Order and scope can change with feedback. Dates are not promised.
+
+## v1.1: Trust and daily editing
+
+**Status: done, December 2026.**
+
+Fixes results that could mislead, and adds the editing tools that people expect.
+
+**Fixes**
+- [x] Auto-IPAM gives every node and link a unique address across the whole project, drill-downs included
+- [x] Single points of failure are found from the paths that are drawn, not from a label alone
+- [x] The Call Flow tab is now called Link Sequence, because it lists links and is not a signalling procedure
+- [x] A clear warning when work cannot be saved in the browser
+- [x] Moving a node or zone can be undone in one step
+- [x] Undo always acts on the canvas where the change was made
+- [x] Moving a zone moves the nodes inside it
+
+**New**
+- [x] Copy, cut, paste, select all and box select
+- [x] Align and space evenly
+- [x] Edit many nodes, and the links between them, at once
+- [x] Project library: create, open, duplicate and delete
+- [x] Save to the same file with Ctrl/Cmd + S, and open with Ctrl/Cmd + O
+- [x] Automated tests for the engine (`npm test`)
+
+## v1.2: Real network data
+
+- [ ] NetBox import and export: sites, racks, devices, cables, IPs and VLANs
+- [ ] Containerlab export, to turn an IP design into a runnable lab
+- [ ] Failure simulation: click a node or link and see what is cut off
+- [ ] Better automatic layout, with no overlapping labels on screen
+- [ ] Start wizard: pick technology, sites, vendor and redundancy, and get a first design
+- [ ] Tablet and phone view
+
+## v1.3: Engineering depth
+
+- [ ] Real call flows: 5G registration, PDU session, handover and VoNR, checked against the topology
+- [ ] Capacity calculator: subscribers and traffic in, link and UPF sizes out, fronthaul split 7.2x included
+- [ ] Optical check: export a design for GNPy
+- [ ] More validation rules, each with its standard reference
+- [ ] Guided tour and Arabic interface
+
+## v2.0: Reach
+
+- [ ] AI assistant, optional and off by default: private on-device mode and connected mode (MCP server)
+- [ ] Visio (`.vsdx`) import and export
+- [ ] Draft router configurations
+- [ ] Nephio deployment templates
+
+The AI assistant will write the tool's own DSL, and the standards validator will check the result before it reaches the canvas.
+
+## Not planned
+
+Live network discovery and real-time co-editing need a server. They would end the single offline file, which is the main strength of the tool.
+
+## Suggest something
+
+Open an [issue](https://github.com/RamyRedaM/NetArch-Studio-4-Teleco-E2E/issues) and describe the task you are trying to do.

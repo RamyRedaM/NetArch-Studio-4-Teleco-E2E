@@ -1,39 +1,7 @@
+import { AddressPool, usedAddresses } from './ipam';
 import { CanvasGraph, NetworkContainer, NetworkNode, NetworkLink } from '../types/network';
 import { ELEMENT_MAP } from '../data/library';
 import { inferInterface } from '../data/interfaces';
-
-/**
- * Conflict-free Auto-IPAM assigning IPv4/IPv6 Mgmt, Loopback, Signaling,
- * User-Plane, and /31 point-to-point link addresses.
- */
-export function runAutoIpam(graph: CanvasGraph): CanvasGraph {
-  const nodes = graph.nodes.map((n, idx) => {
-    const oct = (idx % 240) + 10;
-    return {
-      ...n,
-      ipConfig: {
-        ...n.ipConfig,
-        mgmtIp: `10.10.0.${oct}/24`,
-        mgmtIpv6: `fd00:10::${oct}/64`,
-        loopbackIp: `10.255.0.${oct}/32`,
-        signalingIp: `10.20.1.${oct}/24`,
-        userPlaneIp: n.ipConfig.userPlaneIp || n.category.includes('RAN') || n.type.includes('upf') || n.type.includes('pgw') ? `10.30.1.${oct}/24` : '',
-      },
-    };
-  });
-
-  const links = graph.links.map((l, idx) => {
-    const third = Math.floor((idx * 2) / 254) + 1;
-    const fourth = (idx * 2) % 254;
-    return {
-      ...l,
-      srcIp: `172.16.${third}.${fourth}/31`,
-      dstIp: `172.16.${third}.${fourth + 1}/31`,
-    };
-  });
-
-  return { ...graph, nodes, links };
-}
 
 /**
  * Auto-provisions standard telecom VRFs and clean 802.1Q VLAN blocks.
@@ -74,7 +42,8 @@ export function runAutoVlanVrf(graph: CanvasGraph): CanvasGraph {
 /**
  * Clones selected node(s) into a Geo-HA 1+1 redundant peer in DC-2.
  */
-export function runGeoHaDuplicate(graph: CanvasGraph, selectedNodeIds: string[]): CanvasGraph {
+export function runGeoHaDuplicate(graph: CanvasGraph, selectedNodeIds: string[], others: CanvasGraph[] = []): CanvasGraph {
+  const pool = new AddressPool(usedAddresses([graph, ...others]));
   const targets =
     selectedNodeIds.length > 0
       ? graph.nodes.filter((n) => selectedNodeIds.includes(n.id))
@@ -86,6 +55,7 @@ export function runGeoHaDuplicate(graph: CanvasGraph, selectedNodeIds: string[])
   const ts = Date.now();
   targets.forEach((n, i) => {
     const cloneId = `${n.id}-ha-${ts}-${i}`;
+    const addresses = pool.node();
     newNodes.push({
       ...n,
       id: cloneId,
@@ -96,8 +66,8 @@ export function runGeoHaDuplicate(graph: CanvasGraph, selectedNodeIds: string[])
       specs: { ...n.specs, redundancy: 'Geo-HA', dc: 'Core-DC-02' },
       ipConfig: {
         ...n.ipConfig,
-        mgmtIp: `10.11.0.${((i + 20) % 240) + 1}/24`,
-        loopbackIp: `10.255.1.${((i + 20) % 240) + 1}/32`,
+        ...addresses,
+        userPlaneIp: n.ipConfig.userPlaneIp ? addresses.userPlaneIp : '',
       },
     });
     const preset = inferInterface(n, n);
@@ -123,9 +93,8 @@ export function runGeoHaDuplicate(graph: CanvasGraph, selectedNodeIds: string[])
       mefEirMbps: 10000,
       redundancy: 'Geo-HA',
       srcPortName: 'ha-0/0',
-      srcIp: `172.17.${i + 1}.0/31`,
+      ...pool.link(),
       dstPortName: 'ha-0/0',
-      dstIp: `172.17.${i + 1}.1/31`,
       vlanId: '999',
       vrf: n.ipConfig.vrf,
       routing: 'orthogonal',

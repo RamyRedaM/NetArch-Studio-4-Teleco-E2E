@@ -62,7 +62,7 @@ const TABS: Array<{ id: TrayTab; label: string; icon: React.ReactNode }> = [
   { id: 'links', label: 'Link Matrix', icon: <Table2 className="w-3.5 h-3.5" /> },
   { id: 'bom', label: 'BOM & Sizing', icon: <Server className="w-3.5 h-3.5" /> },
   { id: 'dsl', label: 'DSL Sync', icon: <Code2 className="w-3.5 h-3.5" /> },
-  { id: 'callflow', label: 'Call Flow', icon: <Workflow className="w-3.5 h-3.5" /> },
+  { id: 'callflow', label: 'Link Sequence', icon: <Workflow className="w-3.5 h-3.5" /> },
   { id: 'rack', label: '42U Rack', icon: <Server className="w-3.5 h-3.5" /> },
   { id: 'versions', label: 'Versions', icon: <History className="w-3.5 h-3.5" /> },
 ];
@@ -130,13 +130,13 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
     );
   }, [graph.nodes]);
 
-  // Build simple UML sequence steps from active topology
+  // Lists the drawn links in sequence form. It is not a signalling procedure (see ROADMAP, v1.3)
   const callFlowSteps = useMemo(() => {
-    const actors = graph.nodes.slice(0, 6);
+    const linked = new Set(graph.links.flatMap((l) => [l.sourceId, l.targetId]));
+    const actors = graph.nodes.filter((n) => linked.has(n.id));
     const actorIdx = new Map(actors.map((a, i) => [a.id, i]));
     const steps = graph.links
       .filter((l) => actorIdx.has(l.sourceId) && actorIdx.has(l.targetId))
-      .slice(0, 10)
       .map((l) => ({
         from: actorIdx.get(l.sourceId)!,
         to: actorIdx.get(l.targetId)!,
@@ -433,15 +433,19 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
             </div>
           )}
 
-          {/* 6. Companion UML Call Flow Sequence Diagram */}
+          {/* 6. Drawn links in sequence form */}
           {activeTab === 'callflow' && (
             <div className="p-3 overflow-x-auto">
               {callFlowSteps.actors.length < 2 ? (
-                <div className="py-8 text-center text-xs text-slate-500">Add and connect at least 2 nodes to generate a live call flow sequence.</div>
+                <div className="py-8 text-center text-xs text-slate-500">Connect at least 2 nodes to list their links here.</div>
               ) : (
+                <>
+                <p className="mb-2 text-[11px] text-slate-500 dark:text-slate-400">
+                  Every link drawn on this canvas, in drawing order. This is not a 3GPP signalling procedure.
+                </p>
                 <svg
-                  viewBox={`0 0 ${Math.max(760, callFlowSteps.actors.length * 145)} ${64 + callFlowSteps.steps.length * 28}`}
-                  className="w-full max-w-5xl h-auto"
+                  width={Math.max(760, 20 + callFlowSteps.actors.length * 140)}
+                  height={64 + callFlowSteps.steps.length * 28}
                 >
                   {callFlowSteps.actors.map((a, i) => {
                     const x = 80 + i * 140;
@@ -467,6 +471,7 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
                     );
                   })}
                 </svg>
+                </>
               )}
             </div>
           )}
