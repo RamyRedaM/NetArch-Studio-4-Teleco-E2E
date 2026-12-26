@@ -24,7 +24,9 @@ import {
   parsePdfOffline,
   parsePptxSlideToGraph,
   parseXmlToGraph,
-  PptxSlideSummary,
+  PdfPageResult,
+  PptxInfo,
+  ProjectRestore,
 } from '../io/importers';
 import { applyDslToGraph } from '../engine/workflows';
 
@@ -108,7 +110,7 @@ export const TemplatesModal: React.FC<{
 export const ImportModal: React.FC<{
   currentGraph: CanvasGraph;
   onClose: () => void;
-  onImportGraph: (g: CanvasGraph, mode: 'replace' | 'merge', msg: string) => void;
+  onImportGraph: (g: CanvasGraph, mode: 'replace' | 'merge', msg: string, project?: ProjectRestore) => void;
   onLoadTraceImage: (dataUrl: string, fileName: string) => void;
 }> = ({ currentGraph, onClose, onImportGraph, onLoadTraceImage }) => {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -117,31 +119,37 @@ export const ImportModal: React.FC<{
   const [mergeMode, setMergeMode] = useState<'replace' | 'merge'>('replace');
 
   // Pending PPTX slide selection state
-  const [pptxPending, setPptxPending] = useState<{
-    files: Map<string, Uint8Array>;
-    slides: PptxSlideSummary[];
-    slideW: number;
-    slideH: number;
-  } | null>(null);
+  const [pptxPending, setPptxPending] = useState<PptxInfo | null>(null);
+  const [pdfPending, setPdfPending] = useState<PdfPageResult[] | null>(null);
 
   // Pending Photo choice state
   const [photoPending, setPhotoPending] = useState<{ dataUrl: string; fileName: string } | null>(null);
 
+  const importPdfPage = (p: PdfPageResult, fileName: string) => {
+    if (p.graph) onImportGraph(p.graph, mergeMode, `Imported ${p.graph.nodes.length} nodes & ${p.graph.links.length} links from PDF page ${p.index}`);
+    else if (p.image) onLoadTraceImage(p.image, fileName);
+    onClose();
+  };
+
   const handleFile = async (file: File) => {
     setError('');
+    setPptxPending(null);
+    setPdfPending(null);
+    setPhotoPending(null);
+    if (fileRef.current) fileRef.current.value = ''; // lets the same file be chosen again
     setStatus(`Reading ${file.name}...`);
     const ext = file.name.toLowerCase().split('.').pop() ?? '';
 
     try {
       if (ext === 'json') {
         const text = await file.text();
-        const { graph } = parseJsonProject(text);
-        onImportGraph(graph, mergeMode, `Imported ${graph.nodes.length} nodes from ${file.name}`);
+        const { graph, project } = parseJsonProject(text);
+        onImportGraph(graph, mergeMode, `Imported ${graph.nodes.length} nodes & ${graph.links.length} links from ${file.name}`, project);
         onClose();
       } else if (ext === 'xml' || ext === 'drawio') {
         const text = await file.text();
-        const graph = parseXmlToGraph(text);
-        onImportGraph(graph, mergeMode, `Imported ${graph.nodes.length} nodes from XML (${file.name})`);
+        const { graph, metadata } = await parseXmlToGraph(text);
+        onImportGraph(graph, mergeMode, `Imported ${graph.nodes.length} nodes & ${graph.links.length} links from ${file.name}`, metadata && { metadata });
         onClose();
       } else if (ext === 'csv') {
         const text = await file.text();
@@ -151,6 +159,7 @@ export const ImportModal: React.FC<{
       } else if (ext === 'dsl' || ext === 'txt') {
         const text = await file.text();
         const graph = applyDslToGraph(text, currentGraph);
+        if (graph === currentGraph) throw new Error('No nodes were found in this file. Expected lines such as: AMF-01 [amf, ip=10.0.0.1/24, CNF]');
         onImportGraph(graph, 'replace', `Applied DSL from ${file.name}`);
         onClose();
       } else if (ext === 'pptx') {
@@ -164,17 +173,12 @@ export const ImportModal: React.FC<{
           setStatus(`Found ${info.slides.length} slides. Pick a slide to import.`);
         }
       } else if (ext === 'pdf') {
-        const res = await parsePdfOffline(file);
-        if (res.previewImageDataUrl && !res.graph) {
-          onLoadTraceImage(res.previewImageDataUrl, file.name);
-          onClose();
-        } else if (res.graph) {
-          if (res.previewImageDataUrl) onLoadTraceImage(res.previewImageDataUrl, file.name);
-          onImportGraph(res.graph, mergeMode, `Extracted ${res.graph.nodes.length} elements from PDF (${file.name})`);
-          onClose();
-        } else {
-          setError('No vector text or embedded JPEG preview was detected in this PDF. Try exporting the PDF page as PNG and importing it into the Trace Layer.');
-          setStatus('');
+        const pages = (await parsePdfOffline(file)).filter((p) => p.graph || p.image);
+        if (!pages.length) throw new Error('No diagram shapes or pictures were found in this PDF.');
+        if (pages.length === 1) importPdfPage(pages[0], file.name);
+        else {
+          setPdfPending(pages);
+          setStatus(`Found ${pages.length} pages with content. Pick a page to import.`);
         }
       } else if (['png', 'jpg', 'jpeg', 'webp', 'svg'].includes(ext)) {
         const reader = new FileReader();
@@ -241,14 +245,40 @@ export const ImportModal: React.FC<{
                 <button
                   key={sl.xmlPath}
                   onClick={() => {
-                    const g = parsePptxSlideToGraph(pptxPending.files, sl.xmlPath, pptxPending.slideW, pptxPending.slideH, sl.title);
-                    onImportGraph(g, mergeMode, `Imported PPTX Slide ${sl.index} (${g.nodes.length} elements)`);
-                    onClose();
+                    try {
+                      setError('');
+                      const g = parsePptxSlideToGraph(pptxPending.files, sl.xmlPath, pptxPending.slideW, pptxPending.slideH, sl.title);
+                      onImportGraph(g, mergeMode, `Imported ${g.nodes.length} nodes & ${g.links.length} links from slide ${sl.index}`);
+                      onClose();
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : 'This slide could not be read.');
+                    }
                   }}
                   className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#24334b] hover:border-sky-500 flex items-center justify-between text-xs text-left"
                 >
                   <span className="font-medium truncate">Slide {sl.index}: {sl.title}</span>
                   <span className="font-mono-tab text-[11px] text-slate-500">{sl.shapeCount} shapes</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* PDF Page Picker */}
+        {pdfPending && (
+          <div className="space-y-2 border-t border-slate-200 dark:border-[#24334b] pt-3">
+            <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">Select PDF Page to Import</div>
+            <div className="space-y-1.5 max-h-48 overflow-y-auto">
+              {pdfPending.map((p) => (
+                <button
+                  key={p.index}
+                  onClick={() => importPdfPage(p, `PDF page ${p.index}`)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#24334b] hover:border-sky-500 flex items-center justify-between text-xs text-left"
+                >
+                  <span className="font-medium truncate">Page {p.index}: {p.title}</span>
+                  <span className="font-mono-tab text-[11px] text-slate-500 shrink-0 ml-3">
+                    {p.graph ? `${p.graph.nodes.length} nodes, ${p.graph.links.length} links` : 'picture to trace'}
+                  </span>
                 </button>
               ))}
             </div>
@@ -272,10 +302,15 @@ export const ImportModal: React.FC<{
             <button
               onClick={async () => {
                 setStatus('Vectorizing image offline...');
-                onLoadTraceImage(photoPending.dataUrl, photoPending.fileName);
-                const g = await autoVectorizePhoto(photoPending.dataUrl, photoPending.fileName);
-                onImportGraph(g, mergeMode, `Auto-vectorized ${g.nodes.length} nodes from ${photoPending.fileName}`);
-                onClose();
+                try {
+                  const g = await autoVectorizePhoto(photoPending.dataUrl, photoPending.fileName);
+                  onLoadTraceImage(photoPending.dataUrl, photoPending.fileName);
+                  onImportGraph(g, mergeMode, `Found ${g.nodes.length} boxes in ${photoPending.fileName}. Set each element type in the Inspector.`);
+                  onClose();
+                } catch (err) {
+                  setStatus('');
+                  setError(err instanceof Error ? err.message : 'This picture could not be read.');
+                }
               }}
               className="p-3.5 text-left rounded-xl border border-slate-200 dark:border-[#24334b] hover:border-emerald-500 bg-slate-50 dark:bg-[#0b111c]"
             >

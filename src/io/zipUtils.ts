@@ -3,6 +3,8 @@
  * Uses native DecompressionStream('deflate-raw') when reading compressed PPTX/DOCX archives.
  */
 
+import { inflate } from './inflate';
+
 const CRC_TABLE = new Uint32Array(256);
 for (let i = 0; i < 256; i++) {
   let c = i;
@@ -111,35 +113,6 @@ export function writeZip(entries: ZipEntryInput[]): Uint8Array {
   return out;
 }
 
-async function inflateRaw(compressed: Uint8Array): Promise<Uint8Array> {
-  if (typeof DecompressionStream === 'undefined') {
-    throw new Error('Browser does not support DecompressionStream for compressed ZIP entries.');
-  }
-  const ds = new DecompressionStream('deflate-raw');
-  const writer = ds.writable.getWriter();
-  const copy = new Uint8Array(compressed);
-  await writer.write(copy);
-  await writer.close();
-  const reader = ds.readable.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value) {
-      chunks.push(value);
-      total += value.length;
-    }
-  }
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const c of chunks) {
-    out.set(c, offset);
-    offset += c.length;
-  }
-  return out;
-}
-
 export async function readZip(buffer: ArrayBuffer): Promise<Map<string, Uint8Array>> {
   const bytes = new Uint8Array(buffer);
   const view = new DataView(buffer);
@@ -154,7 +127,7 @@ export async function readZip(buffer: ArrayBuffer): Promise<Map<string, Uint8Arr
       break;
     }
   }
-  if (eocdOffset < 0) throw new Error('Invalid ZIP/PPTX archive (missing EOCD).');
+  if (eocdOffset < 0) throw new Error('This file is damaged or is not a .pptx presentation. Old .ppt files must be saved as .pptx first.');
 
   const totalEntries = view.getUint16(eocdOffset + 10, true);
   let cdOffset = view.getUint32(eocdOffset + 16, true);
@@ -179,9 +152,10 @@ export async function readZip(buffer: ArrayBuffer): Promise<Map<string, Uint8Arr
         files.set(name, rawData.slice());
       } else if (method === 8) {
         try {
-          files.set(name, await inflateRaw(rawData));
-        } catch {
-          // skip unreadable binary asset
+          files.set(name, await inflate(rawData, 'deflate-raw'));
+        } catch (err) {
+          // A damaged picture is no reason to stop, but the slides themselves must be readable
+          if (/\.(xml|rels)$/i.test(name)) throw new Error(`Could not read "${name}" in this file: ${err instanceof Error ? err.message : 'damaged data'}`);
         }
       }
     }

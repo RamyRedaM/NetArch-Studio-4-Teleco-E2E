@@ -7,7 +7,7 @@ import {
   PortSide,
 } from '../types/network';
 import { ELEMENT_MAP } from './library';
-import { inferInterface } from './interfaces';
+import { inferInterface, presetForName } from './interfaces';
 
 let uidCounter = 1;
 const nextId = (prefix: string) => `${prefix}-${uidCounter++}`;
@@ -118,7 +118,7 @@ function mkLink(
 ): NetworkLink {
   const src = nodes.find((n) => n.id === srcId)!;
   const dst = nodes.find((n) => n.id === dstId)!;
-  const preset = inferInterface(src, dst);
+  const preset = (ifaceOverride && presetForName(ifaceOverride)) || inferInterface(src, dst);
   return {
     id: nextId('lnk'),
     sourceId: srcId,
@@ -134,7 +134,7 @@ function mkLink(
     latencyMs: overrides?.latencyMs ?? preset.defaultLatencyMs,
     opticalBudgetDb: overrides?.opticalBudgetDb ?? 12.5,
     distanceKm: overrides?.distanceKm ?? 8,
-    mtu: overrides?.mtu ?? (preset.name === 'N3' || preset.name === 'S1-U' || preset.name === 'N9' || preset.name === 'F1-U' ? 1600 : preset.defaultMtu),
+    mtu: overrides?.mtu ?? preset.defaultMtu,
     qos: overrides?.qos ?? preset.qos,
     mefServiceType: overrides?.mefServiceType ?? 'E-Line',
     mefCirMbps: overrides?.mefCirMbps ?? 10000,
@@ -272,6 +272,10 @@ function makeSimpleE2E(
     .map(([a, b, iface, sp, tp]) => mkLink(nodes, a, b, iface, sp ?? 'E', tp ?? 'W'));
 
   return { id: 'root', name, containers, nodes, links, annotations: [] };
+}
+
+function withDemoFaults(graph: CanvasGraph, faults: Record<string, Partial<NetworkLink>>): CanvasGraph {
+  return { ...graph, links: graph.links.map((l) => ({ ...l, ...(faults[l.interfaceName] ?? {}) })) };
 }
 
 export function createTemplates(): ArchitectureTemplate[] {
@@ -558,12 +562,13 @@ export function createTemplates(): ArchitectureTemplate[] {
         'tvn',
         'VoNR E2E + N26',
         [
-          { zone: '5G SA & Fallback', color: '#10b981', items: [['vn-gnb', 'gnb', 'gNB-01'], ['vn-amf', 'amf', 'AMF-01'], ['vn-mme', 'mme', 'MME-FB'], ['vn-smf', 'smf', 'SMF-01'], ['vn-upf', 'upf-psa', 'UPF-01']] },
+          { zone: '5G SA & Fallback', color: '#10b981', items: [['vn-gnb', 'gnb', 'gNB-01'], ['vn-amf', 'amf', 'AMF-01'], ['vn-mme', 'mme', 'MME-FB'], ['vn-smf', 'smf', 'SMF-01'], ['vn-upf', 'upf-psa', 'UPF-01'], ['vn-ptp', 'ptp-gm', 'PTP-GM-01']] },
           { zone: 'Policy & SBA', color: '#a855f7', items: [['vn-pcf', 'pcf', 'PCF-01'], ['vn-nrf', 'nrf', 'NRF-01'], ['vn-udm', 'udm', 'UDM/HSS']] },
           { zone: 'IMS Voice Core', color: '#f59e0b', items: [['vn-p', 'p-cscf', 'P-CSCF'], ['vn-s', 's-cscf', 'S-CSCF'], ['vn-tas', 'tas', 'TAS-01'], ['vn-enum', 'enum-li', 'ENUM/LI']] },
           { zone: 'Peer Interconnect', color: '#ea580c', items: [['vn-isbc', 'i-sbc', 'I-SBC-01']] },
         ],
         [
+          ['vn-ptp', 'vn-gnb', 'G.8275.1', 'W', 'W'],
           ['vn-gnb', 'vn-amf', 'N2', 'S', 'N'],
           ['vn-amf', 'vn-mme', 'N26', 'S', 'N'],
           ['vn-amf', 'vn-smf', 'N11', 'S', 'N'],
@@ -648,7 +653,7 @@ export function createTemplates(): ArchitectureTemplate[] {
         [
           { zone: 'Campus Floor', color: '#22c55e', items: [['p5-agv', 'agv', 'Factory AGV'], ['p5-iot', 'iot-sensor', 'RedCap'], ['p5-ant', 'das-ant', 'DAS Ant']] },
           { zone: 'Indoor Radio', color: '#0ea5e9', items: [['p5-das', 'ibs-das', 'IBS/DAS'], ['p5-sc', 'small-cell', '5G SmallCell'], ['p5-sw', 'l3-switch', 'Campus L3']] },
-          { zone: 'Compact 5GC + MEC', color: '#10b981', items: [['p5-amf', 'amf', 'AMF/SMF'], ['p5-upf', 'upf-edge', 'Local UPF'], ['p5-mec', 'mec-host', 'Edge MEC']] },
+          { zone: 'Compact 5GC + MEC', color: '#10b981', items: [['p5-amf', 'amf', 'AMF/SMF'], ['p5-upf', 'upf-edge', 'Local UPF'], ['p5-mec', 'mec-host', 'Edge MEC'], ['p5-nrf', 'nrf', 'NRF-01']] },
           { zone: 'Enterprise IT', color: '#0d9488', items: [['p5-fw', 'ngfw', 'NGFW-01'], ['p5-sdw', 'sdwan-edge', 'SD-WAN'], ['p5-cld', 'public-cloud', 'Public Cloud']] },
         ],
         [
@@ -658,6 +663,7 @@ export function createTemplates(): ArchitectureTemplate[] {
           ['p5-sw', 'p5-upf', 'N3'],
           ['p5-upf', 'p5-mec', 'N6-MEC', 'S', 'N'],
           ['p5-amf', 'p5-upf', 'N4', 'S', 'N'],
+          ['p5-amf', 'p5-nrf', 'Nnrf', 'E', 'E'],
           ['p5-mec', 'p5-fw', '10G LAN'],
           ['p5-fw', 'p5-sdw', 'IPsec', 'S', 'N'],
           ['p5-sdw', 'p5-cld', 'MEF 70.1', 'S', 'N'],
@@ -700,10 +706,10 @@ export function createTemplates(): ArchitectureTemplate[] {
         'tvr',
         'vRAN & AnyRAN',
         [
-          { zone: 'Radio Units', color: '#0ea5e9', items: [['vr-ru', 'o-ru', 'O-RU-01'], ['vr-gnb', 'gnb', 'Classic gNB']] },
+          { zone: 'Radio Units', color: '#0ea5e9', items: [['vr-ru', 'o-ru', 'O-RU-01'], ['vr-gnb', 'gnb', 'Classic gNB'], ['vr-ptp', 'ptp-gm', 'PTP-GM-01']] },
           { zone: 'vRAN COTS RT', color: '#0284c7', items: [['vr-vdu', 'vdu', 'vDU-RT-01'], ['vr-vcu', 'vcu', 'vCU-01']] },
           { zone: 'AnyRAN Clouds', color: '#2563eb', items: [['vr-ad', 'anyran-adapter', 'AnyRAN'], ['vr-prv', 'private-cloud', 'OpenShift'], ['vr-pub', 'public-cloud', 'AWS/Azure']] },
-          { zone: '5GC Core', color: '#a855f7', items: [['vr-amf', 'amf', 'AMF-01'], ['vr-upf', 'upf-psa', 'UPF-01']] },
+          { zone: '5GC Core', color: '#a855f7', items: [['vr-amf', 'amf', 'AMF-01'], ['vr-upf', 'upf-psa', 'UPF-01'], ['vr-nrf', 'nrf', 'NRF-01']] },
         ],
         [
           ['vr-ru', 'vr-vdu', 'Open-FH 7.2x'],
@@ -712,6 +718,9 @@ export function createTemplates(): ArchitectureTemplate[] {
           ['vr-vcu', 'vr-ad', 'AnyRAN-CaaS'],
           ['vr-ad', 'vr-prv', 'O2-IMS', 'S', 'N'],
           ['vr-ad', 'vr-pub', 'O2 Cloud', 'S', 'N'],
+          ['vr-ptp', 'vr-vdu', 'G.8275.1'],
+          ['vr-gnb', 'vr-amf', 'N2'],
+          ['vr-amf', 'vr-nrf', 'Nnrf', 'E', 'E'],
           ['vr-vcu', 'vr-amf', 'N2'],
           ['vr-vcu', 'vr-upf', 'N3'],
         ]
@@ -748,7 +757,8 @@ export function createTemplates(): ArchitectureTemplate[] {
       domain: 'Converged E2E',
       description: 'Unified operator reference blueprint spanning multi-RAT 2G–6G, SRv6 transport, converged EPC/5GC/6G Core, IMS, and SMO.',
       standards: ['3GPP', 'O-RAN', 'AI-RAN', 'ITU', 'ETSI', 'IEEE', 'IETF', 'MEF'],
-      graph: makeSimpleE2E(
+      // Deliberate faults: this template demonstrates the live validator and Auto-Fix (see README, scenario 10).
+      graph: withDemoFaults(makeSimpleE2E(
         'tmega',
         'Converged 2G-6G Mega-Core',
         [
@@ -774,7 +784,7 @@ export function createTemplates(): ArchitectureTemplate[] {
           ['mg-smf', 'mg-ims', 'N5/Rx'],
           ['mg-smo', 'mg-5', 'O1/E2'],
         ]
-      ),
+      ), { 'N3/S1-U': { mtu: 1500 }, 'Open-FH 7.2x': { latencyMs: 2 } }),
     },
   ];
 }

@@ -25,6 +25,17 @@ function linkedTypes(nodeId: string, nodes: NetworkNode[], links: NetworkLink[])
   return types;
 }
 
+/**
+ * True only for user-plane tunnels (GTP-U). GTPv2-C control links (S11, S5/S8-C, N26) and
+ * HTTP/2 interfaces whose name merely starts with the same digits (N32, N33) are excluded.
+ */
+export function carriesGtpU(l: NetworkLink): boolean {
+  if (/gtp(v1)?-u|gtpv2-c\/u/i.test(l.protocol)) return true;
+  const name = l.interfaceName;
+  if (/\bs5(\/s8)?-c\b/i.test(name)) return false;
+  return /\b(n3|n9|s1-u|s5|s8|s5-u|s8-u|f1-u|x2-u|xn-u|iu-ps)\b/i.test(name);
+}
+
 export function validateGraph(graph: CanvasGraph): ValidationFinding[] {
   const findings: ValidationFinding[] = [];
   const { nodes, links } = graph;
@@ -74,14 +85,7 @@ export function validateGraph(graph: CanvasGraph): ValidationFinding[] {
 
   // 3GPP: GTP-U / Tunnel MTU >= 1550B
   for (const l of links) {
-    const nameL = l.interfaceName.toLowerCase();
-    const isGtp =
-      nameL.includes('n3') ||
-      nameL.includes('n9') ||
-      nameL.includes('s1-u') ||
-      nameL.includes('s5') ||
-      nameL.includes('f1-u') ||
-      l.protocol.toLowerCase().includes('gtp');
+    const isGtp = carriesGtpU(l);
     if (isGtp && l.mtu < 1550) {
       findings.push({
         id: `mtu-${l.id}`,
@@ -136,7 +140,7 @@ export function validateGraph(graph: CanvasGraph): ValidationFinding[] {
   }
 
   // 3GPP: gNodeB -> AMF (N2)
-  const gnbs = nodes.filter((n) => n.type === 'gnb' || n.type === 'o-cu-cp');
+  const gnbs = nodes.filter((n) => ['gnb', 'o-cu-cp', 'vcu'].includes(n.type));
   const amfs = nodes.filter((n) => n.type === 'amf');
   if (gnbs.length > 0 && amfs.length > 0) {
     const hasN2 = gnbs.some((g) => amfs.some((a) => hasLinkBetween(links, g.id, a.id)));
