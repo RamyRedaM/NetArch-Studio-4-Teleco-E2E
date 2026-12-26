@@ -1001,7 +1001,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
                     fontSize="9.5"
                     fontWeight="600"
                     fill={isDark ? '#e2e8f0' : '#0f172a'}
-                    fontFamily="ui-monospace, monospace"
+                    fontFamily="IBM Plex Mono, ui-monospace, monospace"
                   >
                     {label}
                   </text>

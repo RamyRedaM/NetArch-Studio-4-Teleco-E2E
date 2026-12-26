@@ -33,6 +33,8 @@ export default defineConfig(() => {
     optimizeDeps: {
       include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
     },
+    // Fonts (about 75 KB) are inlined, so the single offline file looks the same on every computer
+    build: {assetsInlineLimit: 120_000},
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {

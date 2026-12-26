@@ -100,22 +100,22 @@ export const TopBar: React.FC<TopBarProps> = ({
   return (
     <header
       ref={barRef}
-      className="no-print h-12 shrink-0 flex items-center justify-between gap-4 px-3.5 bg-white dark:bg-[#111927] border-b border-slate-200 dark:border-[#24334b] z-40"
+      className="no-print h-12 shrink-0 flex items-center justify-between gap-4 px-3.5 bg-[var(--bar)] text-white shadow-sm z-40"
     >
       {/* 1) Brand + Editable Project Title */}
       <div className="relative flex items-center gap-3 min-w-0 shrink-0">
         <div className="flex items-center gap-2 whitespace-nowrap shrink-0">
-          <div className="w-6 h-6 rounded-md bg-sky-600 flex items-center justify-center text-white font-bold text-xs tracking-tight">
+          <div className="w-6 h-6 rounded-md bg-white flex items-center justify-center text-[var(--bar)] font-bold text-xs tracking-tight">
             N
           </div>
-          <span className="text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap">
+          <span className="text-sm font-semibold tracking-tight text-white whitespace-nowrap">
             NetArch Studio Pro
           </span>
         </div>
-        <span className="text-slate-300 dark:text-slate-700 select-none">/</span>
+        <span className="text-white/40 select-none">/</span>
         <button
           onClick={() => setOpenMenu(openMenu === 'meta' ? null : 'meta')}
-          className="group flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white px-1.5 py-1 rounded hover:bg-slate-100 dark:hover:bg-[#1f2d45] transition-colors max-w-[200px] whitespace-nowrap"
+          className="group flex items-center gap-1.5 text-xs text-white px-1.5 py-1 rounded hover:bg-white/15 transition-colors max-w-[200px] whitespace-nowrap"
           title="Edit project title & metadata"
         >
           <span className="truncate font-medium">{metadata.title}</span>
@@ -124,7 +124,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <span
           data-testid="save-status"
           title={saveStatus === 'failed' ? 'Browser storage is full or blocked. Save to a file.' : 'Saved in this browser. Use Ctrl/Cmd + S to save to a file.'}
-          className={`text-[11px] whitespace-nowrap ${saveStatus === 'failed' ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-slate-500 dark:text-slate-400'}`}
+          className={`text-[11px] whitespace-nowrap ${saveStatus === 'failed' ? 'text-amber-200 font-semibold' : 'text-white/75'}`}
         >
           {saveStatus === 'failed' ? 'Not saved' : saveStatus === 'saving' ? 'Saving...' : 'Saved'}
         </span>
@@ -190,15 +190,15 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       {/* 2) Segmented HLD / LLD Mode Switcher */}
-      <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-100 dark:bg-[#0b111c] border border-slate-200 dark:border-[#24334b] shrink-0">
+      <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-black/25 shrink-0">
         {(['HLD', 'LLD'] as ViewMode[]).map((mode) => (
           <button
             key={mode}
             onClick={() => onSetViewMode(mode)}
             className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
               viewMode === mode
-                ? 'bg-sky-600 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                ? 'bg-white text-[var(--bar)] shadow-sm'
+                : 'text-white/85 hover:text-white'
             }`}
             title={mode === 'HLD' ? 'High-Level Design view (clean topology & planes)' : 'Low-Level Design view (IPs, VLANs, ports, MTU, specs)'}
           >
@@ -211,42 +211,42 @@ export const TopBar: React.FC<TopBarProps> = ({
       <div className="flex items-center gap-1.5 shrink-0">
         <button
           onClick={onOpenProjects}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1f2d45] rounded-md transition-colors whitespace-nowrap shrink-0"
+          className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-white/15 rounded-md transition-colors whitespace-nowrap shrink-0"
         >
-          <FolderOpen className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+          <FolderOpen className="w-3.5 h-3.5 opacity-80" />
           Projects
         </button>
         <button
           onClick={onSaveFile}
           title="Save to a file (Ctrl/Cmd + S)"
           aria-label="Save to a file"
-          className="p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#1f2d45] rounded-md transition-colors shrink-0"
+          className="p-1.5 text-white hover:bg-white/15 rounded-md transition-colors shrink-0"
         >
           <Save className="w-3.5 h-3.5" />
         </button>
 
         <button
           onClick={onOpenTemplates}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1f2d45] rounded-md transition-colors whitespace-nowrap shrink-0"
+          className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-white/15 rounded-md transition-colors whitespace-nowrap shrink-0"
         >
-          <LayoutTemplate className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+          <LayoutTemplate className="w-3.5 h-3.5 opacity-80" />
           Templates
         </button>
 
         <button
           onClick={onOpenImport}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1f2d45] rounded-md transition-colors whitespace-nowrap shrink-0"
+          className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-white/15 rounded-md transition-colors whitespace-nowrap shrink-0"
         >
-          <FileUp className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+          <FileUp className="w-3.5 h-3.5 opacity-80" />
           Import
         </button>
 
         <div className="relative">
           <button
             onClick={() => setOpenMenu(openMenu === 'auto' ? null : 'auto')}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1f2d45] rounded-md transition-colors whitespace-nowrap shrink-0"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-white/15 rounded-md transition-colors whitespace-nowrap shrink-0"
           >
-            <Wand2 className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+            <Wand2 className="w-3.5 h-3.5 opacity-80" />
             Automate
             <ChevronDown className="w-3 h-3 opacity-60" />
           </button>
@@ -286,10 +286,10 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={onToggleValidation}
           className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 tabular-nums ${
             errorCount > 0
-              ? 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40'
+              ? 'bg-red-600 text-white hover:bg-red-700'
               : warningCount > 0
-              ? 'text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40'
-              : 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+              ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
+              : 'text-emerald-200 hover:bg-white/15'
           }`}
           title="Open Standards Compliance panel (3GPP, ITU, ETSI, IEEE, IETF, O-RAN, AI-RAN, MEF)"
         >
@@ -304,7 +304,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <div className="relative">
           <button
             onClick={() => setOpenMenu(openMenu === 'export' ? null : 'export')}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-md transition-colors whitespace-nowrap shrink-0"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[var(--bar)] bg-white hover:bg-white/90 rounded-md transition-colors whitespace-nowrap shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
             Export
@@ -337,7 +337,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         <button
           onClick={onToggleTheme}
-          className="p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1f2d45] rounded-md transition-colors shrink-0"
+          className="p-1.5 text-white hover:bg-white/15 rounded-md transition-colors shrink-0"
           title={theme === 'dark' ? 'Switch to Print-Ready Light Mode' : 'Switch to CAD Dark Mode'}
           aria-label="Toggle color theme"
         >
