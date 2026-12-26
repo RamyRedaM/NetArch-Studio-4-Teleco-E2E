@@ -20,6 +20,9 @@ function mkNode(
   y: number,
   overrides?: Partial<NetworkNode>
 ): NetworkNode {
+  const nIdx = uidCounter++;
+  const octet = (nIdx % 230) + 10;
+  const sub = Math.floor(nIdx / 230) % 250;
   const def = ELEMENT_MAP[type] || ELEMENT_MAP['pe-router'];
   const n: NetworkNode = {
     id,
@@ -39,11 +42,11 @@ function mkNode(
     drillDownCanvasId: overrides?.drillDownCanvasId,
     status: overrides?.status ?? 'Existing',
     ipConfig: {
-      mgmtIp: `10.10.0.${(uidCounter % 240) + 10}/24`,
-      mgmtIpv6: `fd00:10::${(uidCounter % 240) + 10}/64`,
-      loopbackIp: `10.255.0.${(uidCounter % 240) + 10}/32`,
-      signalingIp: `10.20.1.${(uidCounter % 240) + 10}/24`,
-      userPlaneIp: `10.30.1.${(uidCounter % 240) + 10}/24`,
+      mgmtIp: `10.${10 + sub}.0.${octet}/24`,
+      mgmtIpv6: `fd00:${10 + sub}::${octet}/64`,
+      loopbackIp: `10.255.${sub}.${octet}/32`,
+      signalingIp: `10.20.${1 + sub}.${octet}/24`,
+      userPlaneIp: `10.30.${1 + sub}.${octet}/24`,
       asn: '64512',
       vrf: def.defaultPlane === 'SBA' ? 'VRF_5GC_SBA' : def.defaultPlane === 'IMS' ? 'VRF_IMS_VOICE' : def.defaultPlane === 'Sync' ? 'VRF_SYNC' : 'VRF_RAN_UP',
       vlans: def.defaultPlane === 'SBA' ? '210' : def.defaultPlane === 'IMS' ? '310' : '110',
@@ -67,7 +70,7 @@ function mkNode(
       site: 'Region-1',
       dc: 'Core-DC-01',
       rackId: 'RACK-01',
-      rackRu: ((uidCounter * 4) % 34) + 2,
+      rackRu: ((nIdx * 4) % 34) + 2,
       rackHeightU: def.defaultSpecs?.rackHeightU ?? 2,
       unitCostUsd: def.defaultSpecs?.unitCostUsd ?? 18000,
       ...(overrides?.specs ?? {}),
@@ -224,7 +227,7 @@ function build5GSA(): { graph: CanvasGraph; subCanvases: Record<string, CanvasGr
       nodes,
       links,
       annotations: [
-        { id: 'ann-1', x: 560, y: 34, text: '3GPP Rel-17 Service-Based Architecture (HTTP/2 mTLS)', fontSize: 12 },
+        { id: 'ann-1', x: 540, y: 22, text: '3GPP Rel-17 Service-Based Architecture (HTTP/2 mTLS)', fontSize: 12 },
       ],
     },
     subCanvases: {
@@ -238,7 +241,7 @@ function build5GSA(): { graph: CanvasGraph; subCanvases: Record<string, CanvasGr
         nodes: subNodes,
         links: subLinks,
         annotations: [
-          { id: 'sub-ann', x: 80, y: 26, text: 'Drill-down LLD inside Region-1 5GC Core DC', fontSize: 12 },
+          { id: 'sub-ann', x: 80, y: 14, text: 'Drill-down LLD inside Region-1 5GC Core DC', fontSize: 12 },
         ],
       },
     },

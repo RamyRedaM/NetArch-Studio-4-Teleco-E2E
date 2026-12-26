@@ -1218,7 +1218,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
               setEditingNoteId(ann.id);
               setEditValue(ann.text);
             }}
-            className="absolute px-2 py-1 rounded bg-white/80 dark:bg-[#111927]/80 border border-slate-200/70 dark:border-[#24334b] text-slate-700 dark:text-slate-300 font-medium cursor-pointer max-w-[320px]"
+            className="absolute px-2.5 py-1 rounded-md bg-white/90 dark:bg-[#111927]/90 border border-slate-200 dark:border-[#24334b] text-slate-700 dark:text-slate-300 font-medium cursor-pointer whitespace-nowrap shadow-xs"
           >
             {editingNoteId === ann.id ? (
               <div className="flex items-center gap-1">
