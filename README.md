@@ -1,48 +1,82 @@
+<div align="center">
+
 # NetArch Studio Pro
 
-**Offline-first Telecom, IP, Optical & Cloud HLD/LLD Architecture Diagramming Tool** with built-in **3GPP, ITU, ETSI, IEEE, IETF, O-RAN, AI-RAN, Cloud-RAN, vRAN, AnyRAN, and MEF 3.0** standards compliance validation, automated IPAM/VLAN planning, and multi-format offline import/export.
+**Offline-first Telecom, IP, Optical & Cloud HLD/LLD Architecture Studio**  
+Design, validate, automate, and export end-to-end **2G–6G, Open RAN, AI-RAN, vRAN, IP/MPLS, SRv6, IMS, and MEF 3.0** architectures directly in your browser — **zero installation, zero cloud lock-in, zero external dependencies.**
 
-Everything runs **100% locally in your browser** with zero external CDN dependencies—and exports a standalone single-file offline `.html` deliverable alongside PDF, PPTX, XML/Draw.io, JSON, SVG, PNG/JPEG, CSV, and Markdown LLD reports.
+### [Download Standalone Offline HTML (`NetArch-Studio-Pro-Offline.html` · 0.80 MB)](./NetArch-Studio-Pro-Offline.html)
+<sub>On GitHub, click <strong>Download raw file</strong> (or press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>S</kbd>), then double-click the HTML file to run offline in any modern browser.</sub>
+
+<br />
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-0284c7.svg)](./LICENSE)
+[![Offline First](https://img.shields.io/badge/Offline-Single--File%20HTML-059669.svg)](./NetArch-Studio-Pro-Offline.html)
+[![Element Library](https://img.shields.io/badge/SVG%20Elements-168-6366f1.svg)](#highlights)
+[![E2E Templates](https://img.shields.io/badge/E2E%20Templates-18-0ea5e9.svg)](#all-18-built-in-e2e-architecture-templates)
+[![Standards](https://img.shields.io/badge/Standards-11%20SDO%20Rule%20Sets-a855f7.svg)](#standards-compliance-coverage)
+[![Stack](https://img.shields.io/badge/Built%20With-React%2019%20%C2%B7%20TypeScript%20%C2%B7%20Vite-334155.svg)](#local-development--building-the-offline-html)
+
+<br />
+
+[Why NetArch?](#why-netarch-studio-pro) ·
+[Scenarios](#telco--e2e-ip-scenarios-light-mode-screenshots) ·
+[Templates](#all-18-built-in-e2e-architecture-templates) ·
+[Step-by-Step Guide](#step-by-step-user-guide) ·
+[Import & Export](#offline-import--export-matrix) ·
+[Build Offline HTML](#local-development--building-the-offline-html) ·
+[License](#license)
+
+<br />
 
 ![NetArch Studio Pro — 5G SA E2E HLD in Print-Ready Light Mode](docs/screenshots/01-5g-sa-hld-light.png)
 
+</div>
+
 ---
 
-## Table of Contents
+## Why NetArch Studio Pro?
 
-- [Highlights](#highlights)
-- [Telco & E2E IP Scenarios (Light Mode Screenshots)](#telco--e2e-ip-scenarios-light-mode-screenshots)
-  - [1. 5G SA (3GPP SBA) — High-Level Design](#1-5g-sa-3gpp-sba--high-level-design)
-  - [2. 5G SA — Low-Level Design (LLD) & Inspector](#2-5g-sa--low-level-design-lld--inspector)
-  - [3. HLD → LLD Drill-Down: Core DC Fabric & K8s CaaS](#3-hld--lld-drill-down-core-dc-fabric--k8s-caas)
-  - [4. 5G Open RAN (Disaggregated Split 7.2x)](#4-5g-open-ran-disaggregated-split-72x)
-  - [5. IP/MPLS & SRv6 Transport + IPAM Plan](#5-ipmpls--srv6-transport--ipam-plan)
-  - [6. AI-RAN & Cloud-RAN Shared GPU](#6-ai-ran--cloud-ran-shared-gpu)
-  - [7. 6G AI-Native, ISAC & NTN (IMT-2030)](#7-6g-ai-native-isac--ntn-imt-2030)
-  - [8. Private 5G Campus + DAS & BOM Sizing](#8-private-5g-campus--das--bom-sizing)
-  - [9. VoNR E2E + N26 EPS Fallback & Export Menu](#9-vonr-e2e--n26-eps-fallback--export-menu)
-  - [10. Converged 2G–6G + IMS Mega-Core & SDO Auto-Fix](#10-converged-2g6g--ims-mega-core--sdo-auto-fix)
-- [All 18 Built-in E2E Architecture Templates](#all-18-built-in-e2e-architecture-templates)
-- [Step-by-Step User Guide](#step-by-step-user-guide)
-- [Offline Import & Export Matrix](#offline-import--export-matrix)
-- [Keyboard Shortcuts](#keyboard-shortcuts)
-- [Local Development & Build](#local-development--build)
-- [Project Structure](#project-structure)
+Telecom and IP architects routinely juggle disconnected Visio/Draw.io drawings, Excel IPAM sheets, PowerPoint decks, and manual standards checklists. **NetArch Studio Pro** unifies them into a single, air-gap-safe offline engineering workspace:
+
+| Pain Point | Generic Diagramming Tools | NetArch Studio Pro |
+| :--- | :--- | :--- |
+| **Telecom & IP stencils** | Unstandardized shapes or paid packs | **168 built-in inline SVG stencils** (2D Flat & 2.5D Isometric) |
+| **Interface & plane accuracy** | Manual line labels & colors | **Auto-inferred 95+ interfaces** (`N2`, `N3`, `N4`, `N11`, `Open-FH 7.2x`, `E2`, `G.8275.1`, `MEF E-Line`) |
+| **Standards compliance** | Manual PDF cross-checking | **Live 11-SDO validation engine** with **1-click Auto-Fix** |
+| **HLD ↔ LLD consistency** | Separate files that drift apart | **Single source of truth** with HLD/LLD toggle, 5 perspectives & DC drill-down |
+| **IPAM, VLAN & BOM tracking** | Maintained separately in Excel | **Built-in Auto-IPAM, Auto-VLAN/VRF, Link Matrix, BOM & Sizing, 42U Rack** |
+| **Offline & air-gapped use** | SaaS login or cloud storage | **One `0.80 MB` HTML file** — runs locally from `file://` with full PDF/PPTX/XML/JSON I/O |
 
 ---
 
 ## Highlights
 
-| Capability | Details |
-| :--- | :--- |
-| **Element Library** | **168** standards-recognized inline SVG telecom, IP, optical, sync, cloud, AI, and RAN elements (2D Flat & 2.5D Isometric). |
-| **Ready-to-Use Blueprints** | **18** end-to-end architecture templates spanning 2G, 3G, 4G EPC, 5G NSA/SA/Adv, 6G, Open RAN, VoLTE/VoNR, IP/MPLS & SRv6, Telco Cloud, Private 5G, AI-RAN, vRAN/AnyRAN, MEF 3.0 + TSN, and Converged Mega-Core. |
-| **Standards Compliance** | Real-time rule engine covering **3GPP, ITU, ETSI, IEEE, IETF, O-RAN, AI-RAN, Cloud-RAN, vRAN, AnyRAN, and MEF 3.0** with **1-click Auto-Fix**. |
-| **Dual Design Views** | Instant **HLD ↔ LLD** switch plus 5 perspectives (`Logical E2E`, `Physical Sites`, `Planes`, `Slices & VRFs`, `Sync Chain`) and hierarchical zone **drill-down** sub-canvases. |
-| **Engineering Bottom Tray** | 8 integrated tabs: `Standards Validation`, `IP Plan & IPAM`, `Link Matrix`, `BOM & Sizing`, `DSL Sync`, `Call Flow`, `42U Rack`, and `Versions`. |
-| **Offline Automation** | Auto-IPAM (IPv4/IPv6 + `/31` links), Auto-VLAN/VRF assignment, Geo-HA pair cloning, 6-column E2E Auto-Layout, milestone snapshots, and conditional formatting (SPOF, MTU `< 1550B`, lifecycle, utilization). |
-| **100% Offline I/O** | **Import:** PDF, PPTX (slide picker), JSON, XML / Draw.io, Photos (PNG/JPG/WebP/SVG as trace underlay or auto-vectorized shapes), CSV, DSL. **Export:** Multi-page PDF, 4-slide PPTX, XML, Draw.io XML, JSON, SVG, PNG/JPEG (2×/4× + clipboard), CSV, Markdown LLD, Standalone Offline HTML. |
-| **Dual CAD Themes** | Default **CAD Dark Mode** and **Print-Ready Light Mode** (shown throughout this README). |
+- **168 Standards-Recognized Elements** — Inline SVG silhouettes across RAN/6G, Core/IMS, IP/MEF, Optical, Timing/Sync, Security, Cloud/K8s, AI-RAN GPU, and Zones (both **2D Flat** and **2.5D Isometric**).
+- **18 Zero-Overlap E2E Templates** — Ready-to-edit operator blueprints from 2G GSM through 5G SA, 5G-Advanced, Open RAN, AI-RAN, vRAN/AnyRAN, VoNR, IP/MPLS & SRv6, MEF 3.0 + TSN, and 6G IMT-2030.
+- **Hierarchical HLD → LLD Drill-Down** — Double-click zone containers (e.g., `5GC SBA Core DC`) to inspect and edit internal Clos EVPN leaf-spine fabrics, K8s CaaS, and storage nodes.
+- **8 Integrated Engineering Tabs** — `Standards Validation`, `IP Plan & IPAM`, `Link Matrix`, `BOM & Sizing`, `DSL Sync`, `Call Flow`, `42U Rack`, and `Versions`.
+- **Automation & Conditional Overlays** — One-click **Auto-IPAM** (IPv4/IPv6 + `/31` links), **Auto-VLAN/VRF**, **Geo-HA Pair Duplicator**, **6-Column E2E Auto-Layout**, milestone diffing, plus live overlays for **SPOF**, **MTU `< 1550B`**, **Lifecycle (`New`/`Swap`)**, and **High Utilization (`>80%`)**.
+- **Dual CAD Themes** — Default **CAD Dark Mode** for engineering sessions and **Print-Ready Light Mode** (featured in all screenshots below) for RFPs, slide decks, and PDFs.
+- **100% Client-Side Privacy** — Zero telemetry, zero backend calls, zero API keys, and full local browser persistence with Undo/Redo.
+
+---
+
+## Standards Compliance Coverage
+
+Every edit is continuously validated across **11 standards ecosystems** in the **Standards Validation** tray, with SDO filter chips and 1-click **Auto-Fix** actions:
+
+| Ecosystem | Scope | Example Automated Checks & Auto-Fix Actions |
+| :--- | :--- | :--- |
+| **3GPP** | Rel-8 through Rel-20 | GTP-U MTU (`< 1550B` → `Set MTU 1600B`), 5GC SBA `NRF` presence (`Insert NRF-01 & Link`), N26/S1/N2/N3/N4/N6 sanity |
+| **ITU-T / ITU-R** | G.8271.1, G.8275.1, IMT-2030 | Missing `ePRTC/PTP Grandmaster` phase sync on 5G/6G TDD & Open RAN (`Insert PTP Grandmaster`) |
+| **ETSI** | NFV, GS MEC 003 | Edge MEC breakout validation against Local UPF (`N6-MEC`) |
+| **IEEE** | 802.1CM, 802.1Qbu, TSN | Fronthaul timing & TSN bridge consistency |
+| **IETF** | RFC 8402 / 8986, IPAM | Duplicate management IPv4/IPv6 detection (`Re-run Auto-IPAM`), SRv6 transport hygiene |
+| **O-RAN Alliance** | WG4.CUS, O1/O2, E2/A1 | Open-FH Split 7.2x latency budget (`> 0.25ms` → `Set 0.08ms Budget`) |
+| **AI-RAN Alliance** | AI-for / AI-on / AI-and-RAN | Shared GPU, `dApp-RT`, `AI-ORCH`, and Edge LLM breakout checks |
+| **Cloud-RAN / vRAN / AnyRAN** | C-RAN, RT kernel, O2 Cloud | Accelerator, `PREEMPT_RT`, SR-IOV/DPDK, and multi-cloud adapter alignment |
+| **MEF 3.0** | E-Line / E-LAN / LSO, MEF 70.1 | UNI/ENNI demarcation & CIR/EIR SLA profile checks |
 
 ---
 
@@ -50,79 +84,61 @@ Everything runs **100% locally in your browser** with zero external CDN dependen
 
 ### 1. 5G SA (3GPP SBA) — High-Level Design
 
-The default blueprint models an end-to-end **3GPP Rel-17 5G Standalone** network across Cell Site (`UE`, `gNB`), SRv6 Transport & Sync (`PTP-GM`, `CSG`, `PE`), `5GC SBA Core DC` (`NRF`, `SCP`, `NSSF`, `AMF`, `SMF`, `PCF`, `AUSF`, `UDM`, `UPF-PSA`), and External Data Network (`N6-FW`, `ASBR`). Color-coded planes separate **Control**, **User**, **SBA**, **Sync**, **IMS**, **AI-Plane**, and **Optical** links.
+Default blueprint modeling an end-to-end **3GPP Rel-17 5G Standalone** network across Cell Site (`UE`, `gNB`), SRv6 Transport & Sync (`PTP-GM`, `CSG`, `PE`), `5GC SBA Core DC` (`NRF`, `SCP`, `NSSF`, `AMF`, `SMF`, `PCF`, `AUSF`, `UDM`, `UPF-PSA`), and External Data Network (`N6-FW`, `ASBR`).
 
 ![5G SA HLD in Light Mode](docs/screenshots/01-5g-sa-hld-light.png)
 
----
+### 2. 5G SA — Low-Level Design (LLD) & Node Inspector
 
-### 2. 5G SA — Low-Level Design (LLD) & Inspector
-
-Toggle **LLD** in the top bar to reveal management IPs, interface capacities, VLAN IDs, and MTUs directly on the diagram. Selecting any node opens the floating contextual toolbar and the right-hand **Inspector** (`Basics`, `IP & VLAN`, and `Hardware & SDO` tabs).
+Toggle **LLD** in the top bar to display management IPs, capacities, VLAN IDs, and MTUs directly on the topology. Click any element to launch its contextual mini-toolbar and right-hand **Inspector** (`Basics`, `IP & VLAN`, `Hardware & SDO`).
 
 ![5G SA LLD Mode with AMF-01 Inspector](docs/screenshots/02-5g-sa-lld-inspector.png)
 
----
-
 ### 3. HLD → LLD Drill-Down: Core DC Fabric & K8s CaaS
 
-Double-click any zone linked to a sub-canvas (such as **`5GC SBA Core DC (Double-click for LLD)`**) to step inside its physical and cloud fabric LLD—complete with breadcrumb navigation back to the E2E HLD (`5G SA E2E HLD > Region-1 Core DC — Fabric & K8s LLD`).
+Double-click any container marked **`Double-click for LLD`** (such as `5GC SBA Core DC`) to open its internal **Clos EVPN Leaf-Spine**, **Telco K8s CaaS**, and **Ceph NVMe** LLD with breadcrumb navigation back to the E2E HLD.
 
 ![Core DC Drill-Down LLD — Clos EVPN Leaf-Spine and K8s CaaS](docs/screenshots/03-5g-sa-drilldown-dc.png)
 
----
-
 ### 4. 5G Open RAN (Disaggregated Split 7.2x)
 
-Models a full **O-RAN Alliance** disaggregated stack with `O-RU`, `TSN-SW` (IEEE 802.1CM), `PTP-GM` (ITU G.8275.1), `O-DU`, `O-CU-CP`, `O-CU-UP`, `O-Cloud`, `Near-RT RIC`, `Non-RT RIC`, `SMO`, and 5GC anchors (`AMF`, `SMF`, `UPF`, `NRF`). The bottom **Standards Validation** tray confirms all 11 SDO rule sets pass with 0 issues.
+Full **O-RAN Alliance** stack featuring `O-RU`, `TSN-SW` (IEEE 802.1CM), `PTP-GM` (ITU G.8275.1), `O-DU`, `O-CU-CP`, `O-CU-UP`, `O-Cloud`, `Near-RT RIC`, `Non-RT RIC`, `SMO`, and 5GC anchors — passing all 11 SDO rule sets with **0 issues**.
 
 ![5G Open RAN Disaggregated with Standards Validation Pass](docs/screenshots/05-5g-oran-disaggregated.png)
 
----
+### 5. IP/MPLS & SRv6 Transport + IP Plan & IPAM
 
-### 5. IP/MPLS & SRv6 Transport + IPAM Plan
-
-Visualize access rings (`CSG`, `AGG`, `PTP-GM`), Metro/Core P (`PE`, `P-CORE`, `RR`), Optical DWDM (`DWDM`, `ROADM`), and DC Fabric (`DCGW`, `SPINE`, `LEAF`). Open the **IP Plan & IPAM** tray to review VRF prefix rollup bars, loopback `/32` addresses, management `/24` subnets, VLANs, and S-NSSAI slices.
+Access rings (`CSG`, `AGG`, `PTP-GM`), Metro/Core P (`PE`, `P-CORE`, `RR`), Optical DWDM (`DWDM`, `ROADM`), and DC Fabric (`DCGW`, `SPINE`, `LEAF`) paired with the live **IP Plan & IPAM** VRF prefix rollup and editable IPv4/loopback/VLAN/S-NSSAI table.
 
 ![IP/MPLS and SRv6 Transport in LLD Mode with IP Plan & IPAM](docs/screenshots/06-ip-mpls-srv6-ipam.png)
 
----
-
 ### 6. AI-RAN & Cloud-RAN Shared GPU
 
-Architecture blueprint for **AI-for-RAN**, **AI-on-RAN**, and **AI-and-RAN** workloads combining `O-RU`, `TSN-SW`, `PTP-GM`, MIG/SR-IOV `AI-GPU`, real-time `dApp-RT`, `C-RAN Pool`, `AI-ORCH`, `nRT-RIC`, and Edge LLM (`AI-on-RAN`). Notice how **Standards Validation** automatically flags the **ETSI GS MEC 003** warning when an Edge MEC host lacks a Local UPF (`N6-MEC`) breakout.
+Blueprint for **AI-for-RAN**, **AI-on-RAN**, and **AI-and-RAN** connecting `O-RU`, `TSN-SW`, `PTP-GM`, MIG/SR-IOV `AI-GPU`, real-time `dApp-RT`, `C-RAN Pool`, `AI-ORCH`, `nRT-RIC`, and Edge LLM — with live **ETSI GS MEC 003** validation.
 
 ![AI-RAN & Cloud-RAN Shared GPU with ETSI MEC Validation](docs/screenshots/11-ai-ran-shared-gpu.png)
 
----
-
 ### 7. 6G AI-Native, ISAC & NTN (IMT-2030)
 
-Forward-looking **ITU IMT-2030 / 3GPP Rel-20** blueprint covering LEO NTN satellites, `6G XR` endpoints, `RIS` reconfigurable surfaces, `aNB` AI-native base station, `ISAC` integrated sensing, `dApp-RT`, `APF` AI-Plane Function, `SEM-GW` semantic gateway, `DTNC` digital twin network controller, and `AI-ORCH`—with live **ITU G.8271.1 / G.8275.1** timing warnings and 1-click Grandmaster insertion.
+**ITU IMT-2030 / 3GPP Rel-20** reference design combining LEO NTN satellites, `6G XR`, `RIS` surfaces, `aNB`, `ISAC`, `dApp-RT`, `APF` AI-Plane Function, `SEM-GW`, `DTNC`, and `AI-ORCH` — flagging missing **ITU G.8271.1 / G.8275.1** timing with 1-click Grandmaster insertion.
 
 ![6G AI-Native, ISAC & NTN with ITU Sync Warning](docs/screenshots/07-6g-ai-native-ntn.png)
 
----
-
 ### 8. Private 5G Campus + DAS & BOM Sizing
 
-Enterprise non-public network (**3GPP NPN**) connecting `Factory AGV`, `RedCap` sensors, `DAS Ant` / `IBS/DAS`, `5G SmallCell`, `Campus L3`, compact `AMF/SMF` + `Local UPF`, `Edge MEC`, `NGFW`, `SD-WAN`, and `Public Cloud`. Open **BOM & Sizing** to view live node counts, aggregate vCPU, RAM, GPU nodes, and estimated BOM cost.
+Enterprise **3GPP NPN** serving `Factory AGV`, `RedCap` sensors, `IBS/DAS`, `5G SmallCell`, compact `AMF/SMF` + `Local UPF`, `Edge MEC`, `NGFW`, `SD-WAN`, and `Public Cloud` — with live **BOM & Sizing** rollup (`12 nodes · 104 vCPU · 416 GB RAM · 1 GPU · $166,340`).
 
 ![Private 5G Campus + DAS with BOM & Sizing Tab](docs/screenshots/12-private-5g-bom.png)
 
----
-
 ### 9. VoNR E2E + N26 EPS Fallback & Export Menu
 
-End-to-end **Voice over New Radio (VoNR)** with `N26` fallback to `MME-FB`, `PCF`, `NRF`, `UDM/HSS`, IMS Voice Core (`P-CSCF`, `S-CSCF`, `TAS`, `ENUM/LI`), and `I-SBC` peer interconnect—shown with the quick **Export** dropdown listing all 11 offline export actions.
+Voice over New Radio (**VoNR**) with `N26` fallback to `MME-FB`, `PCF`, `NRF`, `UDM/HSS`, IMS Core (`P-CSCF`, `S-CSCF`, `TAS`, `ENUM/LI`), and `I-SBC` peer interconnect — shown with all 11 instant offline export actions.
 
 ![VoNR E2E + N26 EPS Fallback and Export Menu](docs/screenshots/10-vonr-export-menu.png)
 
----
+### 10. Converged 2G–6G + IMS Mega-Core & Live SDO Auto-Fix
 
-### 10. Converged 2G–6G + IMS Mega-Core & SDO Auto-Fix
-
-Unified multi-RAT operator blueprint combining 2G/3G, 4G, 5G O-RU, and 6G `aNB` over SRv6/DWDM into a combo core, IMS, and SMO. The live **Standards Validation** engine immediately surfaces **3GPP TS 29.281** (GTP-U MTU `< 1550B`), **3GPP TS 23.501 / 29.510** (missing NRF registry), and **O-RAN.WG4.CUS** (Open-FH latency `> 0.25ms`)—each with a **1-click Auto-Fix** button plus **Auto-Fix All Safe Issues**.
+Unified multi-RAT operator blueprint spanning 2G/3G, 4G, 5G O-RU, and 6G `aNB` over SRv6/DWDM into a combo core, IMS, and SMO. The validation tray highlights **3GPP TS 29.281** (MTU `< 1550B`), **3GPP TS 23.501 / 29.510** (missing NRF), and **O-RAN.WG4.CUS** (fronthaul latency `> 0.25ms`) with individual **Auto-Fix** actions and **Auto-Fix All Safe Issues**.
 
 ![Converged 2G-6G Mega-Core with Live 3GPP and O-RAN Auto-Fix](docs/screenshots/08-converged-mega-core.png)
 
@@ -130,9 +146,12 @@ Unified multi-RAT operator blueprint combining 2G/3G, 4G, 5G O-RU, and 6G `aNB` 
 
 ## All 18 Built-in E2E Architecture Templates
 
-Open **Templates** from the top bar to filter and load any blueprint with **Replace Canvas** or **Merge** (to combine domains into one diagram).
+Click **Templates** in the top bar to filter and load any blueprint using **Replace Canvas**, **Merge** (combine multiple domains side by side), or **Blank Canvas**.
 
 ![Templates Gallery — 18 E2E Architecture Blueprints](docs/screenshots/04-templates-gallery.png)
+
+<details>
+<summary><strong>View full table of all 18 templates</strong></summary>
 
 | # | Template Name | Domain | Key Standards |
 | ---: | :--- | :--- | :--- |
@@ -140,7 +159,7 @@ Open **Templates** from the top bar to filter and load any blueprint with **Repl
 | 2 | 3G UMTS / HSPA+ E2E | Legacy Mobile | 3GPP Rel-8 |
 | 3 | 4G LTE / EPC E2E Network | 4G Mobile | 3GPP Rel-14, IETF |
 | 4 | 5G NSA (Option 3x EN-DC) | 5G Transition | 3GPP Rel-15 |
-| 5 | 5G SA (3GPP SBA) E2E *(default, includes DC drill-down)* | 5G Core & RAN | 3GPP Rel-17, ITU G.8275.1, IETF SRv6 |
+| 5 | 5G SA (3GPP SBA) E2E *(default + DC drill-down)* | 5G Core & RAN | 3GPP Rel-17, ITU G.8275.1, IETF SRv6 |
 | 6 | 5G-Advanced Slicing & Edge MEC | 5G-Advanced | 3GPP Rel-18, ETSI MEC |
 | 7 | 6G AI-Native, ISAC & NTN | 6G IMT-2030 | ITU IMT-2030, 3GPP Rel-20, AI-RAN |
 | 8 | 4G Open RAN (Split 7.2x) | Open RAN | O-RAN, IEEE 802.1CM, ITU G.8275.1 |
@@ -155,111 +174,94 @@ Open **Templates** from the top bar to filter and load any blueprint with **Repl
 | 17 | MEF 3.0 + IEEE 802.1CM TSN | Transport & Sync | MEF 3.0, IEEE 802.1CM, ITU G.8275.1 |
 | 18 | Converged 2G–6G + IMS Mega-Core | Converged E2E | 3GPP, O-RAN, AI-RAN, ITU, ETSI, IEEE, IETF, MEF |
 
+</details>
+
 ---
 
 ## Step-by-Step User Guide
 
-### Step 1 — Launch & Switch to Print-Ready Light Mode
-1. Open the app (it preloads the **5G SA (3GPP SBA) E2E** architecture).
-2. Click the **Sun / Moon** icon at the top-right corner to switch between **CAD Dark Mode** and **Print-Ready Light Mode**.
-3. Click the project title next to **NetArch Studio Pro** (top-left) to edit **Title, Subtitle, Customer, Revision, Author, and Date**—these automatically populate diagram title blocks and PDF/PPTX/HTML exports.
+### Step 1 — Open Offline & Set Theme / Project Metadata
+1. Download [`NetArch-Studio-Pro-Offline.html`](./NetArch-Studio-Pro-Offline.html) and double-click it to open locally in Chrome, Edge, Firefox, or Safari.
+2. Toggle **Sun / Moon** (top-right) to switch between **CAD Dark Mode** and **Print-Ready Light Mode**.
+3. Click the project title next to **NetArch Studio Pro** (top-left) to set **Title, Subtitle, Customer, Revision, Author, and Date** — automatically stamped onto exported title blocks, PDFs, PPTX slides, and HTML reports.
 
-### Step 2 — Choose a Template or Start Blank
+### Step 2 — Load a Template or Start Blank
 1. Click **Templates** in the top bar.
-2. Search by domain or technology (e.g., `Open RAN`, `SRv6`, `VoNR`, `Shared GPU`, `Private 5G`, `IMT-2030`, `Mega-Core`).
-3. Click **Replace Canvas** to load the blueprint cleanly, **Merge** to append it beside your current design, or **Blank Canvas** to start from scratch.
+2. Filter by technology (e.g., `Open RAN`, `SRv6`, `VoNR`, `Shared GPU`, `Private 5G`, `IMT-2030`, `Mega-Core`).
+3. Choose **Replace Canvas**, **Merge** (to append alongside existing domains), or **Blank Canvas**.
 
-### Step 3 — Build & Connect Your Topology
-1. Use the left **Element Library (168)** dock to browse categories (`All`, `RAN / 6G`, `Core / IMS`, `IP / MEF`, `Cloud / AI`, `Zones`), pin favorites to the **Scratchpad**, or press `/` to fuzzy-search by name, SDO, or alias.
-2. **Drag** any stencil onto the canvas (or **double-click** to insert). Live compatibility hints appear as you drag near existing nodes.
-3. **Connect nodes in two ways:**
-   - Hover a node and drag from any of the four **`+`** port handles onto another node—the app automatically infers the standard interface (e.g., `N2`, `N3`, `N4`, `N11`, `Open-FH 7.2x`, `F1-C/U`, `E2`, `G.8275.1`, `MEF E-Line`), plane color, and default MTU/capacity.
-   - Click a **`+`** port to open the **Smart Next-Hop** popover and spawn a standards-compatible peer in one click.
-4. Double-click any node, zone, or annotation label to **rename inline**.
-5. Use the floating bottom canvas toolbar to switch **Select / Pan / Connect / 2.5D Isometric / Add Note / Auto-Layout / Flow Simulator / Zoom / Fit to View**.
+### Step 3 — Place, Connect & Organize Network Elements
+1. Search the left **Element Library (168)** dock (or press `/`) by name, SDO, or alias; star frequent items into your **Scratchpad**.
+2. **Drag** any element onto the canvas (or **double-click** to insert). Live compatibility hints guide placement.
+3. **Connect nodes:**
+   - Hover a node and drag from any **`+`** port handle to another node — standard interface names (`N2`, `N3`, `N4`, `N11`, `Open-FH 7.2x`, `E2`, `G.8275.1`, `MEF E-Line`), plane colors, capacities, and MTUs are inferred automatically.
+   - Click a **`+`** port to launch **Smart Next-Hop** and spawn a compatible peer in one click.
+4. Double-click any node, zone, or annotation to rename inline.
+5. Use the floating canvas toolbar for **Select / Pan / Connect / 2.5D Isometric / Add Note / Auto-Layout / Flow Simulator / Zoom / Fit**.
 
-### Step 4 — Switch Between HLD, LLD & Perspectives
-1. Use the **HLD | LLD** toggle in the top center bar:
-   - **HLD:** Clean topology showing plane colors, interfaces, deployment type (`PNF` / `VNF` / `CNF`), and redundancy (`1+1`).
-   - **LLD:** Adds management IPs, bandwidth capacities, VLAN IDs, and MTUs directly on nodes and links.
-2. Use the perspective tabs at the top-left of the canvas: **Logical E2E**, **Physical Sites**, **Planes**, **Slices & VRFs**, and **Sync Chain**.
+### Step 4 — Switch HLD / LLD & Perspectives
+- Toggle **HLD | LLD** in the top bar to switch between clean executive topology and IP/VLAN/capacity/MTU engineering annotations.
+- Use the perspective pills at the top-left of the canvas: **Logical E2E**, **Physical Sites**, **Planes**, **Slices & VRFs**, and **Sync Chain**.
 
 ### Step 5 — Drill Down into Sub-Canvases
-1. Double-click any zone badge labeled **`Double-click for LLD`** (for example, `5GC SBA Core DC` in the 5G SA template).
-2. Edit the detailed leaf-spine fabric, K8s CaaS, and storage LLD independently.
-3. Click the root name in the breadcrumb bar to return to the parent E2E HLD.
+1. Double-click any zone labeled **`Double-click for LLD`** (e.g., `5GC SBA Core DC`).
+2. Design the internal leaf-spine fabric, K8s CaaS, and storage LLD independently.
+3. Click the parent name in the breadcrumb bar to return to the E2E HLD.
 
-### Step 6 — Inspect & Edit Node, Link, or Zone Specs
-1. Click any node, link, or container to select it (a contextual mini-toolbar also appears above the element).
-2. In the right-hand **Inspector**:
-   - **Node:** Edit `Basics` (hostname, deployment, vendor, model, cloud platform, SDO ref, lifecycle), `IP & VLAN` (IPv4/v6, loopback, signaling/UP IPs, ASN, VRF, VLANs, S-NSSAI), and `Hardware & SDO` (capacity, redundancy, vCPU, RAM, GPU, L1 accel, RT kernel, SR-IOV/DPDK, PTP class, rack/RU, unit cost).
-   - **Link:** Edit `Interface`, `Capacity & SLA` (MTU, latency, optical budget, distance, QoS, MEF CIR/EIR), and `Ports & IPs`.
-   - **Container:** Edit label, type, color, region, VRF, and S-NSSAI metadata.
+### Step 6 — Inspect & Edit Element Specs
+Select any node, link, or container to edit details in the right-hand **Inspector**:
+- **Node:** `Basics` (hostname, deployment, vendor, model, cloud platform, SDO ref, lifecycle), `IP & VLAN` (IPv4/v6, loopback, signaling/UP, ASN, VRF, VLANs, S-NSSAI), and `Hardware & SDO` (capacity, redundancy, vCPU, RAM, GPU, L1 accel, RT kernel, SR-IOV/DPDK, PTP class, rack/RU, unit cost).
+- **Link:** `Interface`, `Capacity & SLA` (MTU, latency, optical budget, distance, QoS, MEF CIR/EIR), and `Ports & IPs`.
+- **Container:** Label, zone type, color, region, VRF, and S-NSSAI metadata.
 
-### Step 7 — Validate Against Standards & Auto-Fix
-1. Click **Validate** in the top bar (color-coded green `Pass`, amber `warn`, or red `err`).
-2. Filter findings by SDO chip: `All`, `3GPP`, `ITU`, `ETSI`, `IEEE`, `IETF`, `O-RAN`, `AI-RAN`, `Cloud-RAN`, `vRAN`, `AnyRAN`, `MEF`.
-3. Click any individual **Action** button (e.g., `Set MTU 1600B`, `Insert NRF-01 & Link`, `Insert PTP Grandmaster`, `Set 0.08ms Budget`) or click **Auto-Fix All Safe Issues** to remediate violations automatically.
+### Step 7 — Validate Compliance & Auto-Fix
+1. Click **Validate** in the top bar (color-coded `Pass`, `warn`, or `err`).
+2. Filter findings by SDO chip (`3GPP`, `ITU`, `ETSI`, `IEEE`, `IETF`, `O-RAN`, `AI-RAN`, `Cloud-RAN`, `vRAN`, `AnyRAN`, `MEF`).
+3. Click individual **Auto-Fix** actions (e.g., `Set MTU 1600B`, `Insert NRF-01 & Link`, `Insert PTP Grandmaster`) or **Auto-Fix All Safe Issues**.
 
-### Step 8 — Automate Engineering Tasks
-Open the **Automate** menu in the top bar to run:
-- **Auto-IPAM CIDR Plan** — Generates conflict-free management IPv4/v6, loopback `/32`, and point-to-point `/31` link addresses.
-- **Auto-VLAN & VRF Plan** — Applies standard telecom plane VRFs and VLAN IDs.
-- **Geo-HA Pair Duplicator** — Clones the selected node into a redundant `1+1` HA pair.
-- **E2E 6-Column Auto-Layout** — Cleanly arranges RAN → Transport → Core → IMS/DN domains.
-- **Save Version Milestone** — Snapshots the current topology for visual diff comparison and restore.
-- **Conditional Formatting** — Toggle overlays for **SPOF (Single Point of Failure)**, **MTU `< 1550B`**, **Lifecycle Badges (`New`/`Swap`)**, and **High Utilization (`>80%`)**.
+### Step 8 — Automate IPAM, VLAN/VRF, HA & Layout
+Open **Automate** in the top bar to run:
+- **Auto-IPAM CIDR Plan** — Conflict-free IPv4/IPv6 management, `/32` loopbacks, and `/31` point-to-point links.
+- **Auto-VLAN & VRF Plan** — Standard plane VRFs and VLAN assignments.
+- **Geo-HA Pair Duplicator** — Clones the selected node into a `1+1` redundant pair.
+- **E2E 6-Column Auto-Layout** — Organizes RAN → Transport → Core → IMS/DN automatically.
+- **Save Version Milestone** — Creates diffable snapshots for visual comparison and restore.
+- **Conditional Formatting** — Toggle **SPOF**, **MTU `< 1550B`**, **Lifecycle Badges**, and **High Utilization (`>80%`)**.
 
-### Step 9 — Use the Engineering Bottom Tray
-Switch between all 8 tabs along the bottom edge:
-- **Standards Validation** — SDO compliance audit with 1-click Auto-Fix.
-- **IP Plan & IPAM** — VRF prefix utilization rollup and editable IP/VLAN/S-NSSAI table.
-- **Link Matrix** — Full interface inventory (endpoints, plane, protocol, capacity, MTU, latency, VLAN, VRF).
-- **BOM & Sizing** — Aggregated node count, total vCPU, RAM, GPU nodes, and estimated CAPEX cost.
-- **DSL Sync** — Edit the diagram as concise text DSL and apply changes bidirectionally.
-- **Call Flow** — Sequence view derived from your active topology interfaces.
-- **42U Rack** — Physical RU elevation view for core/edge DC equipment.
-- **Versions** — Compare and restore saved milestone snapshots.
+### Step 9 — Review All 8 Engineering Tabs
+Use the collapsible bottom tray: **Standards Validation**, **IP Plan & IPAM**, **Link Matrix**, **BOM & Sizing**, **DSL Sync** (bidirectional text-to-diagram), **Call Flow**, **42U Rack**, and **Versions**.
 
-### Step 10 — Import Existing Projects, PDFs, PPTX, XML & Photos Offline
-Click **Import** in the top bar. All parsing runs **100% locally in your browser** in either **Replace** or **Merge** mode.
+### Step 10 — Import Existing Diagrams & Photos Offline
+Click **Import** (choose **Replace** or **Merge**). All parsing runs **100% locally in your browser**:
 
 ![Offline Multi-Format Import Modal](docs/screenshots/09-import-modal.png)
 
-- **PowerPoint (`.pptx`)** — Inspects slides and lets you pick which slide to parse into editable nodes and links.
-- **PDF (`.pdf`)** — Extracts FlateDecode text streams into a draft topology (with image preview fallback for scanned PDFs).
-- **JSON (`.netarch.json`)** — Restores full projects including zones, drill-down sub-canvases, and milestones.
-- **XML / Draw.io (`.xml`, `.drawio`)** — Imports both lossless NetArch XML and `diagrams.net` `mxGraphModel` files.
-- **Photos (`.png`, `.jpg`, `.jpeg`, `.webp`)** — Import either as a **calibrated trace underlay** behind the canvas (with opacity/scale controls) or run **Canvas2D Auto-Vectorize** to detect boxes and convert them into nodes.
+- **PowerPoint (`.pptx`)** — Inspect slides and choose which slide to convert into editable nodes and links.
+- **PDF (`.pdf`)** — Extract FlateDecode text streams into a draft topology (with image preview fallback).
+- **JSON (`.netarch.json`)** — Full lossless restore including sub-canvases and milestones.
+- **XML / Draw.io (`.xml`, `.drawio`)** — Import NetArch XML and `diagrams.net` `mxGraphModel` files.
+- **Photos (`.png`, `.jpg`, `.jpeg`, `.webp`)** — Use as a **calibrated trace underlay** or run **Canvas2D Auto-Vectorize**.
 - **CSV / DSL (`.csv`, `.dsl`)** — Bulk-import inventories and scripted topologies.
 
-### Step 11 — Export Deliverables Offline
-Click **Export** in the top bar (or choose **All export options** for 4× PNG / JPEG quality controls) to generate slide-ready and engineering-ready deliverables directly in the browser:
-- **PowerPoint (`.pptx`)** — Pure-JS OOXML 4-slide deck (Cover + HLD + LLD + editable table).
-- **Multi-Page PDF (`.pdf`)** — Pure-JS A4 landscape PDF with diagrams and compliance audit sheet.
-- **NetArch XML (`.xml`)** & **Draw.io XML (`.drawio.xml`)** — Lossless interchange and `diagrams.net` compatibility.
-- **Project JSON (`.netarch.json`)** — Complete archive with metadata, sub-canvases, and milestones.
-- **Vector SVG (`.svg`)** & **High-DPI PNG/JPEG (2×/4×)** — Crisp raster and infinite-resolution vector exports (plus `Ctrl+Shift+C` instant clipboard copy).
-- **BOM & IP Plan (`.csv`)** — Spreadsheet / NetBox-friendly inventory.
-- **Markdown LLD Report (`.md`)** — Ready for GitHub, GitLab, or Confluence.
-- **Standalone Offline HTML (`.html`)** — Single-file portable interactive report with zero external requests.
+### Step 11 — Export Final Deliverables
+Click **Export** (or **All export options** for 4× PNG / JPEG quality controls) to generate **PPTX**, **multi-page PDF**, **NetArch XML**, **Draw.io XML**, **JSON**, **SVG**, **PNG/JPEG** (`Ctrl+Shift+C` clipboard), **CSV**, **Markdown LLD**, or a **Standalone Offline HTML** report.
 
 ---
 
 ## Offline Import & Export Matrix
 
-| Format | Import | Export | Notes |
+| Format | Import | Export | Fidelity & Notes |
 | :--- | :---: | :---: | :--- |
 | **JSON** (`.netarch.json`) | Yes | Yes | Full lossless state, drill-down sub-canvases & milestones |
-| **XML** (`.netarch.xml` / `.drawio.xml`) | Yes | Yes | Supports both NetArch XML and Draw.io / diagrams.net |
-| **PDF** (`.pdf`) | Yes | Yes | Pure-JS multi-page A4 landscape PDF 1.4 export & offline import |
+| **XML** (`.netarch.xml` / `.drawio.xml`) | Yes | Yes | NetArch XML & Draw.io / diagrams.net compatible |
+| **PDF** (`.pdf`) | Yes | Yes | Pure-JS multi-page A4 landscape PDF 1.4 & offline import |
 | **PowerPoint** (`.pptx`) | Yes | Yes | Multi-slide picker on import; Cover + HLD + LLD + `<a:tbl>` deck on export |
-| **Images** (`.png`, `.jpg`, `.jpeg`, `.webp`) | Yes | Yes | Trace underlay or Auto-Vectorize on import; 2×/4× & clipboard on export |
-| **SVG** (`.svg`) | Yes | Yes | Standalone vector graphic with title block |
-| **CSV** (`.csv`) | Yes | Yes | BOM, hardware sizing & IP plan table |
+| **Images** (`.png`, `.jpg`, `.jpeg`, `.webp`) | Yes | Yes | Trace underlay or Auto-Vectorize; 2×/4× PNG/JPEG & clipboard copy |
+| **SVG** (`.svg`) | Yes | Yes | Infinite-resolution vector diagram with title block |
+| **CSV** (`.csv`) | Yes | Yes | Excel / NetBox-friendly BOM & IP plan inventory |
 | **DSL** (`.dsl`) | Yes | Yes | Bidirectional text-to-diagram sync in the **DSL Sync** tab |
-| **Markdown** (`.md`) | — | Yes | Structured LLD documentation report |
-| **Standalone HTML** (`.html`) | — | Yes | Single-file offline deliverable |
+| **Markdown** (`.md`) | — | Yes | Structured LLD documentation for Git / Confluence |
+| **Standalone HTML** (`.html`) | — | Yes | Single-file offline interactive deliverable |
 
 ---
 
@@ -273,13 +275,13 @@ Click **Export** in the top bar (or choose **All export options** for 4× PNG / 
 | `Ctrl / Cmd + Shift + C` | Copy 2× PNG diagram to clipboard |
 | `Delete` / `Backspace` | Delete selected element(s) |
 | `[` / `]` | Toggle left library dock / right inspector |
-| `Z` | Zoom / fit diagram |
+| `Z` | Fit diagram to view |
 | `Escape` | Close active modal or clear selection |
-| `?` | Open Keyboard Shortcuts help modal |
+| `?` | Open Keyboard Shortcuts help |
 
 ---
 
-## Local Development & Build
+## Local Development & Building the Offline HTML
 
 Requires **Node.js 18+**.
 
@@ -296,7 +298,11 @@ npm run lint
 # 4. Build production bundle (dist/)
 npm run build
 
-# 5. Preview production build locally
+# 5. Bundle everything into the single-file standalone offline HTML
+node scripts/build-offline-html.mjs
+# → Outputs: NetArch-Studio-Pro-Offline.html (~0.80 MB)
+
+# 6. Preview production build locally
 npm run preview
 ```
 
@@ -305,28 +311,58 @@ npm run preview
 ## Project Structure
 
 ```text
-├── docs/screenshots/          # Light Mode print screens used in this README
-├── index.html                 # App entry point & metadata
+├── NetArch-Studio-Pro-Offline.html  # Standalone single-file offline HTML app (0.80 MB)
+├── LICENSE                          # MIT License
+├── docs/screenshots/                # Light Mode screenshots featured in this README
+├── scripts/
+│   └── build-offline-html.mjs       # Inlines Vite JS/CSS bundle into one offline HTML file
 ├── src/
 │   ├── components/
-│   │   ├── TopBar.tsx         # Project header, HLD/LLD toggle, Templates, Import, Automate, Validate, Export, Theme
-│   │   ├── LibraryDock.tsx    # Searchable 168-element SVG stencil library & favorites scratchpad
-│   │   ├── CanvasViewport.tsx # Pan/zoom CAD canvas, perspectives, drill-down, ports, mini-toolbar, minimap
-│   │   ├── InspectorDrawer.tsx# Context-sensitive Node, Link & Container editor
-│   │   ├── BottomTray.tsx     # Validation, IPAM, Link Matrix, BOM, DSL, Call Flow, 42U Rack, Versions
-│   │   └── Modals.tsx         # Templates Gallery, Offline Import, Export, Command Palette & Shortcuts
+│   │   ├── TopBar.tsx               # Header, HLD/LLD toggle, Templates, Import, Automate, Validate, Export, Theme
+│   │   ├── LibraryDock.tsx          # Searchable 168-element SVG library & favorites scratchpad
+│   │   ├── CanvasViewport.tsx       # Pan/zoom CAD canvas, perspectives, drill-down, ports, mini-toolbar, minimap
+│   │   ├── InspectorDrawer.tsx      # Context-sensitive Node, Link & Container editor
+│   │   ├── BottomTray.tsx           # Validation, IPAM, Link Matrix, BOM, DSL, Call Flow, 42U Rack, Versions
+│   │   └── Modals.tsx               # Templates Gallery, Import, Export, Command Palette & Shortcuts
 │   ├── data/
-│   │   ├── library.ts         # 168 telecom/IP/cloud/AI/RAN element definitions
-│   │   ├── svgIcons.ts        # Offline inline SVG generator (2D & 2.5D isometric)
-│   │   ├── interfaces.ts      # Plane styles, 95+ interface presets & compatibility rules
-│   │   └── templates.ts       # 18 end-to-end architecture blueprints + Core DC drill-down
+│   │   ├── library.ts               # 168 telecom/IP/cloud/AI/RAN element definitions
+│   │   ├── svgIcons.ts              # Offline inline SVG generator (2D & 2.5D isometric)
+│   │   ├── interfaces.ts            # Plane styles, 95+ interface presets & compatibility rules
+│   │   └── templates.ts             # 18 end-to-end architecture blueprints + Core DC drill-down
 │   ├── engine/
-│   │   ├── router.ts          # Orthogonal / bezier / straight / SBA bus link router
-│   │   ├── validator.ts       # 11-SDO compliance checker & 1-click Auto-Fix engine
-│   │   └── workflows.ts       # Auto-IPAM, Auto-VLAN/VRF, Geo-HA, 6-column layout & DSL sync
+│   │   ├── router.ts                # Orthogonal / bezier / straight / SBA bus link router
+│   │   ├── validator.ts             # 11-SDO compliance checker & 1-click Auto-Fix engine
+│   │   └── workflows.ts             # Auto-IPAM, Auto-VLAN/VRF, Geo-HA, 6-column layout & DSL sync
 │   └── io/
-│       ├── zipUtils.ts        # Pure-JS ZIP reader/writer (STORE + Deflate)
-│       ├── importers.ts       # Offline PDF, PPTX, XML/Draw.io, JSON, Photo, CSV & DSL importers
-│       └── exporters.ts       # Offline PDF, PPTX, XML/Draw.io, JSON, SVG, PNG/JPEG, CSV, MD & HTML exporters
+│       ├── zipUtils.ts              # Pure-JS ZIP reader/writer (STORE + Deflate)
+│       ├── importers.ts             # Offline PDF, PPTX, XML/Draw.io, JSON, Photo, CSV & DSL importers
+│       └── exporters.ts             # Offline PDF, PPTX, XML/Draw.io, JSON, SVG, PNG/JPEG, CSV, MD & HTML exporters
+├── index.html
 └── package.json
 ```
+
+---
+
+## Security & Privacy
+
+- **100% Client-Side Execution:** Every import, validation check, layout pass, and export (PDF, PPTX, XML, JSON, HTML, PNG/SVG) runs locally in browser memory.
+- **No Telemetry or External Calls:** The standalone `NetArch-Studio-Pro-Offline.html` file operates completely air-gapped via `file://`.
+- **No Accounts or API Keys Required:** Projects persist locally in your browser's `localStorage` and can be archived anytime via `.netarch.json`.
+
+---
+
+## Contributing
+
+Contributions are welcome — especially new **standards validation rules**, **element SVG stencils**, **E2E architecture templates**, and **import/export enhancements**.
+
+1. Fork the repository and create a feature branch (`git checkout -b feat/my-improvement`).
+2. Make your changes and verify both `npm run lint` and `npm run build && node scripts/build-offline-html.mjs`.
+3. Open a pull request describing the scenario or standard reference covered.
+
+---
+
+## License
+
+This project is open source and licensed under the **[MIT License](./LICENSE)**.
+
+<sub>Copyright © 2026 NetArch Studio Pro Contributors</sub>
