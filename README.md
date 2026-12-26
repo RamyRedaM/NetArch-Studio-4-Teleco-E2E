@@ -1,6 +1,6 @@
 <div align="center">
 
-# NetArch Studio Pro
+# NetArch Studio 4 Teleco & E2E Designs
 
 **Offline-first Telecom, IP, Optical & Cloud HLD/LLD Architecture Studio**  
 Design, validate, automate, and export end-to-end **2G–6G, Open RAN, AI-RAN, vRAN, IP/MPLS, SRv6, IMS, and MEF 3.0** architectures directly in your browser — **zero installation, zero cloud lock-in, zero external dependencies.**
