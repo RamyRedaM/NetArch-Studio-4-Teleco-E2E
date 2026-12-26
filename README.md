@@ -5,7 +5,7 @@
 **Offline-first Telecom, IP, Optical & Cloud HLD/LLD Architecture Studio**  
 Design, validate, automate, and export end-to-end **2G–6G, Open RAN, AI-RAN, vRAN, IP/MPLS, SRv6, IMS, and MEF 3.0** architectures directly in your browser — **zero installation, zero cloud lock-in, zero external dependencies.**
 
-### [Download Standalone Offline HTML (`NetArch-Studio-Pro-Offline.html` · 0.72 MB)](./NetArch-Studio-Pro-Offline.html)
+### [Download File (`NetArch-Studio-Telco-E2E-Offline.html`)](./NetArch-Studio-Pro-Offline.html)
 <sub>On GitHub, click <strong>Download raw file</strong> (or press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>S</kbd>), then double-click the HTML file to run offline in any modern browser.</sub>
 
 <br />
