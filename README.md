@@ -48,11 +48,22 @@ Telecom and IP architects routinely juggle disconnected Visio/Draw.io drawings, 
 | **Standards compliance** | Manual PDF cross-checking | **Live 11-SDO validation engine** with **1-click Auto-Fix** |
 | **HLD ↔ LLD consistency** | Separate files that drift apart | **Single source of truth** with HLD/LLD toggle, 5 perspectives & DC drill-down |
 | **IPAM, VLAN & BOM tracking** | Maintained separately in Excel | **Built-in Auto-IPAM, Auto-VLAN/VRF, Link Matrix, BOM & Sizing, 42U Rack** |
-| **Offline & air-gapped use** | SaaS login or cloud storage | **One `0.72 MB` HTML file** — runs locally from `file://` with full PDF/PPTX/XML/JSON I/O |
+| **Offline & air-gapped use** | SaaS login or cloud storage | **One `0.77 MB` HTML file** — runs locally from `file://` with full PDF/PPTX/XML/JSON I/O |
 
 ---
 
 ## What's New (December 2026)
+
+### v1.2: Real network data
+
+![Failure simulation: UPF-PSA-01 is switched off and two nodes are cut off](docs/screenshots/15-v12-failure-simulation.png)
+
+- **NetBox import and export.** Export a ZIP of CSV files for sites, racks, devices, cables, interfaces, IPs, VRFs and VLANs, with a README that gives the import order. Import the files that NetBox exports, or its REST API JSON, and get a finished diagram. Tested with NetBox 4.7.8.
+- **Containerlab export.** Turn an IP design into a lab file. Routers and switches run Nokia SR Linux with the planned addresses, and other elements are Linux hosts that stand in for them.
+- **Failure simulation.** Press `F`, then click a node, a link or a whole zone to switch it off. The tool shows what is cut off and lists the weakest points.
+- **Better auto-layout.** It keeps your own zones, shortens the links, keeps lines from running behind nodes and gives shared paths separate lanes. Labels keep clear of nodes and of each other.
+- **Start wizard.** Choose 5G, Open RAN, 4G, Private 5G or IP/MPLS, the number of sites, redundancy, core sites and voice, and get a complete, addressed first design.
+- **Tablet and phone view.** Panels open over the canvas, the top bar shrinks to fit, and two fingers zoom.
 
 ### v1.1.2: HLD-style icons
 
@@ -96,7 +107,7 @@ Telecom and IP architects routinely juggle disconnected Visio/Draw.io drawings, 
 - **18 Zero-Overlap E2E Templates** — Ready-to-edit operator blueprints from 2G GSM through 5G SA, 5G-Advanced, Open RAN, AI-RAN, vRAN/AnyRAN, VoNR, IP/MPLS & SRv6, MEF 3.0 + TSN, and 6G IMT-2030.
 - **Hierarchical HLD → LLD Drill-Down** — Double-click zone containers (e.g., `5GC SBA Core DC`) to inspect and edit internal Clos EVPN leaf-spine fabrics, K8s CaaS, and storage nodes.
 - **8 Integrated Engineering Tabs** — `Standards Validation`, `IP Plan & IPAM`, `Link Matrix`, `BOM & Sizing`, `DSL Sync`, `Link Sequence`, `42U Rack`, and `Versions`.
-- **Automation & Conditional Overlays** — One-click **Auto-IPAM** (IPv4/IPv6 + `/31` links), **Auto-VLAN/VRF**, **Geo-HA Pair Duplicator**, **6-Column E2E Auto-Layout**, milestone diffing, plus live overlays for **SPOF**, **MTU `< 1550B`**, **Lifecycle (`New`/`Swap`)**, and **High Utilization (`>80%`)**.
+- **Automation & Conditional Overlays** — One-click **Auto-IPAM** (IPv4/IPv6 + `/31` links), **Auto-VLAN/VRF**, **Geo-HA Pair Duplicator**, **Auto-Layout**, **Failure Simulation**, milestone diffing, plus live overlays for **SPOF**, **MTU `< 1550B`**, **Lifecycle (`New`/`Swap`)**, and **High Utilization (`>80%`)**.
 - **Dual CAD Themes** — Default **CAD Dark Mode** for engineering sessions and **Print-Ready Light Mode** (featured in all screenshots below) for RFPs, slide decks, and PDFs.
 - **100% Client-Side Privacy** — Zero telemetry, zero backend calls, zero API keys, and full local browser persistence with Undo/Redo.
 
@@ -172,7 +183,7 @@ Enterprise **3GPP NPN** serving `Factory AGV`, `RedCap` sensors, `IBS/DAS`, `5G 
 
 ### 9. VoNR E2E + N26 EPS Fallback & Export Menu
 
-Voice over New Radio (**VoNR**) with `N26` fallback to `MME-FB`, `PCF`, `NRF`, `UDM/HSS`, IMS Core (`P-CSCF`, `S-CSCF`, `TAS`, `ENUM/LI`), and `I-SBC` peer interconnect — shown with all 11 instant offline export actions.
+Voice over New Radio (**VoNR**) with `N26` fallback to `MME-FB`, `PCF`, `NRF`, `UDM/HSS`, IMS Core (`P-CSCF`, `S-CSCF`, `TAS`, `ENUM/LI`), and `I-SBC` peer interconnect — shown with the offline export menu.
 
 ![VoNR E2E + N26 EPS Fallback and Export Menu](docs/screenshots/10-vonr-export-menu.png)
 
@@ -225,7 +236,13 @@ Click **Templates** in the top bar to filter and load any blueprint using **Repl
 2. Toggle **Sun / Moon** (top-right) to switch between **CAD Dark Mode** and **Print-Ready Light Mode**.
 3. Click the project title next to **NetArch Studio Pro** (top-left) to set **Title, Subtitle, Customer, Revision, Author, and Date** — automatically stamped onto exported title blocks, PDFs, PPTX slides, and HTML reports.
 
-### Step 2 — Load a Template or Start Blank
+### Step 2 — Use the Start Wizard, a Template or a Blank Canvas
+
+![The start wizard with its questions](docs/screenshots/16-v12-start-wizard.png)
+
+**Start wizard:** open **Automate > Start Wizard**, answer the questions and click **Create design**. You can undo it.
+
+**Template:**
 1. Click **Templates** in the top bar.
 2. Filter by technology (e.g., `Open RAN`, `SRv6`, `VoNR`, `Shared GPU`, `Private 5G`, `IMT-2030`, `Mega-Core`).
 3. Choose **Replace Canvas**, **Merge** (to append alongside existing domains), or **Blank Canvas**.
@@ -266,7 +283,8 @@ Open **Automate** in the top bar to run:
 - **Auto-IPAM CIDR Plan** — Conflict-free IPv4/IPv6 management, `/32` loopbacks, and `/31` point-to-point links.
 - **Auto-VLAN & VRF Plan** — Standard plane VRFs and VLAN assignments.
 - **Geo-HA Pair Duplicator** — Clones the selected node into a `1+1` redundant pair.
-- **E2E 6-Column Auto-Layout** — Organizes RAN → Transport → Core → IMS/DN automatically.
+- **Auto-Layout**: arranges the canvas zone by zone and gives every link clear ports. A design without zones gets one zone per telecom domain.
+- **Failure Simulation** (`F`): switch off nodes, links or zones and see what is cut off. It follows the links you drew. It does not model routing, capacity or switchover time, and it never changes the design.
 - **Save Version Milestone** — Creates diffable snapshots for visual comparison and restore.
 - **Conditional Formatting** — Toggle **SPOF**, **MTU `< 1550B`**, **Lifecycle Badges**, and **High Utilization (`>80%`)**.
 
@@ -283,6 +301,7 @@ Click **Import** (choose **Replace** or **Merge**). All parsing runs **100% loca
 - **JSON (`.netarch.json`)** — Full lossless restore including sub-canvases and milestones.
 - **XML / Draw.io (`.xml`, `.drawio`)**: Import NetArch XML and `diagrams.net` files, compressed or plain (first page).
 - **Photos (`.png`, `.jpg`, `.jpeg`, `.webp`)** — Use as a **calibrated trace underlay** or run **Canvas2D Auto-Vectorize**.
+- **NetBox (`.csv`, `.json`, `.zip`)**: in NetBox, export **Devices**, **Cables**, **Interfaces** and **IP Addresses** with **Export > All Data (CSV)**, then choose the files together. Devices are required, and the others add links and addresses.
 - **CSV / DSL (`.csv`, `.dsl`)**: Bulk-import a node inventory, a link matrix (`source,target,interface,capacity,mtu`) or a scripted topology.
 
 Check element types after importing a third-party drawing: they are recognised from the labels, and unknown labels become a Provider Edge router.
@@ -292,6 +311,8 @@ Click **Export** (or **All export options** for 4× PNG / JPEG quality controls)
 
 - **PPTX:** cover, editable HLD, editable LLD, inventory, link matrix and standards audit.
 - **PDF:** vector HLD and LLD, inventory, link matrix and standards audit.
+- **NetBox ZIP:** load the CSV files in number order, and try them on a test NetBox first. Cables are made only between two physical elements. Links between software functions become virtual interfaces that share a subnet.
+- **Containerlab:** the lab has links and addresses, but no routing protocols. Your lab host downloads the images.
 - **Keep the JSON as your master file.** PPTX, PDF and Draw.io carry the diagram, but not every engineering field, such as loopback IPs and hardware specs.
 
 ---
@@ -307,6 +328,8 @@ Click **Export** (or **All export options** for 4× PNG / JPEG quality controls)
 | **Images** (`.png`, `.jpg`, `.jpeg`, `.webp`) | Yes | Yes | Trace underlay or Auto-Vectorize; 2×/4× PNG/JPEG & clipboard copy |
 | **SVG** (`.svg`) | Yes | Yes | Infinite-resolution vector diagram with title block |
 | **CSV** (`.csv`) | Yes | Yes | Node inventory export (no links). Imports a node inventory or a source/target link matrix |
+| **NetBox** (`.zip`, `.csv`, `.json`) | Yes | Yes | Bulk-import CSV files out. NetBox CSV exports or REST API JSON in |
+| **Containerlab** (`.clab.yml`) | — | Yes | Topology with SR Linux routers, Linux hosts and planned addresses |
 | **DSL** (`.dsl`) | Yes | Yes | Bidirectional text-to-diagram sync in the **DSL Sync** tab |
 | **Markdown** (`.md`) | — | Yes | Structured LLD documentation for Git / Confluence |
 | **Standalone HTML** (`.html`) | — | Yes | Single-file offline interactive deliverable |
@@ -315,13 +338,13 @@ Click **Export** (or **All export options** for 4× PNG / JPEG quality controls)
 
 ## Roadmap
 
-**Done: v1.1 (latest release v1.1.2). Next: v1.2.** 16 of 31 items are complete. Work on each phase is tracked in the [milestones](https://github.com/RamyRedaM/NetArch-Studio-4-Teleco-E2E/milestones?state=all).
+**Done: v1.1 and v1.2. Next: v1.3.** 22 of 31 items are complete. Work on each phase is tracked in the [milestones](https://github.com/RamyRedaM/NetArch-Studio-4-Teleco-E2E/milestones?state=all).
 
 | Phase | Theme | Highlights | Items done | Status |
 | :--- | :--- | :--- | :---: | :--- |
 | **v1.1** | Trust and daily editing | Project library, Save to file, copy and paste, bulk edit, path-based SPOF check, unique Auto-IPAM, new font and top bar (v1.1.1), HLD-style icons (v1.1.2) | 16 of 16 | ✅ Done |
-| **v1.2** | Real network data | NetBox import and export, Containerlab export, failure simulation, better auto-layout, start wizard, tablet view | 0 of 6 | ⏭️ Next |
-| **v1.3** | Engineering depth | 3GPP call flows, capacity calculator, optical check with GNPy, more rules, guided tour, Arabic interface | 0 of 5 | 🗓️ Planned |
+| **v1.2** | Real network data | NetBox import and export, Containerlab export, failure simulation, better auto-layout, start wizard, tablet and phone view | 6 of 6 | ✅ Done |
+| **v1.3** | Engineering depth | 3GPP call flows, capacity calculator, optical check with GNPy, more rules, guided tour, Arabic interface | 0 of 5 | ⏭️ Next |
 | **v2.0** | Reach | Optional AI assistant, Visio import and export, router configuration drafts, Nephio templates | 0 of 4 | 🗓️ Planned |
 
 See the full checklist in **[ROADMAP.md](./ROADMAP.md)**, or [suggest a feature](https://github.com/RamyRedaM/NetArch-Studio-4-Teleco-E2E/issues).
@@ -383,7 +406,7 @@ npm run preview
 ## Project Structure
 
 ```text
-├── NetArch-Studio-Pro-Offline.html  # Standalone single-file offline HTML app (0.72 MB)
+├── NetArch-Studio-Pro-Offline.html  # Standalone single-file offline HTML app (0.77 MB)
 ├── ROADMAP.md                       # Phases and feature checklist
 ├── tests/                           # Engine tests (npm test)
 ├── LICENSE                          # MIT License

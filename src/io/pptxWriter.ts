@@ -80,6 +80,7 @@ function connector(l: SceneLink, id: number, srcId: number, dstId: number, X: (n
   let prst = 'straightConnector1';
   let adj: number | null = null;
   let rot = false;
+  let flat = false;
   // Along = distance covered in the direction the line leaves the source
   const along = sv ? dy : dx;
   const across = sv ? dx : dy;
@@ -88,11 +89,13 @@ function connector(l: SceneLink, id: number, srcId: number, dstId: number, X: (n
     if (sv !== tv) {
       prst = `${base}2`;
       rot = sv;
-    } else if (Math.abs(along) > eps) {
+    } else {
       prst = `${base}3`;
       rot = sv;
       const mid = bus ? Y(l.points[1].y) - a.y : k.routing === 'bezier' ? along / 2 : sv ? Y(l.points[2].y) - a.y : X(l.points[2].x) - a.x;
-      adj = Math.round((mid / along) * 100000);
+      // Both ends level: PowerPoint keeps a 1 px run and a large adjustment, as it does for its own U-shaped connectors
+      flat = Math.abs(along) < 12700;
+      adj = Math.round((mid / (flat ? 12700 : along)) * 100000);
     }
   }
   let w = Math.abs(dx);
@@ -105,6 +108,7 @@ function connector(l: SceneLink, id: number, srcId: number, dstId: number, X: (n
     flipH = dy < 0;
     flipV = dx > 0;
   }
+  if (flat) w = 12700;
   const cx = (a.x + b.x) / 2;
   const cy = (a.y + b.y) / 2;
   const attrs = `${rot ? ' rot="5400000"' : ''}${flipH ? ' flipH="1"' : ''}${flipV ? ' flipV="1"' : ''}`;

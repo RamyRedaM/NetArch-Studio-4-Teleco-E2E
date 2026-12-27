@@ -146,7 +146,9 @@ export function validateGraph(graph: CanvasGraph): ValidationFinding[] {
   const gnbs = nodes.filter((n) => ['gnb', 'o-cu-cp', 'vcu'].includes(n.type));
   const amfs = nodes.filter((n) => n.type === 'amf');
   if (gnbs.length > 0 && amfs.length > 0) {
-    const hasN2 = gnbs.some((g) => amfs.some((a) => hasLinkBetween(links, g.id, a.id)));
+    // N2 may be drawn directly, or as the N2 link that reaches the AMF through the transport network
+    const amfIds = new Set(amfs.map((a) => a.id));
+    const hasN2 = links.some((l) => (amfIds.has(l.sourceId) || amfIds.has(l.targetId)) && (/\bN2\b|NGAP/i.test(`${l.interfaceName} ${l.protocol}`) || gnbs.some((g) => g.id === l.sourceId || g.id === l.targetId)));
     if (!hasN2) {
       findings.push({
         id: '3gpp-missing-n2',

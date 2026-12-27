@@ -1,5 +1,5 @@
 import { AddressPool, usedAddresses } from './ipam';
-import { CanvasGraph, NetworkContainer, NetworkNode, NetworkLink } from '../types/network';
+import { CanvasGraph, NetworkNode, NetworkLink } from '../types/network';
 import { ELEMENT_MAP } from '../data/library';
 import { inferInterface } from '../data/interfaces';
 
@@ -113,91 +113,6 @@ export function runGeoHaDuplicate(graph: CanvasGraph, selectedNodeIds: string[],
     nodes: [...updatedExisting, ...newNodes],
     links: [...graph.links, ...newLinks],
   };
-}
-
-/**
- * 6-Column E2E Telecom Auto-Layout Engine.
- */
-export function autoLayoutByDomain(graph: CanvasGraph): CanvasGraph {
-  const columns: Array<{ title: string; color: string; match: (n: NetworkNode) => boolean }> = [
-    {
-      title: '1. Endpoints & NTN',
-      color: '#22d3ee',
-      match: (n) => n.category === 'Endpoints & Verticals' || n.type.startsWith('ntn-') || n.type === 'haps',
-    },
-    {
-      title: '2. Access & RAN / 6G',
-      color: '#10b981',
-      match: (n) =>
-        ELEMENT_MAP[n.type]?.domainGroup === 'RAN / 6G' ||
-        ['bts', 'bsc', 'nodeb', 'rnc', 'enb', 'gnb', 'anb', 'o-ru', 'o-du', 'o-cu-cp', 'o-cu-up', 'o-enb', 'vdu', 'vcu', 'cran-pool', 'isac-node', 'ris-panel', 'dapp', 'bbu', 'rru', 'small-cell', 'ibs-das', 'fhgw', 'near-rt-ric'].includes(n.type),
-    },
-    {
-      title: '3. Transport, Optical & Sync',
-      color: '#0ea5e9',
-      match: (n) => n.category === 'IP / Optical / MEF' && !['gi-fw', 'asbr-router', 'ddos'].includes(n.type),
-    },
-    {
-      title: '4. Core Control & User Plane',
-      color: '#a855f7',
-      match: (n) =>
-        ['5G NR / 5GC', '4G LTE / EPC', '2G / 3G Legacy', '6G / AI-Native / NTN'].includes(n.category),
-    },
-    {
-      title: '5. IMS, MEC & Cloud Orch',
-      color: '#f59e0b',
-      match: (n) => n.category === 'VoLTE / VoNR IMS' || n.category === 'Cloud / NFV / AI' || ['non-rt-ric', 'smo', 'o-cloud', 'anyran-adapter'].includes(n.type),
-    },
-    {
-      title: '6. Egress & Interconnect',
-      color: '#f97316',
-      match: (n) => ['gi-fw', 'asbr-router', 'ddos'].includes(n.type),
-    },
-  ];
-
-  const buckets: NetworkNode[][] = columns.map(() => []);
-  for (const n of graph.nodes) {
-    const idx = columns.findIndex((c) => {
-      try {
-        return c.match(n);
-      } catch {
-        return false;
-      }
-    });
-    buckets[idx >= 0 ? idx : 3].push(n);
-  }
-
-  const newContainers: NetworkContainer[] = [];
-  const newNodes: NetworkNode[] = [];
-  let cx = 40;
-  buckets.forEach((list, cIdx) => {
-    if (list.length === 0) return;
-    const width = 200;
-    const height = Math.max(220, list.length * 126 + 80);
-    const zoneId = `auto-z-${cIdx}`;
-    newContainers.push({
-      id: zoneId,
-      label: columns[cIdx].title,
-      containerType: 'Domain Swimlane',
-      x: cx,
-      y: 60,
-      width,
-      height,
-      color: columns[cIdx].color,
-      metadata: {},
-    });
-    list.forEach((n, rIdx) => {
-      newNodes.push({
-        ...n,
-        zoneId,
-        x: cx + 44,
-        y: 112 + rIdx * 126,
-      });
-    });
-    cx += width + 56;
-  });
-
-  return { ...graph, containers: newContainers, nodes: newNodes };
 }
 
 /**

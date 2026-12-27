@@ -1,6 +1,6 @@
 import { CanvasGraph, NetworkLink, NetworkNode, ViewMode } from '../types/network';
 import { PLANE_STYLES } from '../data/interfaces';
-import { Point, routeLink } from '../engine/router';
+import { Point, routeAll } from '../engine/router';
 
 /** Resolved drawing of one canvas. SVG, PDF and PPTX all render from this, so they always agree. */
 export interface SceneLink {
@@ -26,9 +26,8 @@ export interface Scene {
 
 export const LABEL_FONT = 8.6;
 const LABEL_LINE = 10;
-const LABEL_CHAR = 5.25;
 
-interface Rect {
+export interface Rect {
   x: number;
   y: number;
   w: number;
@@ -38,18 +37,19 @@ const overlap = (a: Rect, b: Rect) =>
   Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 
 /** Puts the label on the clearest straight run of its own route: off other labels first, then off nodes. */
-function placeLabel(l: NetworkLink, points: Point[], curveAt: Point, mode: ViewMode, nodes: Rect[], taken: Rect[]): SceneLink['label'] {
-  const parts = mode === 'LLD' ? [l.interfaceName, l.capacity, `MTU ${l.mtu}`].filter(Boolean) : [l.interfaceName];
+export function placeLabel(l: NetworkLink, route: Point[], curveAt: Point, parts: string[], nodes: Rect[], taken: Rect[], charWidth = 5.25): SceneLink['label'] {
+  // A bend right at the port repeats a point, which has no direction
+  const points = route.filter((p, i) => !i || Math.hypot(p.x - route[i - 1].x, p.y - route[i - 1].y) > 0.5);
   const box = (vertical: boolean, x: number, y: number) => {
     // Horizontal gaps are narrow and get a stacked label, vertical gaps get one wide line
     const lines = vertical ? [parts.join(' · ')] : parts;
-    return { lines, x, y, w: Math.max(...lines.map((t) => t.length)) * LABEL_CHAR + 8, h: lines.length * LABEL_LINE + 5 };
+    return { lines, x, y, w: Math.max(...lines.map((t) => t.length)) * charWidth + 8, h: lines.length * LABEL_LINE + 5 };
   };
   const options: Array<{ box: SceneLink['label']; cost: number }> = [];
   const offer = (vertical: boolean, x: number, y: number, bias: number) => {
     const b = box(vertical, x, y);
     const r = { x: x - b.w / 2, y: y - b.h / 2, w: b.w, h: b.h };
-    const cost = taken.reduce((a, o) => a + overlap(r, o) * 4, 0) + nodes.reduce((a, o) => a + overlap(r, o), 0) + bias;
+    const cost = taken.reduce((a, o) => a + overlap(r, o) * 8, 0) + nodes.reduce((a, o) => a + overlap(r, o) * 4, 0) + bias;
     options.push({ box: b, cost });
   };
   if (l.routing === 'bezier') offer(false, curveAt.x, curveAt.y, 0);
@@ -79,17 +79,24 @@ function sameDirection(a: Point, b: Point, c: Point): boolean {
   return Math.abs(cross) < 0.5 && dot >= 0;
 }
 
+/** Areas a link label should keep clear of: nodes and zone titles. */
+export const labelObstacles = (g: Pick<CanvasGraph, 'nodes' | 'containers'>): Rect[] => [
+  ...g.nodes.map((n) => ({ x: n.x, y: n.y, w: n.width, h: n.height })),
+  ...g.containers.map((c) => ({ x: c.x + 8, y: c.y + 6, w: Math.min(c.width - 16, c.label.length * 6.6), h: 18 })),
+];
+
 export function buildScene(graph: CanvasGraph, mode: ViewMode): Scene {
   const byId = new Map(graph.nodes.map((n) => [n.id, n]));
   const links: SceneLink[] = [];
-  const nodeRects = graph.nodes.map((n) => ({ x: n.x, y: n.y, w: n.width, h: n.height }));
+  const blocked = labelObstacles(graph);
+  const routes = routeAll(graph.links, graph.nodes);
   const taken: Rect[] = [];
   for (const link of graph.links) {
     const src = byId.get(link.sourceId);
     const dst = byId.get(link.targetId);
     if (!src || !dst) continue;
     const style = PLANE_STYLES[link.plane] ?? PLANE_STYLES.User;
-    const r = routeLink(link, src, dst);
+    const r = routes.get(link.id)!;
     links.push({
       link,
       src,
@@ -99,7 +106,7 @@ export function buildScene(graph: CanvasGraph, mode: ViewMode): Scene {
       color: /^#[0-9a-f]{6}$/i.test(link.customColor ?? '') ? link.customColor! : style.color,
       dash: link.dashed ? style.dash || '6 4' : '',
       width: style.width,
-      label: placeLabel(link, r.points, { x: r.labelX, y: r.labelY }, mode, nodeRects, taken),
+      label: placeLabel(link, r.points, { x: r.labelX, y: r.labelY }, (mode === 'LLD' ? [link.interfaceName, link.capacity, `MTU ${link.mtu}`] : [link.interfaceName]).filter(Boolean), blocked, taken),
     });
   }
 

@@ -22,7 +22,9 @@ import {
   Trash2,
   Unlock,
   Upload,
+  Wand2,
   X,
+  Zap,
   ZoomIn,
   ZoomOut,
   BookmarkPlus,
@@ -49,7 +51,9 @@ import {
 import { ELEMENT_MAP, getCompatibilityHint } from '../data/library';
 import { getElementSvgMarkup } from '../data/svgIcons';
 import { getSuggestedNextHops, PLANE_STYLES } from '../data/interfaces';
-import { chooseOptimalPorts, getPortPoint, routeLink } from '../engine/router';
+import { chooseOptimalPorts, getPortPoint, RoutedLink, routeAll } from '../engine/router';
+import { Failure, FailureImpact } from '../engine/failure';
+import { labelObstacles, placeLabel, Rect, SceneLink } from '../io/scene';
 
 interface CanvasViewportProps {
   graph: CanvasGraph;
@@ -107,6 +111,12 @@ interface CanvasViewportProps {
   onClearDiff: () => void;
   /** Called once when a drag starts to move something. */
   onBeginMove: () => void;
+  failure: Failure;
+  impact: FailureImpact;
+  onFail: (kind: 'node' | 'link' | 'zone', id: string) => void;
+  onOpenWizard: () => void;
+  /** Fits the design to the view each time this number changes. */
+  fitRequest: number;
   overlay?: React.ReactNode;
 }
 
@@ -169,6 +179,11 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
   onAddZone,
   onClearDiff,
   onBeginMove,
+  failure,
+  impact,
+  onFail,
+  onOpenWizard,
+  fitRequest,
   overlay,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -385,6 +400,27 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
     return out;
   }, [effectiveView.links]);
 
+  /** Route and label position of every link: lines keep off other nodes, labels keep off nodes and each other. */
+  const drawn = useMemo(() => {
+    const routes = routeAll(effectiveView.links, effectiveView.nodes, linkFanMeta);
+    const blocked = labelObstacles(effectiveView);
+    const taken: Rect[] = [];
+    const out = new Map<string, { route: RoutedLink; label: SceneLink['label'] }>();
+    for (const l of effectiveView.links) {
+      const route = routes.get(l.id);
+      if (!route) continue;
+      const parts = viewMode === 'LLD' ? [l.interfaceName, l.capacity, l.vlanId && `VLAN ${l.vlanId}`].filter(Boolean) : [l.interfaceName];
+      out.set(l.id, { route, label: placeLabel(l, route.points, { x: route.labelX, y: route.labelY }, parts, blocked, taken, 5.45) });
+    }
+    return out;
+  }, [effectiveView, linkFanMeta, viewMode]);
+
+  const failing = toolMode === 'fail';
+  const state = useMemo(
+    () => ({ failed: new Set([...failure.nodes, ...failure.links]), cut: new Set(impact.cutOff), dead: new Set(impact.deadLinks) }),
+    [failure, impact]
+  );
+
   const selectedNode =
     selection.nodeIds.length === 1
       ? effectiveView.nodes.find((n) => n.id === selection.nodeIds[0]) ?? null
@@ -414,17 +450,31 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
       minX = Math.min(minX, n.x);
       minY = Math.min(minY, n.y);
       maxX = Math.max(maxX, n.x + n.width);
-      maxY = Math.max(maxY, n.y + n.height + 24);
+      maxY = Math.max(maxY, n.y + n.height);
     });
-    const w = Math.max(400, maxX - minX + 120);
-    const h = Math.max(300, maxY - minY + 120);
-    const z = Math.min(1.25, Math.max(0.28, Math.min(rect.width / w, (rect.height - 60) / h)));
+    const small = rect.width < 700;
+    const margin = small ? 40 : 120;
+    // The failure panel covers the right side on wide screens
+    const width = rect.width - (failing && !small ? 300 : 0);
+    const w = Math.max(400, maxX - minX + margin);
+    const h = Math.max(300, maxY - minY + margin);
+    const height = rect.height * (failing && small ? 0.56 : 1);
+    const z = Math.min(1.25, Math.max(0.15, Math.min(width / w, (height - 60) / h)));
     setViewport({
       zoom: z,
-      panX: (rect.width - (maxX - minX) * z) / 2 - minX * z,
-      panY: (rect.height - (maxY - minY) * z) / 2 - minY * z - 10,
+      panX: (width - (maxX - minX) * z) / 2 - minX * z,
+      panY: (height - (maxY - minY) * z) / 2 - minY * z - (failing && small ? -14 : 10),
     });
   };
+
+  const fitNow = useRef(fitView);
+  fitNow.current = fitView;
+  useEffect(() => {
+    if (fitRequest) fitNow.current();
+  }, [fitRequest]);
+  useEffect(() => {
+    if (failing) fitNow.current();
+  }, [failing]);
 
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
@@ -443,6 +493,41 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
         panY: my - wy * newZoom,
       });
     }
+  };
+
+  // Two fingers zoom and pan together, wherever they land
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ dist: number; wx: number; wy: number; zoom: number } | null>(null);
+  const spread = () => {
+    const [a, b] = [...fingers.current.values()];
+    const rect = containerRef.current!.getBoundingClientRect();
+    return { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2 - rect.left, cy: (a.y + b.y) / 2 - rect.top };
+  };
+  const touchDown = (e: React.PointerEvent) => {
+    if (e.pointerType !== 'touch') return;
+    fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.current.size !== 2) return;
+    e.stopPropagation();
+    const s = spread();
+    pinch.current = { dist: s.dist, zoom: viewport.zoom, wx: (s.cx - viewport.panX) / viewport.zoom, wy: (s.cy - viewport.panY) / viewport.zoom };
+    setPanState(null);
+    setDragNode(null);
+    setDragZone(null);
+    setConnecting(null);
+  };
+  const touchMove = (e: React.PointerEvent) => {
+    if (!fingers.current.has(e.pointerId)) return;
+    fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const p = pinch.current;
+    if (!p || fingers.current.size < 2) return;
+    e.stopPropagation();
+    const s = spread();
+    const zoom = Math.min(2.8, Math.max(0.2, (p.zoom * s.dist) / p.dist));
+    setViewport({ zoom, panX: s.cx - p.wx * zoom, panY: s.cy - p.wy * zoom });
+  };
+  const touchEnd = (e: React.PointerEvent) => {
+    fingers.current.delete(e.pointerId);
+    if (fingers.current.size < 2) pinch.current = null;
   };
 
   const handleCanvasPointerDown = (e: React.PointerEvent) => {
@@ -611,6 +696,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
   const startNodeDrag = (node: NetworkNode, e: React.PointerEvent) => {
     if (actsOnCanvas(e)) return;
     e.stopPropagation();
+    if (failing) return onFail('node', node.id);
     if (toolMode === 'connect') {
       const p = getPortPoint(node, 'E');
       setConnecting({ srcId: node.id, srcPort: 'E', x: p.x, y: p.y, moved: false });
@@ -634,6 +720,12 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
       if (ids.includes(n.id)) origins[n.id] = { x: n.x, y: n.y };
     });
     setDragNode({ ids, startMouseX: e.clientX, startMouseY: e.clientY, origins });
+  };
+
+  const pressLink = (id: string, e: React.PointerEvent) => {
+    e.stopPropagation();
+    if (failing) onFail('link', id);
+    else onSelect({ nodeIds: [], linkIds: [id], containerId: null, annotationId: null });
   };
 
   const gridBgStyle: React.CSSProperties = {
@@ -675,7 +767,14 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
     <div
       ref={containerRef}
       style={gridBgStyle}
-      className="relative flex-1 overflow-hidden bg-[var(--bg-canvas)] select-none min-w-0"
+      className="relative flex-1 overflow-hidden bg-[var(--bg-canvas)] select-none touch-none min-w-0"
+      onPointerDownCapture={touchDown}
+      onPointerMoveCapture={touchMove}
+      onPointerUpCapture={touchEnd}
+      onPointerCancel={(e) => {
+        touchEnd(e);
+        handlePointerUp(e);
+      }}
       onWheel={handleWheel}
       onPointerDown={handleCanvasPointerDown}
       onPointerMove={handlePointerMove}
@@ -687,9 +786,9 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
       {/* Top-Left Compact Perspective Switcher & Breadcrumb */}
       <div
         data-ui-overlay="true"
-        className="no-print absolute top-3 left-3 z-20 flex flex-col gap-1.5"
+        className="no-print absolute top-3 left-3 right-3 z-20 flex flex-col items-start gap-1.5 pointer-events-none [&>*]:pointer-events-auto"
       >
-        <div className="flex items-center gap-0.5 p-1 rounded-lg bg-white/95 dark:bg-[#111927]/95 backdrop-blur border border-slate-200 dark:border-[#24334b] shadow-sm">
+        <div className="max-w-full overflow-x-auto touch-pan-x flex items-center gap-0.5 p-1 rounded-lg bg-white/95 dark:bg-[#111927]/95 backdrop-blur border border-slate-200 dark:border-[#24334b] shadow-sm">
           {PERSPECTIVES.map((p) => (
             <button
               key={p.id}
@@ -781,9 +880,19 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
       {graph.nodes.length === 0 && (
         <div
           data-ui-overlay="true"
-          className="absolute inset-0 flex items-center justify-center pointer-events-none z-10 p-6"
+          className="absolute inset-0 flex items-center justify-center pointer-events-none z-10 px-4 pt-16 pb-28"
         >
-          <div className="pointer-events-auto grid grid-cols-1 md:grid-cols-3 gap-4 max-w-3xl w-full">
+          <div className="pointer-events-auto touch-pan-y grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 max-w-5xl w-full max-h-full overflow-y-auto">
+            <button
+              onClick={onOpenWizard}
+              className="p-5 text-left rounded-xl bg-white dark:bg-[#111927] border border-violet-400 dark:border-violet-500 hover:border-violet-600 transition-colors shadow-sm"
+            >
+              <Wand2 className="w-6 h-6 text-violet-600 dark:text-violet-400 mb-3" />
+              <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">Start wizard</div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                Answer a few questions about technology, sites and redundancy, and get a first design.
+              </p>
+            </button>
             <button
               onClick={onOpenTemplates}
               className="p-5 text-left rounded-xl bg-white dark:bg-[#111927] border border-slate-200 dark:border-[#24334b] hover:border-sky-500 transition-colors shadow-sm"
@@ -858,6 +967,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
               // Shift starts a selection box inside a zone; the other tools and panning act on the canvas
               if (e.shiftKey || actsOnCanvas(e)) return;
               e.stopPropagation();
+              if (failing) return onFail('zone', c.id);
               onSelect({ nodeIds: [], linkIds: [], containerId: c.id, annotationId: null });
               if (perspective === 'logical') {
                 setDragZone({ id: c.id, sx: e.clientX, sy: e.clientY, ox: c.x, oy: c.y });
@@ -865,7 +975,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
             }}
             onDoubleClick={(e) => {
               e.stopPropagation();
-              if (c.drillDownCanvasId) onDrillDown(c);
+              if (c.drillDownCanvasId && !failing) onDrillDown(c);
             }}
             className={`absolute rounded-xl border border-dashed transition-colors ${
               selection.containerId === c.id ? 'ring-2 ring-sky-500/70' : ''
@@ -918,11 +1028,8 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
           )}
 
           {effectiveView.links.map((l) => {
-            const src = effectiveView.nodes.find((n) => n.id === l.sourceId);
-            const dst = effectiveView.nodes.find((n) => n.id === l.targetId);
-            if (!src || !dst) return null;
-            const meta = linkFanMeta.get(l.id) ?? { idx: 0, total: 1 };
-            const r = routeLink(l, src, dst, meta.idx, meta.total);
+            const r = drawn.get(l.id)?.route;
+            if (!r) return null;
             const pStyle = PLANE_STYLES[l.plane] ?? PLANE_STYLES.User;
             const isSelected = selection.linkIds.includes(l.id);
             const hasErr = errorEntityIds.errs.has(l.id);
@@ -931,15 +1038,13 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
               l.mtu < 1550 &&
               (l.protocol.toLowerCase().includes('gtp') || l.interfaceName.toLowerCase().includes('n3'));
             const highUtil = conditionalFormatting.highlightUtilization && l.utilizationPct >= 80;
-            const color = hasErr || highUtil ? '#ef4444' : hasMtuWarn ? '#f59e0b' : l.customColor || pStyle.color;
+            const down = failing && state.dead.has(l.id);
+            const color = down ? '#94a3b8' : hasErr || highUtil ? '#ef4444' : hasMtuWarn ? '#f59e0b' : l.customColor || pStyle.color;
             const dim = focusSet && !focusSet.links.has(l.id);
             const activeFlow = flowMatches(l.plane);
             const markerKey = `url(#arr-${l.plane.replace(/\W/g, '')})`;
-            const label =
-              viewMode === 'LLD'
-                ? `${l.interfaceName} · ${l.capacity}${l.vlanId ? ` · V${l.vlanId}` : ''}`
-                : l.interfaceName;
-            const lw = Math.max(36, label.length * 6 + 12);
+            const mid = r.points[Math.floor(r.points.length / 2)];
+            const prev = r.points[Math.floor(r.points.length / 2) - 1];
 
             return (
               <g key={l.id} style={{ opacity: dim ? 0.16 : 1 }} className="transition-opacity">
@@ -950,23 +1055,28 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
                   stroke="transparent"
                   strokeWidth="14"
                   className="pointer-events-auto cursor-pointer"
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    onSelect({ nodeIds: [], linkIds: [l.id], containerId: null, annotationId: null });
-                  }}
+                  onPointerDown={(e) => pressLink(l.id, e)}
                 />
                 <path
                   d={r.pathD}
                   fill="none"
                   stroke={color}
                   strokeWidth={isSelected ? pStyle.width + 1.4 : pStyle.width}
-                  strokeDasharray={l.dashed ? pStyle.dash || '6 4' : hasMtuWarn ? '6 4' : undefined}
+                  strokeDasharray={down ? '3 5' : l.dashed ? pStyle.dash || '6 4' : hasMtuWarn ? '6 4' : undefined}
                   strokeLinecap="round"
-                  markerEnd={l.arrow === 'forward' || l.arrow === 'both' ? markerKey : undefined}
-                  markerStart={l.arrow === 'both' ? markerKey : undefined}
+                  markerEnd={!down && l.arrow !== 'none' ? markerKey : undefined}
+                  markerStart={!down && l.arrow === 'both' ? markerKey : undefined}
                   className={hasMtuWarn ? 'animate-mtu-warn' : ''}
                 />
-                {activeFlow && (
+                {failing && state.failed.has(l.id) && (
+                  <path
+                    d={`M ${(mid.x + prev.x) / 2 - 7} ${(mid.y + prev.y) / 2 - 7} l 14 14 m 0 -14 l -14 14`}
+                    stroke="#dc2626"
+                    strokeWidth="3.5"
+                    strokeLinecap="round"
+                  />
+                )}
+                {activeFlow && !down && (
                   <path
                     d={r.pathD}
                     fill="none"
@@ -977,35 +1087,6 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
                     className="animate-flow-pulse"
                   />
                 )}
-                <g
-                  className="pointer-events-auto cursor-pointer"
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    onSelect({ nodeIds: [], linkIds: [l.id], containerId: null, annotationId: null });
-                  }}
-                >
-                  <rect
-                    x={r.labelX - lw / 2}
-                    y={r.labelY - 8.5}
-                    width={lw}
-                    height={17}
-                    rx={4}
-                    fill={isDark ? '#0b111c' : '#ffffff'}
-                    stroke={isSelected ? color : `${color}66`}
-                    strokeWidth={isSelected ? 1.5 : 1}
-                  />
-                  <text
-                    x={r.labelX}
-                    y={r.labelY + 3.2}
-                    textAnchor="middle"
-                    fontSize="9.5"
-                    fontWeight="600"
-                    fill={isDark ? '#e2e8f0' : '#0f172a'}
-                    fontFamily="IBM Plex Mono, ui-monospace, monospace"
-                  >
-                    {label}
-                  </text>
-                </g>
               </g>
             );
           })}
@@ -1058,7 +1139,9 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
           );
 
           let ringClass = 'border-slate-300 dark:border-[#24334b]';
-          if (isSelected) ringClass = 'border-sky-500 ring-2 ring-sky-500/35';
+          if (failing && state.failed.has(n.id)) ringClass = 'border-red-600 ring-4 ring-red-600/40';
+          else if (failing && state.cut.has(n.id)) ringClass = 'border-amber-500 border-dashed ring-2 ring-amber-500/40';
+          else if (isSelected) ringClass = 'border-sky-500 ring-2 ring-sky-500/35';
           else if (hasErr || spofRing) ringClass = 'border-red-500 ring-2 ring-red-500/30';
           else if (isAdded) ringClass = 'border-emerald-500 ring-2 ring-emerald-500/35';
           else if (isMod) ringClass = 'border-amber-500 ring-2 ring-amber-500/35';
@@ -1067,12 +1150,20 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
           return (
             <div
               key={n.id}
-              style={{ left: n.x, top: n.y, width: n.width, height: n.height, opacity: dim ? 0.16 : 1 }}
+              style={{ left: n.x, top: n.y, width: n.width, height: n.height, opacity: dim ? 0.16 : failing && (state.failed.has(n.id) || state.cut.has(n.id)) ? 0.6 : 1 }}
+              data-node={n.name}
+              data-fail={failing ? (state.failed.has(n.id) ? 'failed' : state.cut.has(n.id) ? 'cut' : undefined) : undefined}
               onPointerDown={(e) => startNodeDrag(n, e)}
               onMouseEnter={() => setHoveredNodeId(n.id)}
               onMouseLeave={() => setHoveredNodeId(null)}
-              className={`absolute rounded-xl bg-white dark:bg-[#111927] border transition-opacity flex flex-col items-center justify-between p-1.5 shadow-sm cursor-grab active:cursor-grabbing ${ringClass}`}
+              className={`absolute rounded-xl bg-white dark:bg-[#111927] border transition-opacity flex flex-col items-center justify-between px-1.5 pt-1.5 pb-1 shadow-sm cursor-grab active:cursor-grabbing ${ringClass}`}
             >
+              {failing && (state.failed.has(n.id) || state.cut.has(n.id)) && (
+                <span className={`absolute -top-2.5 left-1 px-1.5 rounded text-[9.5px] font-semibold ${state.failed.has(n.id) ? 'bg-red-600 text-white' : 'bg-amber-400 text-slate-950'}`}>
+                  {state.failed.has(n.id) ? 'Failed' : 'Cut off'}
+                </span>
+              )}
+
               {/* Conditional lifecycle text tag */}
               {conditionalFormatting.highlightLifecycle && n.status !== 'Existing' && (
                 <span
@@ -1089,7 +1180,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
               )}
 
               <div
-                className="w-12 h-12 pointer-events-none shrink-0"
+                className="w-11 h-11 pointer-events-none shrink-0"
                 dangerouslySetInnerHTML={{ __html: svgMarkup }}
               />
 
@@ -1126,15 +1217,15 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
                 </div>
               )}
 
-              {/* LLD Detail Micro-Line below node */}
-              <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap text-[9.5px] font-mono-tab text-slate-500 dark:text-slate-400 pointer-events-none">
+              {/* Second line, inside the card as in the exports, so links and labels never cover it */}
+              <div className="w-full text-center truncate leading-tight text-[9.5px] font-mono-tab text-slate-500 dark:text-slate-400 pointer-events-none">
                 {viewMode === 'LLD'
                   ? n.ipConfig.mgmtIp || n.specs.capacity
                   : `${n.deployment} · ${n.specs.redundancy}`}
               </div>
 
               {/* 4-Side Hover Quick-Connect (+) Handles */}
-              {(isHovered || (isSelected && selection.nodeIds.length === 1) || toolMode === 'connect') &&
+              {!failing && (isHovered || (isSelected && selection.nodeIds.length === 1) || toolMode === 'connect') &&
                 (['N', 'S', 'E', 'W'] as PortSide[]).map((side) => {
                   const posCls =
                     side === 'N'
@@ -1163,6 +1254,27 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
             </div>
           );
         })}
+
+        {/* Link labels, above the nodes so that none can be hidden */}
+        <svg className="overflow-visible pointer-events-none" style={{ position: 'absolute', left: 0, top: 0, width: 1, height: 1 }}>
+          {effectiveView.links.map((l) => {
+            const b = drawn.get(l.id)?.label;
+            if (!b) return null;
+            const chosen = selection.linkIds.includes(l.id);
+            const color = errorEntityIds.errs.has(l.id) ? '#ef4444' : l.customColor || (PLANE_STYLES[l.plane] ?? PLANE_STYLES.User).color;
+            const faded = (focusSet && !focusSet.links.has(l.id)) || (failing && state.dead.has(l.id));
+            return (
+              <g key={l.id} data-label={l.interfaceName} opacity={faded ? 0.35 : 1} className="pointer-events-auto cursor-pointer" onPointerDown={(e) => pressLink(l.id, e)}>
+                <rect x={b.x - b.w / 2} y={b.y - b.h / 2} width={b.w} height={b.h} rx={4} fill={isDark ? '#0b111c' : '#ffffff'} stroke={chosen ? color : `${color}99`} strokeWidth={chosen ? 1.6 : 1} />
+                {b.lines.map((t, i) => (
+                  <text key={i} x={b.x} y={b.y - b.h / 2 + 10.6 + i * 10} textAnchor="middle" fontSize="9" fontWeight={i ? 400 : 600} fill={isDark ? '#e2e8f0' : '#0f172a'} fontFamily="IBM Plex Mono, ui-monospace, monospace">
+                    {t}
+                  </text>
+                ))}
+              </g>
+            );
+          })}
+        </svg>
 
         {/* Floating Smart Next-Hop Spawner Popover */}
         {nextHopMenu && (() => {
@@ -1238,14 +1350,12 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
 
         {/* Floating Contextual Mini-Toolbar over Selected Link */}
         {selectedLink && (() => {
-          const src = effectiveView.nodes.find((n) => n.id === selectedLink.sourceId);
-          const dst = effectiveView.nodes.find((n) => n.id === selectedLink.targetId);
-          if (!src || !dst) return null;
-          const r = routeLink(selectedLink, src, dst, 0, 1);
+          const r = drawn.get(selectedLink.id)?.label;
+          if (!r) return null;
           return (
             <div
               data-ui-overlay="true"
-              style={{ left: r.labelX, top: r.labelY - 40, transform: 'translateX(-50%)' }}
+              style={{ left: r.x, top: r.y - 46, transform: 'translateX(-50%)' }}
               onPointerDown={(e) => e.stopPropagation()}
               className="no-print absolute flex items-center gap-0.5 px-1.5 py-1 rounded-lg bg-white dark:bg-[#172235] border border-slate-200 dark:border-[#354b6e] shadow-lg z-40 whitespace-nowrap"
             >
@@ -1336,15 +1446,16 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
       {/* Floating Bottom-Center Tool Dock */}
       <div
         data-ui-overlay="true"
-        className="no-print absolute bottom-9 left-1/2 -translate-x-1/2 z-30 flex items-center gap-0.5 px-2 py-1.5 rounded-xl bg-white/95 dark:bg-[#111927]/95 backdrop-blur border border-slate-200 dark:border-[#24334b] shadow-lg"
+        className="no-print absolute bottom-3 md:bottom-9 inset-x-0 mx-auto w-fit z-30 max-w-[calc(100%-1rem)] flex flex-wrap justify-center items-center gap-0.5 px-2 py-1.5 rounded-xl bg-white/95 dark:bg-[#111927]/95 backdrop-blur border border-slate-200 dark:border-[#24334b] shadow-lg"
       >
         <DockBtn active={toolMode === 'select'} onClick={() => onSetToolMode('select')} title="Select (V): click, or drag a box around nodes"><MousePointer2 className="w-4 h-4" /></DockBtn>
         <DockBtn active={toolMode === 'pan'} onClick={() => onSetToolMode('pan')} title="Pan Canvas (H), or hold Space and drag"><Hand className="w-4 h-4" /></DockBtn>
         <DockBtn active={toolMode === 'connect'} onClick={() => onSetToolMode('connect')} title="Connect Links (L)"><GitFork className="w-4 h-4" /></DockBtn>
         <DockBtn active={toolMode === 'zone'} onClick={() => onSetToolMode('zone')} title="Add Zone Box (Z)"><Box className="w-4 h-4" /></DockBtn>
         <DockBtn active={toolMode === 'note'} onClick={() => onSetToolMode('note')} title="Add Note (T)"><StickyNote className="w-4 h-4" /></DockBtn>
+        <DockBtn active={failing} onClick={() => onSetToolMode(failing ? 'select' : 'fail')} title="Failure Simulation (F): switch off nodes, links or zones and see what is cut off"><Zap className="w-4 h-4" /></DockBtn>
         <div className="w-px h-5 bg-slate-200 dark:bg-[#24334b] mx-1" />
-        <DockBtn onClick={onAutoLayout} title="E2E 6-Column Auto-Layout"><Sparkles className="w-4 h-4" /></DockBtn>
+        <DockBtn onClick={onAutoLayout} title="Auto-Layout: tidy zones, nodes and links"><Sparkles className="w-4 h-4" /></DockBtn>
         <div className="relative">
           <DockBtn
             active={flowFilter !== 'off'}
@@ -1417,7 +1528,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
       {showMinimap && effectiveView.nodes.length > 0 && (
         <div
           data-ui-overlay="true"
-          className="no-print hidden md:block absolute bottom-9 right-3 w-40 h-24 rounded-lg bg-white/90 dark:bg-[#111927]/90 border border-slate-200 dark:border-[#24334b] overflow-hidden shadow-sm z-20 p-1"
+          className="no-print hidden lg:block absolute bottom-9 right-3 w-40 h-24 rounded-lg bg-white/90 dark:bg-[#111927]/90 border border-slate-200 dark:border-[#24334b] overflow-hidden shadow-sm z-20 p-1"
           title="Topology Minimap"
         >
           <svg viewBox={`${mm.minX} ${mm.minY} ${mm.w} ${mm.h}`} className="w-full h-full">
@@ -1441,7 +1552,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
       {!tipDismissed && (
         <div
           data-ui-overlay="true"
-          className="no-print absolute bottom-0 inset-x-0 h-7 px-3 flex items-center justify-between text-[10.5px] text-slate-500 dark:text-slate-400 bg-white/80 dark:bg-[#0b111c]/85 border-t border-slate-200/80 dark:border-[#24334b]/80"
+          className="no-print hidden md:flex absolute bottom-0 inset-x-0 h-7 px-3 items-center justify-between text-[10.5px] text-slate-500 dark:text-slate-400 bg-white/80 dark:bg-[#0b111c]/85 border-t border-slate-200/80 dark:border-[#24334b]/80"
         >
           <span className="flex items-center gap-1.5 truncate">
             <SlidersHorizontal className="w-3 h-3 shrink-0" />

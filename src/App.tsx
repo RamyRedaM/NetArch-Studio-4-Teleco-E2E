@@ -21,15 +21,17 @@ import { ELEMENT_MAP } from './data/library';
 import { inferInterface } from './data/interfaces';
 import { validateGraph, applyValidationFix } from './engine/validator';
 import {
-  autoLayoutByDomain,
   runAutoVlanVrf,
   runGeoHaDuplicate,
 } from './engine/workflows';
 import {
   copyPngToClipboard,
+  exportContainerlab,
   exportCsv,
   exportJson,
+  ExportFormat,
   exportMarkdownLld,
+  exportNetbox,
   exportPdf,
   exportPptx,
   exportRaster,
@@ -38,6 +40,7 @@ import {
   exportXml,
 } from './io/exporters';
 import { parseJsonProject, ProjectRestore } from './io/importers';
+import { autoLayout } from './engine/layout';
 import { AddressPool, runAutoIpam, usedAddresses } from './engine/ipam';
 import { arrange, ArrangeMode, bulkEdit, BulkPatch, Clip, copySelection, moveZone, pasteClip, rezone } from './engine/edit';
 import {
@@ -56,6 +59,9 @@ import {
   writeFile,
   writeMirror,
 } from './io/projectStore';
+import { Failure, simulateFailure } from './engine/failure';
+import { FailurePanel } from './components/FailurePanel';
+import { WizardModal } from './components/WizardModal';
 import { ProjectsModal } from './components/ProjectsModal';
 import { SelectionBar } from './components/SelectionBar';
 import { TopBar } from './components/TopBar';
@@ -71,6 +77,8 @@ import {
   TemplatesModal,
 } from './components/Modals';
 
+const NO_FAILURE: Failure = { nodes: [], links: [] };
+const isNarrow = () => window.innerWidth < 900;
 const NOTHING: SelectionState = { nodeIds: [], linkIds: [], containerId: null, annotationId: null };
 const FAV_KEY = 'netarch-studio-favs';
 const SCRATCH_KEY = 'netarch-studio-scratchpad';
@@ -145,11 +153,12 @@ export default function App() {
     future: [],
   });
 
-  const [libraryOpen, setLibraryOpen] = useState(true);
+  const [libraryOpen, setLibraryOpen] = useState(() => !isNarrow());
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [trayOpen, setTrayOpen] = useState(false);
   const [trayTab, setTrayTab] = useState<TrayTab>('validation');
   const [toolMode, setToolMode] = useState<ToolMode>('select');
+  const [failure, setFailure] = useState<Failure>(NO_FAILURE);
   const [flowFilter, setFlowFilter] = useState<FlowFilter>('off');
   const [isolatedNodeId, setIsolatedNodeId] = useState<string | null>(null);
   const [draggingEl, setDraggingEl] = useState<ElementDefinition | null>(null);
@@ -161,8 +170,11 @@ export default function App() {
   });
 
   const [modal, setModal] = useState<
-    null | 'templates' | 'import' | 'export' | 'palette' | 'shortcuts' | 'projects'
+    null | 'templates' | 'import' | 'export' | 'palette' | 'shortcuts' | 'projects' | 'wizard'
   >(null);
+  // Each new number asks the canvas to show the whole design
+  const [fitRequest, setFitRequest] = useState(() => (isNarrow() ? 1 : 0));
+  const fit = useCallback(() => setFitRequest((n) => n + 1), []);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
 
@@ -322,6 +334,23 @@ export default function App() {
     });
     setSelection(NOTHING);
   }, []);
+
+  const impact = useMemo(() => simulateFailure(activeGraph, failure), [activeGraph, failure]);
+  // The simulation belongs to one canvas and one visit
+  useEffect(() => {
+    setFailure(NO_FAILURE);
+    if (toolMode === 'fail') {
+      setSelection(NOTHING);
+      setInspectorOpen(false);
+    }
+  }, [toolMode, state.activeCanvasId, projectId]);
+  const toggleFailure = (kind: 'node' | 'link' | 'zone', id: string) =>
+    setFailure((f) => {
+      const flip = (list: string[], ids: string[]) => (ids.every((i) => list.includes(i)) ? list.filter((i) => !ids.includes(i)) : [...new Set([...list, ...ids])]);
+      if (kind === 'link') return { ...f, links: flip(f.links, [id]) };
+      const ids = kind === 'node' ? [id] : activeGraph.nodes.filter((n) => n.zoneId === id).map((n) => n.id);
+      return ids.length ? { ...f, nodes: flip(f.nodes, ids) } : f;
+    });
 
   const findings = useMemo(() => validateGraph(activeGraph), [activeGraph]);
   const errorCount = findings.filter((f) => f.severity === 'error').length;
@@ -633,10 +662,11 @@ export default function App() {
     setHistory({ past: [], future: [] });
     setSelection(NOTHING);
     setDiffOverlay(null);
+    fit();
     setIsolatedNodeId(null);
     setInspectorOpen(false);
     setModal(null);
-  }, []);
+  }, [fit]);
   const openProject = async (id: string) => {
     if (id === projectId) return setModal(null);
     try {
@@ -721,7 +751,7 @@ export default function App() {
   }, [notify, persist, showProject]);
 
   const handleExport = useCallback(
-    async (fmt: 'pdf' | 'pptx' | 'json' | 'xml' | 'drawio' | 'png' | 'png4x' | 'jpeg' | 'svg' | 'csv' | 'md' | 'html' | 'clipboard') => {
+    async (fmt: ExportFormat) => {
       try {
         if (fmt === 'json') exportJson(state);
         else if (fmt === 'xml') exportXml(activeGraph, state, 'netarch');
@@ -735,6 +765,8 @@ export default function App() {
         else if (fmt === 'jpeg') await exportRaster(activeGraph, state, 'jpeg', 2);
         else if (fmt === 'pdf') await exportPdf(activeGraph, state, findings);
         else if (fmt === 'pptx') await exportPptx(activeGraph, state, findings);
+        else if (fmt === 'netbox') return notify(exportNetbox(activeGraph, state));
+        else if (fmt === 'containerlab') return notify(exportContainerlab(activeGraph, state));
         else if (fmt === 'clipboard') {
           await copyPngToClipboard(activeGraph, state);
           notify('Copied 2× PNG diagram to clipboard!');
@@ -774,7 +806,10 @@ export default function App() {
       if (e.key === 'Escape') {
         setModal(null);
         setIsolatedNodeId(null);
-        if (!modal) setSelection(NOTHING);
+        if (!modal) {
+          setSelection(NOTHING);
+          setToolMode((t) => (t === 'fail' ? 'select' : t));
+        }
         return;
       }
       if (modal) return; // editing keys must not change the canvas behind a dialog
@@ -815,6 +850,7 @@ export default function App() {
       else if (key === 'l') setToolMode('connect');
       else if (key === 'z') setToolMode('zone');
       else if (key === 't') setToolMode('note');
+      else if (key === 'f') setToolMode((t) => (t === 'fail' ? 'select' : 'fail'));
       else if (key === 'u' && state.traceUnderlay.imageDataUrl) {
         setState((s) => ({ ...s, traceUnderlay: { ...s.traceUnderlay, visible: !s.traceUnderlay.visible } }));
       } else if (e.key === 'Delete' || e.key === 'Backspace') handleDeleteSelection();
@@ -847,6 +883,7 @@ export default function App() {
   /** Replaces the main canvas, whichever canvas is open now, and keeps the change undoable. */
   const replaceRoot = (graph: CanvasGraph, patch: (prev: ProjectState) => Partial<ProjectState>) => {
     setDiffOverlay(null);
+    fit();
     setHistory((h) => ({
       past: [...h.past.filter((x) => x.canvasId === 'root').slice(-49), { canvasId: 'root', graph: state.rootGraph }],
       future: [],
@@ -962,7 +999,7 @@ export default function App() {
   };
 
   return (
-    <div className="h-screen w-screen flex flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="h-dvh w-screen flex flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <TopBar
         metadata={state.metadata}
         viewMode={state.viewMode}
@@ -1000,8 +1037,9 @@ export default function App() {
           notify('Cloned Geo-HA 1+1 redundant pair(s).');
         }}
         onAutoLayout={() => {
-          commitGraph(autoLayoutByDomain);
-          notify('Arranged architecture across 6 E2E telecom columns.');
+          commitGraph(autoLayout);
+          fit();
+          notify('Arranged zones, nodes and links.');
         }}
         onSaveMilestone={() => handleSaveMilestone(`v${state.metadata.revision} Snapshot`)}
         onToggleCondFormat={(k: keyof ConditionalFormatting) =>
@@ -1014,6 +1052,8 @@ export default function App() {
           }))
         }
         onQuickExport={handleExport}
+        onOpenWizard={() => setModal('wizard')}
+        onFailureMode={() => setToolMode('fail')}
       />
 
       {saveStatus === 'failed' && (
@@ -1024,7 +1064,7 @@ export default function App() {
       )}
 
       {/* Middle 3-Pane Workspace */}
-      <div className="flex-1 flex min-h-0 overflow-hidden">
+      <div className="relative flex-1 flex min-h-0 overflow-hidden">
         <LibraryDock
           open={libraryOpen}
           onToggleOpen={() => setLibraryOpen((o) => !o)}
@@ -1145,8 +1185,9 @@ export default function App() {
           onDrillDown={handleDrillDown}
           onNavigateBreadcrumb={handleNavigateBreadcrumb}
           onAutoLayout={() => {
-            commitGraph(autoLayoutByDomain);
-            notify('Arranged by E2E Telecom Domain.');
+            commitGraph(autoLayout);
+            fit();
+            notify('Arranged zones, nodes and links.');
           }}
           onUpdateTrace={(patch) =>
             setState((s) => ({ ...s, traceUnderlay: { ...s.traceUnderlay, ...patch } }))
@@ -1176,8 +1217,15 @@ export default function App() {
           onOpenImport={() => setModal('import')}
           onAddZone={(x, y) => addElementAt('zone-domain', x, y)}
           onClearDiff={() => setDiffOverlay(null)}
+          failure={failure}
+          impact={impact}
+          onFail={toggleFailure}
+          fitRequest={fitRequest}
+          onOpenWizard={() => setModal('wizard')}
           overlay={
-            selection.nodeIds.length > 1 && (
+            toolMode === 'fail' ? (
+              <FailurePanel graph={activeGraph} failure={failure} impact={impact} onChange={setFailure} onClose={() => setToolMode('select')} />
+            ) : selection.nodeIds.length > 1 && (
               <SelectionBar
                 count={selection.nodeIds.length}
                 onArrange={handleArrange}
@@ -1270,6 +1318,7 @@ export default function App() {
           templates={templates}
           onClose={() => setModal(null)}
           onLoad={handleLoadTemplate}
+          onOpenWizard={() => setModal('wizard')}
           onStartBlank={() => {
             const blank: CanvasGraph = { id: 'root', name: 'Untitled Architecture', containers: [], nodes: [], links: [], annotations: [] };
             replaceRoot(blank, (prev) => ({
@@ -1309,12 +1358,19 @@ export default function App() {
           onAction={(a) => {
             if (a === 'hld') setState((s) => ({ ...s, viewMode: 'HLD' }));
             if (a === 'lld') setState((s) => ({ ...s, viewMode: 'LLD' }));
+            if (a === 'wizard') setTimeout(() => setModal('wizard'));
+            if (a === 'fail') setToolMode('fail');
+            if (a === 'export-netbox') handleExport('netbox');
+            if (a === 'export-containerlab') handleExport('containerlab');
             if (a === 'validate') { setTrayTab('validation'); setTrayOpen(true); }
             if (a === 'ipam') commitGraph((g) => runAutoIpam(g, otherGraphs));
             if (a === 'projects') setTimeout(() => setModal('projects'));
             if (a === 'save-file') saveToFile();
             if (a === 'open-file') openFromFile();
-            if (a === 'layout') commitGraph(autoLayoutByDomain);
+            if (a === 'layout') {
+              commitGraph(autoLayout);
+              fit();
+            }
             if (a === 'export-pptx') handleExport('pptx');
             if (a === 'export-pdf') handleExport('pdf');
             if (a === 'export-xml') handleExport('xml');
@@ -1332,6 +1388,16 @@ export default function App() {
           onDelete={removeProject}
           onOpenFile={openFromFile}
           onSaveFile={saveToFile}
+        />
+      )}
+      {modal === 'wizard' && (
+        <WizardModal
+          onClose={() => setModal(null)}
+          onCreate={(g, name) => {
+            replaceRoot(g, (prev) => ({ metadata: { ...prev.metadata, title: name }, subCanvases: {} }));
+            setModal(null);
+            notify(`Created "${name}".`);
+          }}
         />
       )}
       {modal === 'shortcuts' && <ShortcutsModal onClose={() => setModal(null)} />}

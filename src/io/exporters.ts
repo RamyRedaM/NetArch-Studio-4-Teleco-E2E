@@ -8,8 +8,13 @@ import { ELEMENT_MAP } from '../data/library';
 import { getElementSvgMarkup } from '../data/svgIcons';
 import { PLANE_STYLES } from '../data/interfaces';
 import { arrowEnds, buildScene, LABEL_FONT } from './scene';
+import { buildContainerlab } from './containerlab';
+import { buildNetboxFiles } from './netbox';
 import { buildPdf, IconRenderer } from './pdfWriter';
+import { writeZip } from './zipUtils';
 import { buildPptx, escXml } from './pptxWriter';
+
+export type ExportFormat = 'pdf' | 'pptx' | 'json' | 'xml' | 'drawio' | 'png' | 'png4x' | 'jpeg' | 'svg' | 'csv' | 'md' | 'html' | 'clipboard' | 'netbox' | 'containerlab';
 
 function triggerDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -256,6 +261,21 @@ export function exportCsv(graph: CanvasGraph, state: ProjectState) {
       .join(',')
   );
   triggerDownload(new Blob(['\ufeff' + [header, ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8' }), `${slug(state.metadata.title)}-ip-bom.csv`);
+}
+
+export function exportNetbox(graph: CanvasGraph, state: ProjectState): string {
+  if (!graph.nodes.length) throw new Error('There are no nodes to export.');
+  const enc = new TextEncoder();
+  const files = buildNetboxFiles(graph);
+  triggerDownload(new Blob([writeZip(files.map((f) => ({ name: f.name, data: enc.encode(f.text) }))) as BlobPart], { type: 'application/zip' }), `${slug(state.metadata.title)}-netbox.zip`);
+  return `Exported ${files.length - 1} NetBox files. README.txt in the ZIP gives the import order.`;
+}
+
+export function exportContainerlab(graph: CanvasGraph, state: ProjectState): string {
+  if (!graph.nodes.length) throw new Error('There are no nodes to export.');
+  const lab = buildContainerlab(graph, state.metadata.title);
+  triggerDownload(new Blob([lab.yaml], { type: 'text/yaml;charset=utf-8' }), `${slug(state.metadata.title)}.clab.yml`);
+  return `Exported a lab with ${lab.routers} routers, ${lab.hosts} hosts and ${lab.links} links.${lab.skipped ? ` ${lab.skipped} radio link(s) left out.` : ''}`;
 }
 
 export function exportMarkdownLld(graph: CanvasGraph, state: ProjectState, findings: ValidationFinding[]) {
