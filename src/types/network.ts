@@ -2,7 +2,7 @@ export type ViewMode = 'HLD' | 'LLD';
 export type PerspectiveMode = 'logical' | 'physical' | 'planes' | 'slices' | 'sync';
 export type VisualStyle = '2d' | '2.5d';
 export type ThemeMode = 'dark' | 'light';
-export type ToolMode = 'select' | 'pan' | 'connect' | 'zone' | 'note';
+export type ToolMode = 'select' | 'pan' | 'connect' | 'zone' | 'note' | 'fail';
 
 export type DeploymentType = 'PNF' | 'VNF' | 'CNF' | 'Cloud' | 'SaaS';
 export type RedundancyType = 'Single' | '1+1' | 'N+1' | 'Geo-HA' | 'Active-Active';

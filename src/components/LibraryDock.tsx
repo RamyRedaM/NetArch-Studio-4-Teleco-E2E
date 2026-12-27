@@ -59,7 +59,7 @@ export const LibraryDock: React.FC<LibraryDockProps> = ({
   }
 
   return (
-    <aside className="no-print w-[276px] shrink-0 flex flex-col bg-white dark:bg-[#111927] border-r border-slate-200 dark:border-[#24334b] h-full min-h-0 relative z-20">
+    <aside className="no-print max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:shadow-2xl w-[276px] max-w-[88vw] shrink-0 flex flex-col bg-white dark:bg-[#111927] border-r border-slate-200 dark:border-[#24334b] h-full min-h-0 md:relative z-20">
       {/* Header + Search */}
       <div className="p-2.5 border-b border-slate-200 dark:border-[#24334b] space-y-2">
         <div className="flex items-center justify-between">
@@ -204,7 +204,8 @@ export const LibraryDock: React.FC<LibraryDockProps> = ({
 
       {/* Subtle Footer Hint */}
       <div className="px-2.5 py-2 border-t border-slate-200 dark:border-[#24334b] text-[10.5px] text-slate-500 dark:text-slate-400">
-        Drag any item onto canvas · Double-click to insert
+        <span className="pointer-coarse:hidden">Drag any item onto canvas · Double-click to insert</span>
+        <span className="hidden pointer-coarse:inline">Tap an item to insert it</span>
       </div>
     </aside>
   );
@@ -235,6 +236,7 @@ const StencilCard: React.FC<{
       }}
       onDragEnd={() => onHover(null)}
       onDoubleClick={() => onInsert(el)}
+      onClick={() => window.matchMedia('(pointer: coarse)').matches && onInsert(el)}
       onMouseEnter={() => onHover(el)}
       onMouseLeave={() => onHover(null)}
       className="group relative flex flex-col items-center p-1.5 rounded-lg border border-slate-200/80 dark:border-[#24334b] bg-slate-50/70 dark:bg-[#0b111c]/60 hover:bg-white dark:hover:bg-[#172235] hover:border-sky-500/70 cursor-grab active:cursor-grabbing transition-colors"

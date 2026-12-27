@@ -54,7 +54,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   const localFindings = entityId ? findings.filter((f) => f.entityIds.includes(entityId)) : [];
 
   return (
-    <aside className="no-print w-[332px] shrink-0 flex flex-col bg-white dark:bg-[#111927] border-l border-slate-200 dark:border-[#24334b] h-full min-h-0 z-20">
+    <aside className="no-print max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-40 max-md:shadow-2xl w-[332px] max-w-[92vw] shrink-0 flex flex-col bg-white dark:bg-[#111927] border-l border-slate-200 dark:border-[#24334b] h-full min-h-0 z-20">
       <div className="px-3.5 py-2.5 border-b border-slate-200 dark:border-[#24334b] flex items-center justify-between">
         <div className="min-w-0">
           <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">

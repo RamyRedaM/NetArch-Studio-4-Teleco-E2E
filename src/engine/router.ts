@@ -60,6 +60,125 @@ function buildRoundedOrthoPath(pts: Point[], radius = 8): string {
   return d;
 }
 
+export interface Box {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** How many of the boxes, other than the link's own two ends, a route runs through. */
+export function crossings(points: Point[], link: Pick<NetworkLink, 'sourceId' | 'targetId'>, boxes: Box[]): number {
+  let count = 0;
+  for (const b of boxes) {
+    if (b.id === link.sourceId || b.id === link.targetId) continue;
+    for (let i = 1; i < points.length; i++) {
+      const [p, q] = [points[i - 1], points[i]];
+      if (Math.max(p.x, q.x) > b.x && Math.min(p.x, q.x) < b.x + b.width && Math.max(p.y, q.y) > b.y && Math.min(p.y, q.y) < b.y + b.height) {
+        count++;
+        break;
+      }
+    }
+  }
+  return count;
+}
+
+/** Keeps the usual middle bend, and moves it only when that stops the line from running behind a node. */
+function clearest(via: (mid: number) => Point[], mid: number, from: number, to: number, link: NetworkLink, boxes: Box[], shift: number): Point[] {
+  let best = via(mid);
+  let at = mid;
+  let fewest = boxes.length ? crossings(best, link, boxes) : 0;
+  if (!fewest) return shift ? via(mid + shift) : best;
+  const options = [0, 0.1, 0.2, 0.3, 0.4, 0.6, 0.7, 0.8, 0.9, 1].map((t) => from + (to - from) * t);
+  options.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid));
+  for (const m of options) {
+    const pts = via(m);
+    const c = crossings(pts, link, boxes);
+    if (c < fewest) [best, at, fewest] = [pts, m, c];
+    if (!fewest) break;
+  }
+  return shift ? via(at + shift) : best;
+}
+
+const LANES = [0, 9, -9, 18, -18, 27, -27];
+
+/**
+ * Routes every link. Where the middle runs of two links would lie on top of each other, the later one moves to
+ * a free lane beside it, so each line can be followed by eye.
+ */
+export function routeAll(links: NetworkLink[], nodes: NetworkNode[], fan?: Map<string, { idx: number; total: number }>): Map<string, RoutedLink> {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const out = new Map<string, RoutedLink>();
+  const runs: Array<{ vertical: boolean; at: number; from: number; to: number }> = [];
+  const runsOf = (pts: Point[]) =>
+    pts.slice(1).flatMap((q, i) => {
+      const p = pts[i];
+      const vertical = Math.abs(q.x - p.x) < 0.5;
+      const [from, to] = vertical ? [Math.min(p.y, q.y), Math.max(p.y, q.y)] : [Math.min(p.x, q.x), Math.max(p.x, q.x)];
+      return to - from > 4 && (vertical || Math.abs(q.y - p.y) < 0.5) ? [{ vertical, at: vertical ? p.x : p.y, from, to }] : [];
+    });
+  const shared = (r: RoutedLink) => {
+    let sum = 0;
+    const mid = r.points.length === 6 ? runsOf(r.points.slice(2, 4)) : [];
+    for (const a of mid) for (const b of runs) if (a.vertical === b.vertical && Math.abs(a.at - b.at) < 7) sum += Math.max(0, Math.min(a.to, b.to) - Math.max(a.from, b.from));
+    return sum;
+  };
+  const level = (l: NetworkLink) => l.sourcePort === 'N' || l.sourcePort === 'S';
+  const movable = (l: NetworkLink) => l.routing === 'orthogonal' && level(l) === (l.targetPort === 'N' || l.targetPort === 'S');
+  // Fixed routes first, then the ones that can move
+  for (const l of [...links].sort((a, b) => Number(movable(a)) - Number(movable(b)))) {
+    const [src, dst] = [byId.get(l.sourceId), byId.get(l.targetId)];
+    if (!src || !dst) continue;
+    const f = fan?.get(l.id) ?? { idx: 0, total: 1 };
+    let best = routeLink(l, src, dst, f.idx, f.total, nodes);
+    const base = movable(l) ? shared(best) : 0;
+    if (base > 12) {
+      const behind = crossings(best.points, l, nodes);
+      let least = base;
+      for (const lane of LANES.slice(1)) {
+        const r = routeLink(l, src, dst, f.idx, f.total, nodes, lane);
+        if (crossings(r.points, l, nodes) > behind) continue;
+        const s = shared(r);
+        if (s < least - 6) [best, least] = [r, s];
+        if (least < 6) break;
+      }
+    }
+    runs.push(...runsOf(best.points));
+    out.set(l.id, best);
+  }
+  return out;
+}
+
+const SIDES: PortSide[] = ['E', 'W', 'S', 'N'];
+
+/** Picks the two ports that give the clearest and shortest route. Ports already in use cost a little. */
+export function bestPorts(link: NetworkLink, src: NetworkNode, dst: NetworkNode, boxes: Box[], used?: Map<string, number>): [PortSide, PortSide] {
+  const usual = chooseOptimalPorts(src, dst);
+  let best = usual;
+  let least = Infinity;
+  for (const a of SIDES) {
+    for (const b of SIDES) {
+      const { points } = routeLink({ ...link, sourcePort: a, targetPort: b, routing: 'orthogonal' }, src, dst, 0, 1, boxes);
+      let cost = crossings(points, link, boxes) * 1000;
+      let heading = '';
+      for (let i = 1; i < points.length; i++) {
+        const [dx, dy] = [points[i].x - points[i - 1].x, points[i].y - points[i - 1].y];
+        if (Math.abs(dx) + Math.abs(dy) < 0.5) continue;
+        cost += Math.abs(dx) + Math.abs(dy);
+        const h = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'E' : 'W') : dy > 0 ? 'S' : 'N';
+        // A line that turns back on itself runs through its own node
+        if (heading && h !== heading) cost += heading + h === 'EW' || heading + h === 'WE' || heading + h === 'NS' || heading + h === 'SN' ? 900 : 40;
+        heading = h;
+      }
+      cost += 60 * ((used?.get(`${src.id}:${a}`) ?? 0) + (used?.get(`${dst.id}:${b}`) ?? 0));
+      if (a !== usual[0] || b !== usual[1]) cost += 10;
+      if (cost < least) [best, least] = [[a, b], cost];
+    }
+  }
+  return best;
+}
+
 export interface RoutedLink {
   pathD: string;
   labelX: number;
@@ -75,7 +194,9 @@ export function routeLink(
   src: NetworkNode,
   dst: NetworkNode,
   parallelIndex = 0,
-  parallelTotal = 1
+  parallelTotal = 1,
+  obstacles: Box[] = [],
+  shift = 0
 ): RoutedLink {
   const fanSpread = parallelTotal > 1 ? (parallelIndex - (parallelTotal - 1) / 2) * 16 : 0;
   const start = getPortPoint(src, link.sourcePort, fanSpread);
@@ -144,11 +265,11 @@ export function routeLink(
 
   let pts: Point[];
   if (sHoriz && eHoriz) {
-    const midX = (sExit.x + eExit.x) / 2 + fanSpread * 0.6;
-    pts = [start, sExit, { x: midX, y: sExit.y }, { x: midX, y: eExit.y }, eExit, end];
+    const via = (x: number): Point[] => [start, sExit, { x, y: sExit.y }, { x, y: eExit.y }, eExit, end];
+    pts = clearest(via, (sExit.x + eExit.x) / 2 + fanSpread * 0.6, sExit.x, eExit.x, link, obstacles, shift);
   } else if (!sHoriz && !eHoriz) {
-    const midY = (sExit.y + eExit.y) / 2 + fanSpread * 0.6;
-    pts = [start, sExit, { x: sExit.x, y: midY }, { x: eExit.x, y: midY }, eExit, end];
+    const via = (y: number): Point[] => [start, sExit, { x: sExit.x, y }, { x: eExit.x, y }, eExit, end];
+    pts = clearest(via, (sExit.y + eExit.y) / 2 + fanSpread * 0.6, sExit.y, eExit.y, link, obstacles, shift);
   } else if (sHoriz && !eHoriz) {
     pts = [start, sExit, { x: eExit.x, y: sExit.y }, eExit, end];
   } else {

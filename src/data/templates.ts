@@ -6,6 +6,7 @@ import {
   NetworkNode,
   PortSide,
 } from '../types/network';
+import { tidyPorts } from '../engine/layout';
 import { ELEMENT_MAP } from './library';
 import { inferInterface, presetForName } from './interfaces';
 
@@ -278,7 +279,16 @@ function withDemoFaults(graph: CanvasGraph, faults: Record<string, Partial<Netwo
   return { ...graph, links: graph.links.map((l) => ({ ...l, ...(faults[l.interfaceName] ?? {}) })) };
 }
 
+/** The ready designs, with any link that would run behind another node moved to clear ports. */
 export function createTemplates(): ArchitectureTemplate[] {
+  return rawTemplates().map((t) => ({
+    ...t,
+    graph: tidyPorts(t.graph, true),
+    subCanvases: t.subCanvases && Object.fromEntries(Object.entries(t.subCanvases).map(([k, g]) => [k, tidyPorts(g, true)])),
+  }));
+}
+
+function rawTemplates(): ArchitectureTemplate[] {
   const sa5g = build5GSA();
 
   return [

@@ -25,6 +25,10 @@ import {
   GitBranch,
   History,
   SlidersHorizontal,
+  Container,
+  MoreVertical,
+  Server,
+  Zap,
 } from 'lucide-react';
 import {
   ConditionalFormatting,
@@ -32,6 +36,8 @@ import {
   ThemeMode,
   ViewMode,
 } from '../types/network';
+
+import type { ExportFormat } from '../io/exporters';
 
 interface TopBarProps {
   metadata: ProjectMetadata;
@@ -56,7 +62,9 @@ interface TopBarProps {
   onAutoLayout: () => void;
   onSaveMilestone: () => void;
   onToggleCondFormat: (key: keyof ConditionalFormatting) => void;
-  onQuickExport: (fmt: 'pdf' | 'pptx' | 'json' | 'xml' | 'drawio' | 'png' | 'svg' | 'csv' | 'md' | 'html' | 'clipboard') => void;
+  onQuickExport: (fmt: ExportFormat) => void;
+  onOpenWizard: () => void;
+  onFailureMode: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -83,8 +91,10 @@ export const TopBar: React.FC<TopBarProps> = ({
   onSaveMilestone,
   onToggleCondFormat,
   onQuickExport,
+  onOpenWizard,
+  onFailureMode,
 }) => {
-  const [openMenu, setOpenMenu] = useState<'meta' | 'auto' | 'export' | null>(null);
+  const [openMenu, setOpenMenu] = useState<'meta' | 'auto' | 'export' | 'more' | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -100,22 +110,22 @@ export const TopBar: React.FC<TopBarProps> = ({
   return (
     <header
       ref={barRef}
-      className="no-print h-12 shrink-0 flex items-center justify-between gap-4 px-3.5 bg-[var(--bar)] text-white shadow-sm z-40"
+      className="no-print h-12 shrink-0 flex items-center justify-between gap-2 xl:gap-4 px-2 sm:px-3.5 bg-[var(--bar)] text-white shadow-sm z-40"
     >
       {/* 1) Brand + Editable Project Title */}
-      <div className="relative flex items-center gap-3 min-w-0 shrink-0">
+      <div className="relative flex items-center gap-2 xl:gap-3 min-w-0">
         <div className="flex items-center gap-2 whitespace-nowrap shrink-0">
           <div className="w-6 h-6 rounded-md bg-white flex items-center justify-center text-[var(--bar)] font-bold text-xs tracking-tight">
             N
           </div>
-          <span className="text-sm font-semibold tracking-tight text-white whitespace-nowrap">
+          <span className="hidden lg:inline text-sm font-semibold tracking-tight text-white whitespace-nowrap">
             NetArch Studio Pro
           </span>
         </div>
-        <span className="text-white/40 select-none">/</span>
+        <span className="hidden lg:inline text-white/40 select-none">/</span>
         <button
           onClick={() => setOpenMenu(openMenu === 'meta' ? null : 'meta')}
-          className="group flex items-center gap-1.5 text-xs text-white px-1.5 py-1 rounded hover:bg-white/15 transition-colors max-w-[200px] whitespace-nowrap"
+          className="group flex items-center gap-1.5 text-xs text-white px-1.5 py-1 rounded hover:bg-white/15 transition-colors min-w-0 max-w-[200px] whitespace-nowrap"
           title="Edit project title & metadata"
         >
           <span className="truncate font-medium">{metadata.title}</span>
@@ -124,13 +134,13 @@ export const TopBar: React.FC<TopBarProps> = ({
         <span
           data-testid="save-status"
           title={saveStatus === 'failed' ? 'Browser storage is full or blocked. Save to a file.' : 'Saved in this browser. Use Ctrl/Cmd + S to save to a file.'}
-          className={`text-[11px] whitespace-nowrap ${saveStatus === 'failed' ? 'text-amber-200 font-semibold' : 'text-white/75'}`}
+          className={`${saveStatus === 'failed' ? '' : 'hidden md:inline '}text-[11px] whitespace-nowrap ${saveStatus === 'failed' ? 'text-amber-200 font-semibold' : 'text-white/75'}`}
         >
           {saveStatus === 'failed' ? 'Not saved' : saveStatus === 'saving' ? 'Saving...' : 'Saved'}
         </span>
 
         {openMenu === 'meta' && (
-          <div className="absolute top-11 left-0 w-80 p-4 rounded-xl bg-white dark:bg-[#172235] border border-slate-200 dark:border-[#354b6e] shadow-xl z-50 space-y-3">
+          <div className="absolute top-11 left-0 w-80 max-w-[calc(100vw-1rem)] p-4 rounded-xl bg-white dark:bg-[#172235] border border-slate-200 dark:border-[#354b6e] shadow-xl z-50 space-y-3">
             <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">Project Details</div>
             <label className="block space-y-1">
               <span className="text-[11px] text-slate-500 dark:text-slate-400">Title</span>
@@ -195,7 +205,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             key={mode}
             onClick={() => onSetViewMode(mode)}
-            className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            className={`px-2 sm:px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
               viewMode === mode
                 ? 'bg-white text-[var(--bar)] shadow-sm'
                 : 'text-white/85 hover:text-white'
@@ -208,54 +218,64 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       {/* 3–7) Clean Action Controls */}
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="flex items-center gap-0.5 xl:gap-1.5 shrink-0">
         <button
           onClick={onOpenProjects}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-white/15 rounded-md transition-colors whitespace-nowrap shrink-0"
+          title="Projects"
+          aria-label="Projects"
+          className="max-md:hidden flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-white/15 rounded-md transition-colors whitespace-nowrap shrink-0"
         >
           <FolderOpen className="w-3.5 h-3.5 opacity-80" />
-          Projects
+          <span className="hidden xl:inline">Projects</span>
         </button>
         <button
           onClick={onSaveFile}
           title="Save to a file (Ctrl/Cmd + S)"
           aria-label="Save to a file"
-          className="p-1.5 text-white hover:bg-white/15 rounded-md transition-colors shrink-0"
+          className="max-md:hidden p-1.5 text-white hover:bg-white/15 rounded-md transition-colors shrink-0"
         >
           <Save className="w-3.5 h-3.5" />
         </button>
 
         <button
           onClick={onOpenTemplates}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-white/15 rounded-md transition-colors whitespace-nowrap shrink-0"
+          title="Templates"
+          aria-label="Templates"
+          className="max-md:hidden flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-white/15 rounded-md transition-colors whitespace-nowrap shrink-0"
         >
           <LayoutTemplate className="w-3.5 h-3.5 opacity-80" />
-          Templates
+          <span className="hidden xl:inline">Templates</span>
         </button>
 
         <button
           onClick={onOpenImport}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-white/15 rounded-md transition-colors whitespace-nowrap shrink-0"
+          title="Import"
+          aria-label="Import"
+          className="max-md:hidden flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-white/15 rounded-md transition-colors whitespace-nowrap shrink-0"
         >
           <FileUp className="w-3.5 h-3.5 opacity-80" />
-          Import
+          <span className="hidden xl:inline">Import</span>
         </button>
 
         <div className="relative">
           <button
             onClick={() => setOpenMenu(openMenu === 'auto' ? null : 'auto')}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-white/15 rounded-md transition-colors whitespace-nowrap shrink-0"
+            title="Automate"
+          aria-label="Automate"
+          className="max-md:hidden flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-white/15 rounded-md transition-colors whitespace-nowrap shrink-0"
           >
             <Wand2 className="w-3.5 h-3.5 opacity-80" />
-            Automate
+            <span className="hidden xl:inline">Automate</span>
             <ChevronDown className="w-3 h-3 opacity-60" />
           </button>
           {openMenu === 'auto' && (
-            <div className="absolute right-0 top-10 w-64 py-1.5 rounded-xl bg-white dark:bg-[#172235] border border-slate-200 dark:border-[#354b6e] shadow-xl z-50">
+            <div className="absolute right-0 top-10 w-64 max-h-[calc(100dvh-4rem)] overflow-y-auto py-1.5 rounded-xl bg-white dark:bg-[#172235] border border-slate-200 dark:border-[#354b6e] shadow-xl z-50">
+              <MenuBtn icon={<Wand2 className="w-3.5 h-3.5" />} label="Start Wizard" sub="Build a first design from a few answers" onClick={() => { onOpenWizard(); setOpenMenu(null); }} />
+              <MenuBtn icon={<Zap className="w-3.5 h-3.5" />} label="Failure Simulation" sub="Switch things off, see what is cut off" onClick={() => { onFailureMode(); setOpenMenu(null); }} />
               <MenuBtn icon={<Network className="w-3.5 h-3.5" />} label="Auto-IPAM CIDR Plan" sub="Conflict-free IPv4/v6 & /31 links" onClick={() => { onAutoIpam(); setOpenMenu(null); }} />
               <MenuBtn icon={<Layers className="w-3.5 h-3.5" />} label="Auto-VLAN & VRF Plan" sub="Standard telecom plane VRFs" onClick={() => { onAutoVlanVrf(); setOpenMenu(null); }} />
               <MenuBtn icon={<GitBranch className="w-3.5 h-3.5" />} label="Geo-HA Pair Duplicator" sub="Clone selected into 1+1 HA pair" onClick={() => { onGeoHa(); setOpenMenu(null); }} />
-              <MenuBtn icon={<Sparkles className="w-3.5 h-3.5" />} label="E2E 6-Column Auto-Layout" sub="Arrange RAN → Transport → Core → IMS" onClick={() => { onAutoLayout(); setOpenMenu(null); }} />
+              <MenuBtn icon={<Sparkles className="w-3.5 h-3.5" />} label="Auto-Layout" sub="Tidy zones, nodes and links" onClick={() => { onAutoLayout(); setOpenMenu(null); }} />
               <MenuBtn icon={<History className="w-3.5 h-3.5" />} label="Save Version Milestone" sub="Snapshot for visual diff" onClick={() => { onSaveMilestone(); setOpenMenu(null); }} />
               <div className="my-1.5 border-t border-slate-200 dark:border-[#24334b]" />
               <div className="px-3 py-1 flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -291,27 +311,26 @@ export const TopBar: React.FC<TopBarProps> = ({
               ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
               : 'text-emerald-200 hover:bg-white/15'
           }`}
+          aria-label={errorCount ? `Validate: ${errorCount} errors` : warningCount ? `Validate: ${warningCount} warnings` : 'Validate: pass'}
           title="Open Standards Compliance panel (3GPP, ITU, ETSI, IEEE, IETF, O-RAN, AI-RAN, MEF)"
         >
           <ShieldCheck className="w-3.5 h-3.5" />
-          {errorCount > 0
-            ? `Validate · ${errorCount} err`
-            : warningCount > 0
-            ? `Validate · ${warningCount} warn`
-            : 'Validate · Pass'}
+          <span className="max-lg:hidden">Validate · </span>
+          {errorCount > 0 ? `${errorCount} err` : warningCount > 0 ? `${warningCount} warn` : 'Pass'}
         </button>
 
         <div className="relative">
           <button
             onClick={() => setOpenMenu(openMenu === 'export' ? null : 'export')}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[var(--bar)] bg-white hover:bg-white/90 rounded-md transition-colors whitespace-nowrap shrink-0"
+            aria-label="Export"
+            className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 text-xs font-semibold text-[var(--bar)] bg-white hover:bg-white/90 rounded-md transition-colors whitespace-nowrap shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
-            Export
+            <span className="max-sm:hidden">Export</span>
             <ChevronDown className="w-3 h-3 opacity-80" />
           </button>
           {openMenu === 'export' && (
-            <div className="absolute right-0 top-10 w-64 py-1.5 rounded-xl bg-white dark:bg-[#172235] border border-slate-200 dark:border-[#354b6e] shadow-xl z-50">
+            <div className="absolute right-0 top-10 w-64 max-h-[calc(100dvh-4rem)] overflow-y-auto py-1.5 rounded-xl bg-white dark:bg-[#172235] border border-slate-200 dark:border-[#354b6e] shadow-xl z-50">
               <MenuBtn icon={<Presentation className="w-3.5 h-3.5 text-orange-500" />} label="PowerPoint (.pptx)" sub="Cover + HLD + LLD + table" onClick={() => { onQuickExport('pptx'); setOpenMenu(null); }} />
               <MenuBtn icon={<FileText className="w-3.5 h-3.5 text-red-500" />} label="Multi-Page PDF (.pdf)" sub="A4 landscape + audit sheet" onClick={() => { onQuickExport('pdf'); setOpenMenu(null); }} />
               <MenuBtn icon={<FileCode2 className="w-3.5 h-3.5 text-sky-500" />} label="NetArch XML (.xml)" sub="Lossless topology XML" onClick={() => { onQuickExport('xml'); setOpenMenu(null); }} />
@@ -321,7 +340,9 @@ export const TopBar: React.FC<TopBarProps> = ({
               <MenuBtn icon={<FileImage className="w-3.5 h-3.5 text-pink-500" />} label="High-DPI PNG (2×)" sub="Sharp slide-ready raster" onClick={() => { onQuickExport('png'); setOpenMenu(null); }} />
               <MenuBtn icon={<Copy className="w-3.5 h-3.5" />} label="Copy PNG to Clipboard" sub="Ctrl+Shift+C instant paste" onClick={() => { onQuickExport('clipboard'); setOpenMenu(null); }} />
               <MenuBtn icon={<FileImage className="w-3.5 h-3.5 text-teal-500" />} label="Vector SVG (.svg)" sub="Infinite resolution vector" onClick={() => { onQuickExport('svg'); setOpenMenu(null); }} />
-              <MenuBtn icon={<FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />} label="BOM & IP Plan (.csv)" sub="Excel / NetBox friendly" onClick={() => { onQuickExport('csv'); setOpenMenu(null); }} />
+              <MenuBtn icon={<FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />} label="BOM & IP Plan (.csv)" sub="One table for Excel" onClick={() => { onQuickExport('csv'); setOpenMenu(null); }} />
+              <MenuBtn icon={<Server className="w-3.5 h-3.5 text-sky-600" />} label="NetBox Import Files (.zip)" sub="Sites, racks, devices, cables, IPs" onClick={() => { onQuickExport('netbox'); setOpenMenu(null); }} />
+              <MenuBtn icon={<Container className="w-3.5 h-3.5 text-violet-500" />} label="Containerlab (.clab.yml)" sub="Run the IP design as a lab" onClick={() => { onQuickExport('containerlab'); setOpenMenu(null); }} />
               <MenuBtn icon={<FileText className="w-3.5 h-3.5" />} label="Markdown LLD Report (.md)" sub="Git / Confluence report" onClick={() => { onQuickExport('md'); setOpenMenu(null); }} />
               <MenuBtn icon={<Globe className="w-3.5 h-3.5 text-sky-400" />} label="Standalone Offline HTML" sub="Single-file interactive report" onClick={() => { onQuickExport('html'); setOpenMenu(null); }} />
               <div className="my-1 border-t border-slate-200 dark:border-[#24334b]" />
@@ -343,6 +364,29 @@ export const TopBar: React.FC<TopBarProps> = ({
         >
           {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
         </button>
+
+        {/* Phones: what does not fit in the bar */}
+        <div className="relative md:hidden">
+          <button onClick={() => setOpenMenu(openMenu === 'more' ? null : 'more')} aria-label="More" title="More" className="p-1.5 text-white hover:bg-white/15 rounded-md">
+            <MoreVertical className="w-4 h-4" />
+          </button>
+          {openMenu === 'more' && (
+            <div className="absolute right-0 top-10 w-64 max-h-[calc(100dvh-4rem)] overflow-y-auto py-1.5 rounded-xl bg-white dark:bg-[#172235] border border-slate-200 dark:border-[#354b6e] shadow-xl z-50">
+              {([
+                [<FolderOpen className="w-3.5 h-3.5" />, 'Projects', 'Open, create or duplicate', onOpenProjects],
+                [<Save className="w-3.5 h-3.5" />, 'Save to a file', 'Keep a copy outside the browser', onSaveFile],
+                [<LayoutTemplate className="w-3.5 h-3.5" />, 'Templates', '18 ready designs', onOpenTemplates],
+                [<Wand2 className="w-3.5 h-3.5" />, 'Start Wizard', 'Build a first design', onOpenWizard],
+                [<FileUp className="w-3.5 h-3.5" />, 'Import', 'PPTX, PDF, NetBox and more', onOpenImport],
+                [<Zap className="w-3.5 h-3.5" />, 'Failure Simulation', 'See what is cut off', onFailureMode],
+                [<Sparkles className="w-3.5 h-3.5" />, 'Auto-Layout', 'Tidy zones, nodes and links', onAutoLayout],
+                [<Network className="w-3.5 h-3.5" />, 'Auto-IPAM', 'Unique addresses', onAutoIpam],
+              ] as Array<[React.ReactNode, string, string, () => void]>).map(([icon, label, sub, run]) => (
+                <MenuBtn key={label} icon={icon} label={label} sub={sub} onClick={() => { run(); setOpenMenu(null); }} />
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );

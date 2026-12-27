@@ -5,8 +5,8 @@ NetArch Studio grows in four phases. Each phase is released only when its featur
 | Phase | Theme | Items done | Status |
 | :--- | :--- | :---: | :--- |
 | [v1.1](#v11-trust-and-daily-editing) | Trust and daily editing | 16 of 16 | ✅ Done (December 2026) |
-| [v1.2](#v12-real-network-data) | Real network data | 0 of 6 | ⏭️ Next |
-| [v1.3](#v13-engineering-depth) | Engineering depth | 0 of 5 | 🗓️ Planned |
+| [v1.2](#v12-real-network-data) | Real network data | 6 of 6 | ✅ Done |
+| [v1.3](#v13-engineering-depth) | Engineering depth | 0 of 5 | ⏭️ Next |
 | [v2.0](#v20-reach) | AI assistant and wider formats | 0 of 4 | 🗓️ Planned |
 
 Order and scope can change with feedback. Dates are not promised.
@@ -43,12 +43,14 @@ Fixes results that could mislead, and adds the editing tools that people expect.
 
 ## v1.2: Real network data
 
-- [ ] NetBox import and export: sites, racks, devices, cables, IPs and VLANs
-- [ ] Containerlab export, to turn an IP design into a runnable lab
-- [ ] Failure simulation: click a node or link and see what is cut off
-- [ ] Better automatic layout, with no overlapping labels on screen
-- [ ] Start wizard: pick technology, sites, vendor and redundancy, and get a first design
-- [ ] Tablet and phone view
+**Status: done, December 2026.**
+
+- [x] NetBox import and export: sites, racks, devices, cables, IPs and VLANs
+- [x] Containerlab export, to turn an IP design into a runnable lab
+- [x] Failure simulation: click a node or link and see what is cut off
+- [x] Better automatic layout, with no overlapping labels on screen
+- [x] Start wizard: pick technology, sites, vendor and redundancy, and get a first design
+- [x] Tablet and phone view
 
 ## v1.3: Engineering depth
 

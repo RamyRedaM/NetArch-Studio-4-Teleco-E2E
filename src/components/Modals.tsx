@@ -13,6 +13,8 @@ import {
   Upload,
   X,
   Copy,
+  Container,
+  Server,
 } from 'lucide-react';
 import { ArchitectureTemplate, CanvasGraph, ElementDefinition } from '../types/network';
 import { ELEMENT_LIBRARY } from '../data/library';
@@ -27,7 +29,11 @@ import {
   PdfPageResult,
   PptxInfo,
   ProjectRestore,
+  readCsv,
 } from '../io/importers';
+import type { ExportFormat } from '../io/exporters';
+import { looksLikeNetbox, netboxToGraph } from '../io/netbox';
+import { readZip } from '../io/zipUtils';
 import { applyDslToGraph } from '../engine/workflows';
 
 export const TemplatesModal: React.FC<{
@@ -35,7 +41,8 @@ export const TemplatesModal: React.FC<{
   onClose: () => void;
   onLoad: (tpl: ArchitectureTemplate, mode: 'replace' | 'merge') => void;
   onStartBlank: () => void;
-}> = ({ templates, onClose, onLoad, onStartBlank }) => {
+  onOpenWizard: () => void;
+}> = ({ templates, onClose, onLoad, onStartBlank, onOpenWizard }) => {
   const [q, setQ] = useState('');
   const filtered = useMemo(
     () =>
@@ -51,8 +58,8 @@ export const TemplatesModal: React.FC<{
 
   return (
     <ModalShell title="Architecture Templates (18 E2E Blueprints)" onClose={onClose} wide>
-      <div className="flex items-center justify-between gap-3 mb-4">
-        <div className="relative flex-1 max-w-md">
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <div className="relative flex-1 min-w-56 max-w-md mr-auto">
           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
           <input
             value={q}
@@ -61,6 +68,9 @@ export const TemplatesModal: React.FC<{
             className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0b111c] border border-slate-200 dark:border-[#24334b] focus:outline-none focus:border-sky-500"
           />
         </div>
+        <button onClick={onOpenWizard} className="px-3 py-1.5 text-xs font-semibold rounded-md bg-violet-700 hover:bg-violet-800 text-white">
+          Start wizard
+        </button>
         <button
           onClick={() => {
             onStartBlank();
@@ -131,6 +141,34 @@ export const ImportModal: React.FC<{
     onClose();
   };
 
+  /** NetBox data comes as several files, or as one ZIP. */
+  const importNetbox = async (files: Array<{ name: string; text: string }>) => {
+    const graph = netboxToGraph(
+      files.flatMap((f): Array<{ name: string; rows?: string[][]; json?: unknown }> => {
+        if (/\.csv$/i.test(f.name)) return [{ name: f.name, rows: readCsv(f.text) }];
+        if (/\.json$/i.test(f.name)) return [{ name: f.name, json: JSON.parse(f.text) as unknown }];
+        return [];
+      })
+    );
+    onImportGraph(graph, mergeMode, `Imported ${graph.nodes.length} devices and ${graph.links.length} links from NetBox`);
+    onClose();
+  };
+
+  const handleFiles = async (files: File[]) => {
+    if (files.length === 1) return handleFile(files[0]);
+    if (!files.length) return;
+    setError('');
+    setStatus(`Reading ${files.length} files...`);
+    if (fileRef.current) fileRef.current.value = '';
+    try {
+      if (!files.every((f) => /\.(csv|json|txt)$/i.test(f.name))) throw new Error('Several files at once are only for NetBox data (CSV or JSON). Import other files one by one.');
+      await importNetbox(await Promise.all(files.map(async (f) => ({ name: f.name, text: await f.text() }))));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'These files could not be read.');
+      setStatus('');
+    }
+  };
+
   const handleFile = async (file: File) => {
     setError('');
     setPptxPending(null);
@@ -143,6 +181,8 @@ export const ImportModal: React.FC<{
     try {
       if (ext === 'json') {
         const text = await file.text();
+        const api = JSON.parse(text.replace(/^\ufeff/, '') || 'null') as { results?: unknown[] } | null;
+        if (Array.isArray(api?.results)) return await importNetbox([{ name: file.name, text }]);
         const { graph, project } = parseJsonProject(text);
         onImportGraph(graph, mergeMode, `Imported ${graph.nodes.length} nodes & ${graph.links.length} links from ${file.name}`, project);
         onClose();
@@ -153,6 +193,7 @@ export const ImportModal: React.FC<{
         onClose();
       } else if (ext === 'csv') {
         const text = await file.text();
+        if (looksLikeNetbox(readCsv(text)[0] ?? [])) return await importNetbox([{ name: file.name, text }]);
         const graph = parseCsvToGraph(text, file.name);
         onImportGraph(graph, mergeMode, `Imported ${graph.nodes.length} nodes & ${graph.links.length} links from CSV`);
         onClose();
@@ -162,6 +203,9 @@ export const ImportModal: React.FC<{
         if (graph === currentGraph) throw new Error('No nodes were found in this file. Expected lines such as: AMF-01 [amf, ip=10.0.0.1/24, CNF]');
         onImportGraph(graph, 'replace', `Applied DSL from ${file.name}`);
         onClose();
+      } else if (ext === 'zip') {
+        const dec = new TextDecoder();
+        await importNetbox([...(await readZip(await file.arrayBuffer()))].map(([name, data]) => ({ name, text: dec.decode(data) })));
       } else if (ext === 'pptx') {
         const info = await inspectPptxFile(file);
         if (info.slides.length === 1) {
@@ -213,25 +257,25 @@ export const ImportModal: React.FC<{
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault();
-            const f = e.dataTransfer.files?.[0];
-            if (f) handleFile(f);
+            handleFiles(Array.from(e.dataTransfer.files ?? []));
           }}
           onClick={() => fileRef.current?.click()}
           className="border-2 border-dashed border-slate-300 dark:border-[#354b6e] hover:border-sky-500 rounded-xl p-8 text-center cursor-pointer transition-colors bg-slate-50/70 dark:bg-[#0b111c]/60"
         >
           <Upload className="w-7 h-7 text-sky-500 mx-auto mb-2" />
-          <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">Drop a project file or click to browse</div>
+          <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">Drop a file or click to browse</div>
           <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono-tab">
             .pptx · .pdf · .json · .xml · .drawio · .csv · .dsl · .png · .jpg · .jpeg · .webp
           </div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">From NetBox: choose the exported Devices, Cables, Interfaces and IP Addresses files together, or one ZIP.</div>
           <input
             ref={fileRef}
             type="file"
             className="hidden"
-            accept=".pptx,.pdf,.json,.xml,.drawio,.csv,.dsl,.txt,.png,.jpg,.jpeg,.webp,.svg"
+            multiple
+            accept=".zip,.pptx,.pdf,.json,.xml,.drawio,.csv,.dsl,.txt,.png,.jpg,.jpeg,.webp,.svg"
             onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) handleFile(f);
+              handleFiles(Array.from(e.target.files ?? []));
             }}
           />
         </div>
@@ -330,7 +374,7 @@ export const ImportModal: React.FC<{
 
 export const ExportModal: React.FC<{
   onClose: () => void;
-  onExport: (fmt: 'pdf' | 'pptx' | 'json' | 'xml' | 'drawio' | 'png' | 'png4x' | 'jpeg' | 'svg' | 'csv' | 'md' | 'html' | 'clipboard') => void;
+  onExport: (fmt: ExportFormat) => void;
 }> = ({ onClose, onExport }) => {
   const cards: Array<{ fmt: Parameters<typeof onExport>[0]; title: string; sub: string; icon: React.ReactNode }> = [
     { fmt: 'pptx', title: 'PowerPoint (.pptx)', sub: 'Cover + HLD + LLD + editable table', icon: <Presentation className="w-5 h-5 text-orange-500" /> },
@@ -344,7 +388,9 @@ export const ExportModal: React.FC<{
     { fmt: 'jpeg', title: 'JPEG Photo (.jpg)', sub: 'Light-background compact photo', icon: <ImageIcon className="w-5 h-5 text-amber-500" /> },
     { fmt: 'clipboard', title: 'Copy PNG to Clipboard', sub: 'Instant paste (Ctrl+Shift+C)', icon: <Copy className="w-5 h-5 text-slate-400" /> },
     { fmt: 'svg', title: 'Vector SVG (.svg)', sub: 'Clean scalable engineering vector', icon: <FileImage className="w-5 h-5 text-teal-500" /> },
-    { fmt: 'csv', title: 'CSV IP Plan & BOM', sub: 'Excel & NetBox importable', icon: <FileSpreadsheet className="w-5 h-5 text-emerald-400" /> },
+    { fmt: 'csv', title: 'CSV IP Plan & BOM', sub: 'One table for Excel', icon: <FileSpreadsheet className="w-5 h-5 text-emerald-400" /> },
+    { fmt: 'netbox', title: 'NetBox Import Files (.zip)', sub: 'Sites, racks, devices, cables, IPs and VLANs', icon: <Server className="w-5 h-5 text-sky-600" /> },
+    { fmt: 'containerlab', title: 'Containerlab Topology (.clab.yml)', sub: 'Run the IP design as a lab on SR Linux', icon: <Container className="w-5 h-5 text-violet-500" /> },
     { fmt: 'md', title: 'Markdown LLD Report', sub: 'Git & Confluence documentation', icon: <FileText className="w-5 h-5 text-slate-400" /> },
   ];
 
@@ -378,15 +424,19 @@ export const CommandPalette: React.FC<{
   const quickActions = [
     { id: 'hld', label: 'Switch to HLD View' },
     { id: 'lld', label: 'Switch to LLD View' },
+    { id: 'wizard', label: 'Start Wizard: build a first design' },
+    { id: 'fail', label: 'Failure Simulation' },
     { id: 'projects', label: 'Open Projects' },
     { id: 'save-file', label: 'Save Project to File' },
     { id: 'open-file', label: 'Open Project File' },
     { id: 'validate', label: 'Open Standards Validation Panel' },
     { id: 'ipam', label: 'Run Auto-IPAM CIDR Planner' },
-    { id: 'layout', label: 'Arrange by E2E 6-Column Auto-Layout' },
+    { id: 'layout', label: 'Auto-Layout: tidy zones, nodes and links' },
     { id: 'export-pptx', label: 'Export PowerPoint (.pptx)' },
     { id: 'export-pdf', label: 'Export Multi-Page PDF (.pdf)' },
     { id: 'export-xml', label: 'Export XML (.netarch.xml)' },
+    { id: 'export-netbox', label: 'Export NetBox Import Files (.zip)' },
+    { id: 'export-containerlab', label: 'Export Containerlab Topology (.clab.yml)' },
     { id: 'export-json', label: 'Export Project JSON (.netarch.json)' },
   ].filter((a) => !q || a.label.toLowerCase().includes(q.toLowerCase()));
 
@@ -444,11 +494,12 @@ export const CommandPalette: React.FC<{
 
 export const ShortcutsModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
   <ModalShell title="Keyboard Shortcuts" onClose={onClose}>
-    <div className="grid grid-cols-2 gap-2 text-xs">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
       {[
         ['/', 'Quick insert element'],
         ['Ctrl/Cmd + K', 'Command palette'],
         ['V / H / L / Z / T', 'Select / Pan / Connect / Zone / Note'],
+        ['F', 'Failure simulation'],
         ['[ / ]', 'Toggle Library / Inspector'],
         ['Ctrl/Cmd + Z / Y', 'Undo / Redo'],
         ['Ctrl/Cmd + D', 'Duplicate selection'],
@@ -486,7 +537,7 @@ export const ModalShell: React.FC<{
   >
     <div
       onMouseDown={(e) => e.stopPropagation()}
-      className={`w-full ${wide ? 'max-w-4xl' : 'max-w-lg'} rounded-2xl bg-white dark:bg-[#111927] border border-slate-200 dark:border-[#354b6e] shadow-2xl overflow-hidden`}
+      className={`w-full ${wide ? 'max-w-4xl' : 'max-w-lg'} max-h-full flex flex-col rounded-2xl bg-white dark:bg-[#111927] border border-slate-200 dark:border-[#354b6e] shadow-2xl overflow-hidden`}
     >
       <div className="px-5 py-3.5 border-b border-slate-200 dark:border-[#24334b] flex items-center justify-between">
         <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
@@ -494,7 +545,7 @@ export const ModalShell: React.FC<{
           <X className="w-4 h-4" />
         </button>
       </div>
-      <div className="p-5">{children}</div>
+      <div className="p-4 sm:p-5 overflow-y-auto min-h-0">{children}</div>
     </div>
   </div>
 );
