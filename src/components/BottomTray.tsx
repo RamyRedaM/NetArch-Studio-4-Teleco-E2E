@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   Code2,
+  Gauge,
   GitCompare,
   History,
   Info,
@@ -25,7 +26,9 @@ import {
   VersionMilestone,
 } from '../types/network';
 import { applyDslToGraph, graphToDsl } from '../engine/workflows';
-import { PLANE_STYLES } from '../data/interfaces';
+import { CapacityInputs } from '../engine/capacity';
+import { CallFlowPanel } from './CallFlowPanel';
+import { CapacityPanel } from './CapacityPanel';
 
 export type TrayTab =
   | 'validation'
@@ -34,6 +37,7 @@ export type TrayTab =
   | 'bom'
   | 'dsl'
   | 'callflow'
+  | 'capacity'
   | 'rack'
   | 'versions';
 
@@ -54,6 +58,11 @@ interface BottomTrayProps {
   onSaveMilestone: (name: string) => void;
   onCompareMilestone: (m: VersionMilestone) => void;
   onRestoreMilestone: (m: VersionMilestone) => void;
+  isDark: boolean;
+  onShowPath: (nodeIds: string[], linkIds: string[]) => void;
+  capacity: CapacityInputs;
+  onCapacity: (i: CapacityInputs) => void;
+  onApplyCapacity: (g: CanvasGraph) => void;
 }
 
 const TABS: Array<{ id: TrayTab; label: string; icon: React.ReactNode }> = [
@@ -62,7 +71,8 @@ const TABS: Array<{ id: TrayTab; label: string; icon: React.ReactNode }> = [
   { id: 'links', label: 'Link Matrix', icon: <Table2 className="w-3.5 h-3.5" /> },
   { id: 'bom', label: 'BOM & Sizing', icon: <Server className="w-3.5 h-3.5" /> },
   { id: 'dsl', label: 'DSL Sync', icon: <Code2 className="w-3.5 h-3.5" /> },
-  { id: 'callflow', label: 'Link Sequence', icon: <Workflow className="w-3.5 h-3.5" /> },
+  { id: 'capacity', label: 'Capacity', icon: <Gauge className="w-3.5 h-3.5" /> },
+  { id: 'callflow', label: 'Call Flows', icon: <Workflow className="w-3.5 h-3.5" /> },
   { id: 'rack', label: '42U Rack', icon: <Server className="w-3.5 h-3.5" /> },
   { id: 'versions', label: 'Versions', icon: <History className="w-3.5 h-3.5" /> },
 ];
@@ -84,6 +94,11 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
   onSaveMilestone,
   onCompareMilestone,
   onRestoreMilestone,
+  isDark,
+  onShowPath,
+  capacity,
+  onCapacity,
+  onApplyCapacity,
 }) => {
   const [sdoFilter, setSdoFilter] = useState<SdoName | 'All'>('All');
   const [dslText, setDslText] = useState(() => graphToDsl(graph));
@@ -130,30 +145,14 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
     );
   }, [graph.nodes]);
 
-  // Lists the drawn links in sequence form. It is not a signalling procedure (see ROADMAP, v1.3)
-  const callFlowSteps = useMemo(() => {
-    const linked = new Set(graph.links.flatMap((l) => [l.sourceId, l.targetId]));
-    const actors = graph.nodes.filter((n) => linked.has(n.id));
-    const actorIdx = new Map(actors.map((a, i) => [a.id, i]));
-    const steps = graph.links
-      .filter((l) => actorIdx.has(l.sourceId) && actorIdx.has(l.targetId))
-      .map((l) => ({
-        from: actorIdx.get(l.sourceId)!,
-        to: actorIdx.get(l.targetId)!,
-        label: `${l.interfaceName} (${l.protocol})`,
-        color: PLANE_STYLES[l.plane]?.color ?? '#38bdf8',
-      }));
-    return { actors, steps };
-  }, [graph.nodes, graph.links]);
-
   return (
     <div
       className={`no-print shrink-0 bg-white dark:bg-[#111927] border-t border-slate-200 dark:border-[#24334b] flex flex-col transition-all z-30 ${
-        open ? 'h-[268px]' : 'h-9'
+        open ? (activeTab === 'callflow' || activeTab === 'capacity' ? 'h-[min(400px,52dvh)]' : 'h-[268px]') : 'h-9'
       }`}
     >
       {/* Compact Tab Bar */}
-      <div className="h-9 shrink-0 px-2 flex items-center justify-between gap-2 border-b border-slate-200/70 dark:border-[#24334b]/80 overflow-x-auto">
+      <div data-tour="tray" className="h-9 shrink-0 px-2 flex items-center justify-between gap-2 border-b border-slate-200/70 dark:border-[#24334b]/80 overflow-x-auto">
         <div className="flex items-center gap-0.5 shrink-0">
           {TABS.map((t) => {
             const active = open && activeTab === t.id;
@@ -234,12 +233,12 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
               ) : (
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="text-left text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-[#24334b]">
+                    <tr className="text-start text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-[#24334b]">
                       <th className="py-1.5 px-2 w-20">Severity</th>
                       <th className="py-1.5 px-2 w-24">Standard</th>
                       <th className="py-1.5 px-2 w-36">Spec Ref</th>
                       <th className="py-1.5 px-2">Finding</th>
-                      <th className="py-1.5 px-2 text-right w-40">Action</th>
+                      <th className="py-1.5 px-2 text-end w-40">Action</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -258,7 +257,7 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
                         <td className="py-1.5 px-2 font-mono-tab font-semibold text-slate-800 dark:text-slate-200">{f.sdo}</td>
                         <td className="py-1.5 px-2 font-mono-tab text-slate-500 dark:text-slate-400">{f.specRef}</td>
                         <td className="py-1.5 px-2 text-slate-700 dark:text-slate-200">{f.message}</td>
-                        <td className="py-1.5 px-2 text-right">
+                        <td className="py-1.5 px-2 text-end">
                           {f.fixType && (
                             <button
                               onClick={(e) => {
@@ -282,7 +281,7 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
           {/* 2. IP Plan & IPAM CIDR Tree */}
           {activeTab === 'ipam' && (
             <div className="p-3 grid grid-cols-1 lg:grid-cols-4 gap-3">
-              <div className="space-y-2 border-r border-slate-200 dark:border-[#24334b] pr-3">
+              <div className="space-y-2 border-e border-slate-200 dark:border-[#24334b] pe-3">
                 <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">VRF Prefix Tree (10.0.0.0/8)</div>
                 {vrfRollup.map(([vrf, count]) => (
                   <div key={vrf} className="space-y-0.5 text-[11px]">
@@ -299,7 +298,7 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
               <div className="lg:col-span-3 overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="text-left text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-[#24334b]">
+                    <tr className="text-start text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-[#24334b]">
                       <th className="py-1 px-2">Hostname</th>
                       <th className="py-1 px-2">Mgmt IPv4</th>
                       <th className="py-1 px-2">Loopback</th>
@@ -334,7 +333,7 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
             <div className="p-3 overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="text-left text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-[#24334b]">
+                  <tr className="text-start text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-[#24334b]">
                     <th className="py-1 px-2">Source</th>
                     <th className="py-1 px-2">Interface</th>
                     <th className="py-1 px-2">Target</th>
@@ -383,14 +382,14 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
               </div>
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="text-left text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-[#24334b]">
+                  <tr className="text-start text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-[#24334b]">
                     <th className="py-1 px-2">Hostname</th>
                     <th className="py-1 px-2">Deployment</th>
                     <th className="py-1 px-2">Vendor / Model</th>
-                    <th className="py-1 px-2 text-right">vCPU</th>
-                    <th className="py-1 px-2 text-right">RAM (GB)</th>
+                    <th className="py-1 px-2 text-end">vCPU</th>
+                    <th className="py-1 px-2 text-end">RAM (GB)</th>
                     <th className="py-1 px-2">GPU / Accel</th>
-                    <th className="py-1 px-2 text-right">Unit Cost ($)</th>
+                    <th className="py-1 px-2 text-end">Unit Cost ($)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -399,10 +398,10 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
                       <td className="py-1 px-2 font-medium">{n.name}</td>
                       <td className="py-1 px-2 text-slate-500 dark:text-slate-400">{n.deployment}</td>
                       <td className="py-1 px-2 text-slate-600 dark:text-slate-300">{n.vendor} · {n.model}</td>
-                      <td className="py-1 px-2 text-right font-mono-tab">{n.specs.vcpu}</td>
-                      <td className="py-1 px-2 text-right font-mono-tab">{n.specs.ramGb}</td>
+                      <td className="py-1 px-2 text-end font-mono-tab">{n.specs.vcpu}</td>
+                      <td className="py-1 px-2 text-end font-mono-tab">{n.specs.ramGb}</td>
                       <td className="py-1 px-2 font-mono-tab text-[11px]">{n.specs.gpuSpec || n.specs.l1Accel || '—'}</td>
-                      <td className="py-1 px-2 text-right font-mono-tab">${(n.specs.unitCostUsd || 0).toLocaleString()}</td>
+                      <td className="py-1 px-2 text-end font-mono-tab">${(n.specs.unitCostUsd || 0).toLocaleString()}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -433,48 +432,11 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
             </div>
           )}
 
-          {/* 6. Drawn links in sequence form */}
-          {activeTab === 'callflow' && (
-            <div className="p-3 overflow-x-auto">
-              {callFlowSteps.actors.length < 2 ? (
-                <div className="py-8 text-center text-xs text-slate-500">Connect at least 2 nodes to list their links here.</div>
-              ) : (
-                <>
-                <p className="mb-2 text-[11px] text-slate-500 dark:text-slate-400">
-                  Every link drawn on this canvas, in drawing order. This is not a 3GPP signalling procedure.
-                </p>
-                <svg
-                  width={Math.max(760, 20 + callFlowSteps.actors.length * 140)}
-                  height={64 + callFlowSteps.steps.length * 28}
-                >
-                  {callFlowSteps.actors.map((a, i) => {
-                    const x = 80 + i * 140;
-                    return (
-                      <g key={a.id}>
-                        <rect x={x - 52} y={8} width={104} height={26} rx={6} fill="#172235" stroke="#38bdf8" strokeWidth="1.2" />
-                        <text x={x} y={24} textAnchor="middle" fill="#f1f5f9" fontSize="10.5" fontWeight="600">{a.name.slice(0, 14)}</text>
-                        <line x1={x} y1={34} x2={x} y2={52 + callFlowSteps.steps.length * 28} stroke="#475569" strokeDasharray="4 4" />
-                      </g>
-                    );
-                  })}
-                  {callFlowSteps.steps.map((st, idx) => {
-                    const x1 = 80 + st.from * 140;
-                    const x2 = 80 + st.to * 140;
-                    const y = 58 + idx * 28;
-                    const dir = x2 >= x1 ? 1 : -1;
-                    return (
-                      <g key={idx}>
-                        <line x1={x1} y1={y} x2={x2} y2={y} stroke={st.color} strokeWidth="1.8" />
-                        <polygon points={`${x2},${y} ${x2 - dir * 7},${y - 4} ${x2 - dir * 7},${y + 4}`} fill={st.color} />
-                        <text x={(x1 + x2) / 2} y={y - 5} textAnchor="middle" fill={st.color} fontSize="9.5" fontFamily="ui-monospace,monospace">{st.label}</text>
-                      </g>
-                    );
-                  })}
-                </svg>
-                </>
-              )}
-            </div>
-          )}
+          {/* 6. Signalling procedures and drawn links */}
+          {activeTab === 'callflow' && <CallFlowPanel graph={graph} isDark={isDark} onShowPath={onShowPath} />}
+
+          {/* Traffic and link sizes */}
+          {activeTab === 'capacity' && <CapacityPanel graph={graph} inputs={capacity} onChange={onCapacity} onApply={onApplyCapacity} onFocus={onFocusEntities} />}
 
           {/* 7. 42U Rack Elevation View */}
           {activeTab === 'rack' && (

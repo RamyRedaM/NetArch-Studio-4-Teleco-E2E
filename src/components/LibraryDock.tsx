@@ -45,7 +45,7 @@ export const LibraryDock: React.FC<LibraryDockProps> = ({
 
   if (!open) {
     return (
-      <div className="no-print w-10 shrink-0 flex flex-col items-center py-2.5 bg-white dark:bg-[#111927] border-r border-slate-200 dark:border-[#24334b]">
+      <div className="no-print w-10 shrink-0 flex flex-col items-center py-2.5 bg-white dark:bg-[#111927] border-e border-slate-200 dark:border-[#24334b]">
         <button
           onClick={onToggleOpen}
           className="p-1.5 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1f2d45]"
@@ -59,7 +59,7 @@ export const LibraryDock: React.FC<LibraryDockProps> = ({
   }
 
   return (
-    <aside className="no-print max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:shadow-2xl w-[276px] max-w-[88vw] shrink-0 flex flex-col bg-white dark:bg-[#111927] border-r border-slate-200 dark:border-[#24334b] h-full min-h-0 md:relative z-20">
+    <aside data-tour="library" className="no-print max-md:absolute max-md:inset-y-0 max-md:start-0 max-md:z-40 max-md:shadow-2xl w-[276px] max-w-[88vw] shrink-0 flex flex-col bg-white dark:bg-[#111927] border-e border-slate-200 dark:border-[#24334b] h-full min-h-0 md:relative z-20">
       {/* Header + Search */}
       <div className="p-2.5 border-b border-slate-200 dark:border-[#24334b] space-y-2">
         <div className="flex items-center justify-between">
@@ -76,13 +76,13 @@ export const LibraryDock: React.FC<LibraryDockProps> = ({
         </div>
 
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute start-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search elements, SDO, alias... (/)"
-            className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0b111c] border border-slate-200 dark:border-[#24334b] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-sky-500"
+            className="w-full ps-8 pe-2.5 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0b111c] border border-slate-200 dark:border-[#24334b] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-sky-500"
           />
         </div>
 
@@ -190,7 +190,7 @@ export const LibraryDock: React.FC<LibraryDockProps> = ({
 
       {/* Hover Info Card */}
       {hovered && (
-        <div className="absolute left-[282px] bottom-10 w-64 p-3 rounded-xl bg-white dark:bg-[#172235] border border-slate-200 dark:border-[#354b6e] shadow-xl pointer-events-none z-50">
+        <div className="absolute start-[282px] bottom-10 w-64 p-3 rounded-xl bg-white dark:bg-[#172235] border border-slate-200 dark:border-[#354b6e] shadow-xl pointer-events-none z-50">
           <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">{hovered.label}</div>
           <div className="text-[11px] text-sky-600 dark:text-sky-400 font-mono-tab mt-0.5">{hovered.standardRef}</div>
           <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1.5 leading-snug">{hovered.plainEnglishRole}</p>
@@ -246,7 +246,7 @@ const StencilCard: React.FC<{
           e.stopPropagation();
           onToggleFavorite(el.id);
         }}
-        className={`absolute top-1 right-1 p-0.5 rounded transition-opacity ${
+        className={`absolute top-1 end-1 p-0.5 rounded transition-opacity ${
           isFav ? 'opacity-100 text-amber-400' : 'opacity-0 group-hover:opacity-100 text-slate-400 hover:text-amber-400'
         }`}
         title={isFav ? 'Remove favorite' : 'Pin to favorites'}

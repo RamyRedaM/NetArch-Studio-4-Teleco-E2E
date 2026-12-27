@@ -43,10 +43,10 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({ currentId, onClose
       <div className="max-h-[52vh] overflow-y-auto space-y-1.5">
         {items?.map((p) => (
           <div key={p.id} data-project={p.id} className={`flex items-center gap-3 px-3 py-2 rounded-lg border ${p.id === currentId ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/30' : 'border-slate-200 dark:border-[#24334b]'}`}>
-            <button onClick={() => onOpen(p.id)} className="flex-1 min-w-0 text-left">
+            <button onClick={() => onOpen(p.id)} className="flex-1 min-w-0 text-start">
               <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
                 {p.title}
-                {p.id === currentId && <span className="ml-2 text-[10.5px] font-medium text-sky-600 dark:text-sky-400">Open now</span>}
+                {p.id === currentId && <span className="ms-2 text-[10.5px] font-medium text-sky-600 dark:text-sky-400">Open now</span>}
               </div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                 {[p.customer, `${p.nodes} nodes`, `${p.links} links`, new Date(p.savedAt).toLocaleString()].filter(Boolean).join(' · ')}

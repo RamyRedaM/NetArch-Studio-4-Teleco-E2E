@@ -28,6 +28,7 @@ import {
   copyPngToClipboard,
   exportContainerlab,
   exportCsv,
+  exportGnpy,
   exportJson,
   ExportFormat,
   exportMarkdownLld,
@@ -60,9 +61,12 @@ import {
   writeMirror,
 } from './io/projectStore';
 import { Failure, simulateFailure } from './engine/failure';
+import { DEFAULT_CAPACITY } from './engine/capacity';
 import { FailurePanel } from './components/FailurePanel';
 import { WizardModal } from './components/WizardModal';
 import { ProjectsModal } from './components/ProjectsModal';
+import { getLang, setLang as storeLang, t } from './i18n';
+import { Tour } from './components/Tour';
 import { SelectionBar } from './components/SelectionBar';
 import { TopBar } from './components/TopBar';
 import { LibraryDock } from './components/LibraryDock';
@@ -81,6 +85,7 @@ const NO_FAILURE: Failure = { nodes: [], links: [] };
 const isNarrow = () => window.innerWidth < 900;
 const NOTHING: SelectionState = { nodeIds: [], linkIds: [], containerId: null, annotationId: null };
 const FAV_KEY = 'netarch-studio-favs';
+const TOUR_KEY = 'netarch-studio-tour';
 const SCRATCH_KEY = 'netarch-studio-scratchpad';
 
 function createInitialState(): ProjectState {
@@ -198,6 +203,49 @@ export default function App() {
       return [];
     }
   });
+
+  const [lang, setLangState] = useState(getLang);
+  const toggleLang = () => {
+    const next = lang === 'ar' ? 'en' : 'ar';
+    storeLang(next);
+    setLangState(next);
+  };
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  }, [lang]);
+
+  const [tour, setTour] = useState(false);
+  // Offered once, on the first visit
+  const [tourOffer, setTourOffer] = useState(() => {
+    try {
+      return !localStorage.getItem(TOUR_KEY);
+    } catch {
+      return false;
+    }
+  });
+  // The offer never covers what the user is working on: it steps aside until the next visit
+  useEffect(() => {
+    if (!tourOffer) return;
+    const aside = (e: Event) => {
+      if (!(e.target instanceof Element && e.target.closest('[data-testid="tour-offer"]'))) setTourOffer(false);
+    };
+    window.addEventListener('pointerdown', aside, true);
+    window.addEventListener('keydown', aside, true);
+    return () => {
+      window.removeEventListener('pointerdown', aside, true);
+      window.removeEventListener('keydown', aside, true);
+    };
+  }, [tourOffer]);
+  const answerTour = (start: boolean) => {
+    try {
+      localStorage.setItem(TOUR_KEY, 'seen');
+    } catch {
+      // it is offered again next time
+    }
+    setTourOffer(false);
+    setTour(start);
+  };
 
   const notify = useCallback((msg: string) => {
     setToast(msg);
@@ -766,6 +814,7 @@ export default function App() {
         else if (fmt === 'pdf') await exportPdf(activeGraph, state, findings);
         else if (fmt === 'pptx') await exportPptx(activeGraph, state, findings);
         else if (fmt === 'netbox') return notify(exportNetbox(activeGraph, state));
+        else if (fmt === 'gnpy') return notify(exportGnpy(activeGraph, state));
         else if (fmt === 'containerlab') return notify(exportContainerlab(activeGraph, state));
         else if (fmt === 'clipboard') {
           await copyPngToClipboard(activeGraph, state);
@@ -802,6 +851,7 @@ export default function App() {
         handleExport('clipboard');
         return;
       }
+      if (e.key === 'Escape' && modal) return setModal(null); // also from a text box in the dialog
       if (inInput) return;
       if (e.key === 'Escape') {
         setModal(null);
@@ -954,6 +1004,8 @@ export default function App() {
     notify(`Diff vs "${m.name}": +${addedIds.size} added, ~${modifiedIds.size} modified, −${removedNodes.length} removed`);
   };
 
+  const showPath = useCallback((nodeIds: string[], linkIds: string[]) => setSelection({ ...NOTHING, nodeIds, linkIds }), []);
+
   const handleApplyFix = (fixType: string) => {
     commitGraph((g) => applyValidationFix(g, fixType, (x) => runAutoIpam(x, otherGraphs)));
     notify('Applied standards auto-fix.');
@@ -1052,6 +1104,10 @@ export default function App() {
           }))
         }
         onQuickExport={handleExport}
+        lang={lang}
+        onToggleLang={toggleLang}
+        onTour={() => answerTour(true)}
+        onShortcuts={() => setModal('shortcuts')}
         onOpenWizard={() => setModal('wizard')}
         onFailureMode={() => setToolMode('fail')}
       />
@@ -1279,6 +1335,14 @@ export default function App() {
         graph={activeGraph}
         findings={findings}
         milestones={state.milestones}
+        isDark={state.theme === 'dark'}
+        onShowPath={showPath}
+        capacity={state.capacity ?? DEFAULT_CAPACITY}
+        onCapacity={(capacity) => setState((s) => ({ ...s, capacity }))}
+        onApplyCapacity={(g) => {
+          commitGraph(() => g);
+          notify('Updated link capacity and load.');
+        }}
         onFocusEntities={(ids) => {
           const nodeMatch = ids.filter((id) => activeGraph.nodes.some((n) => n.id === id));
           const linkMatch = ids.filter((id) => activeGraph.links.some((l) => l.id === id));
@@ -1358,9 +1422,13 @@ export default function App() {
           onAction={(a) => {
             if (a === 'hld') setState((s) => ({ ...s, viewMode: 'HLD' }));
             if (a === 'lld') setState((s) => ({ ...s, viewMode: 'LLD' }));
+            if (a === 'tour') setTimeout(() => answerTour(true));
+            if (a === 'lang') toggleLang();
             if (a === 'wizard') setTimeout(() => setModal('wizard'));
             if (a === 'fail') setToolMode('fail');
             if (a === 'export-netbox') handleExport('netbox');
+            if (a === 'export-gnpy') handleExport('gnpy');
+            if (a === 'callflow' || a === 'capacity') { setTrayTab(a); setTrayOpen(true); }
             if (a === 'export-containerlab') handleExport('containerlab');
             if (a === 'validate') { setTrayTab('validation'); setTrayOpen(true); }
             if (a === 'ipam') commitGraph((g) => runAutoIpam(g, otherGraphs));
@@ -1402,9 +1470,21 @@ export default function App() {
       )}
       {modal === 'shortcuts' && <ShortcutsModal onClose={() => setModal(null)} />}
 
+      {tour && <Tour onClose={() => setTour(false)} />}
+      {tourOffer && !tour && !modal && (
+        <div data-testid="tour-offer" className="no-print fixed top-16 end-3 z-40 w-72 max-w-[calc(100vw-1.5rem)] p-3.5 rounded-xl bg-white dark:bg-[#172235] border border-violet-300 dark:border-violet-500 shadow-xl text-xs">
+          <div className="font-semibold text-slate-900 dark:text-slate-100">New here?</div>
+          <p className="mt-1 text-slate-600 dark:text-slate-300">Take a one-minute tour of the main tools.</p>
+          <div className="mt-2.5 flex gap-1.5">
+            <button onClick={() => answerTour(true)} className="px-3 py-1.5 rounded-md bg-violet-700 hover:bg-violet-800 text-white font-semibold">Start tour</button>
+            <button onClick={() => answerTour(false)} className="px-3 py-1.5 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1f2d45]">No thanks</button>
+          </div>
+        </div>
+      )}
+
       {/* Subtle Toast Notification */}
       {toast && (
-        <div className="no-print fixed bottom-12 right-5 z-50 px-3.5 py-2 rounded-lg bg-slate-900 dark:bg-sky-600 text-white text-xs font-medium shadow-xl">
+        <div className="no-print fixed bottom-12 end-5 z-50 px-3.5 py-2 rounded-lg bg-slate-900 dark:bg-sky-600 text-white text-xs font-medium shadow-xl">
           {toast}
         </div>
       )}

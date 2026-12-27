@@ -1,3 +1,5 @@
+import type { CapacityInputs } from '../engine/capacity';
+
 export type ViewMode = 'HLD' | 'LLD';
 export type PerspectiveMode = 'logical' | 'physical' | 'planes' | 'slices' | 'sync';
 export type VisualStyle = '2d' | '2.5d';
@@ -244,6 +246,8 @@ export interface ProjectState {
   traceUnderlay: TraceUnderlay;
   conditionalFormatting: ConditionalFormatting;
   milestones: VersionMilestone[];
+  /** Traffic assumptions of the capacity calculator. Missing until the user changes one. */
+  capacity?: CapacityInputs;
 }
 
 export interface ElementDefinition {

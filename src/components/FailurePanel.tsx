@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { RotateCcw, X, Zap } from 'lucide-react';
+import { isRtl } from '../i18n';
 import { CanvasGraph } from '../types/network';
 import { Failure, FailureImpact, weakPoints } from '../engine/failure';
 
@@ -26,6 +27,7 @@ export const FailurePanel: React.FC<Props> = ({ graph, failure, impact, onChange
     <div
       data-ui-overlay="true"
       data-testid="failure-panel"
+      dir={isRtl() ? 'rtl' : 'ltr'}
       className="no-print absolute z-30 inset-x-2 bottom-24 max-h-[38%] md:inset-x-auto md:bottom-auto md:top-14 md:right-3 md:w-72 md:max-h-[calc(100%-8.5rem)] flex flex-col rounded-xl bg-white dark:bg-[#172235] border border-slate-200 dark:border-[#354b6e] shadow-xl text-xs"
     >
       <div className="px-3 py-2 flex items-center justify-between border-b border-slate-200 dark:border-[#24334b]">
@@ -68,7 +70,7 @@ export const FailurePanel: React.FC<Props> = ({ graph, failure, impact, onChange
               <button
                 key={w.id}
                 onClick={() => onChange(w.kind === 'node' ? { nodes: [w.id], links: [] } : { nodes: [], links: [w.id] })}
-                className="w-full px-1.5 py-1 flex items-center justify-between gap-2 rounded text-left hover:bg-slate-100 dark:hover:bg-[#1f2d45]"
+                className="w-full px-1.5 py-1 flex items-center justify-between gap-2 rounded text-start hover:bg-slate-100 dark:hover:bg-[#1f2d45]"
               >
                 <span className="truncate">{w.kind === 'node' ? nodeName.get(w.id) : linkName.get(w.id)}</span>
                 <span className="shrink-0 font-mono-tab text-[11px] text-amber-600 dark:text-amber-400">cuts {w.cutOff}</span>
