@@ -131,7 +131,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             N
           </div>
           <span className="hidden lg:inline text-sm font-semibold tracking-tight text-white whitespace-nowrap">
-            NetArch Studio Pro
+            NetArch Studio E2E by RamyREDA
           </span>
         </div>
         <span className="hidden lg:inline text-white/40 select-none">/</span>
