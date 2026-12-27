@@ -21,10 +21,25 @@
   src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff2") format("woff2");
 }
 
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  font-weight: 400;
+  font-display: block;
+  src: url("@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-400-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  font-weight: 600;
+  font-display: block;
+  src: url("@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-600-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF;
+}
+
 @layer base {
   :root {
-    --font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --font-sans: "IBM Plex Sans Variable", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "IBM Plex Mono", "IBM Plex Sans Arabic", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
     /* Top bar, the same in both themes. White text on it has a contrast above 7:1 */
     --bar: #4c1d95;
@@ -74,6 +89,20 @@
 .font-mono-tab {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+/* Addresses, names and codes keep their left-to-right order inside Arabic text */
+[dir="rtl"] input.font-mono-tab,
+[dir="rtl"] textarea.font-mono-tab {
+  direction: ltr;
+}
+/* Each piece of text takes the direction of its own first word, so mixed Arabic and English read correctly */
+[lang="ar"] :is(p, button, span, td, h2, div.text-sm) {
+  unicode-bidi: plaintext;
+}
+[lang="ar"] [translate="no"],
+[lang="ar"] .font-mono-tab {
+  unicode-bidi: isolate;
 }
 
 .tabular-nums {

@@ -24,7 +24,7 @@ export const WizardModal: React.FC<{ onClose: () => void; onCreate: (g: CanvasGr
                 key={t.id}
                 onClick={() => set({ technology: t.id })}
                 aria-pressed={a.technology === t.id}
-                className={`p-2.5 rounded-lg border text-left ${a.technology === t.id ? 'border-violet-600 bg-violet-50 dark:bg-violet-950/40 ring-1 ring-violet-600' : 'border-slate-200 dark:border-[#354b6e] hover:border-violet-400'}`}
+                className={`p-2.5 rounded-lg border text-start ${a.technology === t.id ? 'border-violet-600 bg-violet-50 dark:bg-violet-950/40 ring-1 ring-violet-600' : 'border-slate-200 dark:border-[#354b6e] hover:border-violet-400'}`}
               >
                 <span className="block font-semibold text-slate-900 dark:text-slate-100">{t.label}</span>
                 <span className="block text-[11px] text-slate-500 dark:text-slate-400">{t.hint}</span>
@@ -35,7 +35,7 @@ export const WizardModal: React.FC<{ onClose: () => void; onCreate: (g: CanvasGr
         <label className="flex items-center gap-3">
           <span className="font-semibold w-28 shrink-0">{tech.siteWord}</span>
           <input type="range" min={1} max={12} value={a.sites} onChange={(e) => set({ sites: Number(e.target.value) })} className="flex-1 accent-violet-600" />
-          <span className="w-6 text-right font-mono-tab font-semibold">{a.sites}</span>
+          <span className="w-6 text-end font-mono-tab font-semibold">{a.sites}</span>
         </label>
         <div className="flex items-center gap-3">
           <span className="font-semibold w-28 shrink-0">Redundancy</span>

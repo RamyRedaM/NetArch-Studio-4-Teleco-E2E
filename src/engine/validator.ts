@@ -1,3 +1,4 @@
+import { AddressPool, usedAddresses } from './ipam';
 import { findCutNodes } from './resilience';
 import {
   CanvasGraph,
@@ -375,6 +376,8 @@ export function validateGraph(graph: CanvasGraph): ValidationFinding[] {
     }
   }
 
+  findings.push(...moreRules(graph));
+
   // Single points of failure, judged from the links that are drawn. A node marked 1+1, N+1,
   // Geo-HA or Active-Active stands for a protected pair, so only "Single" nodes can qualify.
   const critical = (n: NetworkNode) => CRITICAL_CATEGORIES.has(n.category) || ['pe-router', 'p-router'].includes(n.type);
@@ -404,6 +407,130 @@ export function validateGraph(graph: CanvasGraph): ValidationFinding[] {
 
   return findings;
 }
+
+const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\/(?:3[0-2]|[12]?\d))?$/;
+const IPV6 = /^(?=.*:)(?!.*:::)(?!.*::.*::)[0-9a-f:]{2,39}(?:\/(?:12[0-8]|1[01]\d|\d?\d))?$/i;
+const toNumber = (ip: string) => ip.split('/')[0].split('.').reduce((a, o) => a * 256 + Number(o), 0);
+
+/** S-NSSAI: slice type 0 to 255, and an optional differentiator of six hexadecimal digits (3GPP TS 23.003, 28.4.2). */
+export function validSnssai(text: string): boolean {
+  const sst = text.match(/SST\s*=\s*(\w+)/i);
+  const sd = text.match(/SD\s*=\s*(\w+)/i);
+  if (sst && !(/^\d{1,3}$/.test(sst[1]) && Number(sst[1]) <= 255)) return false;
+  return !sd || /^[0-9a-f]{6}$/i.test(sd[1]);
+}
+
+/** Rules added in v1.3. Each one names the document it comes from. */
+function moreRules(graph: CanvasGraph): ValidationFinding[] {
+  const { nodes, links } = graph;
+  const out: ValidationFinding[] = [];
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const of = (...types: string[]) => nodes.filter((n) => types.includes(n.type));
+  const joined = (a: NetworkNode[], b: NetworkNode[]) => a.some((x) => b.some((y) => hasLinkBetween(links, x.id, y.id)));
+  const near = new Map<string, string[]>(nodes.map((n) => [n.id, []]));
+  for (const l of links) {
+    near.get(l.sourceId)?.push(l.targetId);
+    near.get(l.targetId)?.push(l.sourceId);
+  }
+  /** Hops from any of the start nodes to every node they reach. */
+  const hops = (start: NetworkNode[]) => {
+    const d = new Map(start.map((n) => [n.id, 0]));
+    const queue = start.map((n) => n.id);
+    for (const id of queue) for (const o of near.get(id) ?? []) if (!d.has(o)) {
+      d.set(o, d.get(id)! + 1);
+      queue.push(o);
+    }
+    return d;
+  };
+  const pair = (id: string, ruleId: string, sdo: ValidationFinding['sdo'], specRef: string, a: NetworkNode[], b: NetworkNode[], message: string, label: string, preset: string, severity: ValidationFinding['severity'] = 'warning') => {
+    if (!a.length || !b.length || joined(a, b)) return;
+    out.push({ id, ruleId, sdo, specRef, severity, entityIds: [a[0].id, b[0].id], message, remediationLabel: label, fixType: `fix-link:${a[0].id}:${b[0].id}:${preset}` });
+  };
+
+  // 3GPP
+  const cp = of('gnb-cu-cp', 'o-cu-cp');
+  const up = of('gnb-cu-up', 'o-cu-up');
+  pair('cu-e1', '3GPP-04', '3GPP', 'TS 38.401 / TS 38.460', cp, up, 'CU-CP and CU-UP are both present without an E1 link between them.', 'Wire E1 Link', 'e1');
+  pair('mme-s6a', '3GPP-05', '3GPP', 'TS 23.401 / TS 29.272', of('mme'), of('hss'), 'MME and HSS are both present without an S6a link for authentication and subscription data.', 'Wire S6a Link', 's6a');
+  const reachAmf = hops(of('amf'));
+  for (const s of of('smf')) {
+    if (of('amf').length && !reachAmf.has(s.id)) {
+      out.push({ id: `amf-smf-${s.id}`, ruleId: '3GPP-06', sdo: '3GPP', specRef: 'TS 23.501 (N11)', severity: 'error', entityIds: [s.id, of('amf')[0].id], message: `SMF "${s.name}" has no path to any AMF, so no PDU session can be set up.`, remediationLabel: 'Wire N11 Link', fixType: `fix-link:${of('amf')[0].id}:${s.id}:n11` });
+    }
+  }
+  for (const n of nodes) {
+    if (n.ipConfig.sliceSnssai && !validSnssai(n.ipConfig.sliceSnssai)) {
+      out.push({ id: `snssai-${n.id}`, ruleId: '3GPP-07', sdo: '3GPP', specRef: 'TS 23.003, 28.4.2', severity: 'warning', entityIds: [n.id], message: `"${n.name}" has an S-NSSAI outside the format: SST must be 0 to 255 and SD six hexadecimal digits.`, remediationLabel: 'Set SST=1/SD=000001', fixType: `fix-snssai:${n.id}` });
+    }
+  }
+  for (const l of links) {
+    if (/\bN32\b/i.test(l.interfaceName) && ![l.sourceId, l.targetId].some((id) => byId.get(id)?.type === 'sepp')) {
+      out.push({ id: `sepp-${l.id}`, ruleId: '3GPP-08', sdo: '3GPP', specRef: 'TS 33.501 (N32)', severity: 'error', entityIds: [l.id], message: `Roaming link "${l.interfaceName}" does not end at a SEPP.` });
+    }
+  }
+
+  // O-RAN Alliance
+  const dus = of('o-du', 'vdu', 'gnb-du');
+  // Some designs draw the DU inside another element, so without any O-DU only an unconnected O-RU is reported
+  const reachDu = hops(dus);
+  for (const r of of('o-ru')) {
+    if (dus.length ? !reachDu.has(r.id) : !near.get(r.id)!.length) {
+      out.push({ id: `oru-${r.id}`, ruleId: 'ORAN-02', sdo: 'O-RAN', specRef: 'O-RAN.WG4.CUS', severity: 'error', entityIds: [r.id], message: `"${r.name}" has no path to an O-DU, so it has no Open Fronthaul.`, ...(dus[0] ? { remediationLabel: 'Wire Open-FH Link', fixType: `fix-link:${r.id}:${dus[0].id}:open-fh` } : {}) });
+    }
+  }
+  const nrt = of('near-rt-ric');
+  pair('ric-e2', 'ORAN-03', 'O-RAN', 'O-RAN.WG3.E2GAP', nrt, [...cp, ...up, ...dus], 'The Near-RT RIC has no E2 link to an O-CU or O-DU, so it controls nothing.', 'Wire E2 Link', 'e2');
+  pair('ric-a1', 'ORAN-04', 'O-RAN', 'O-RAN.WG2.A1GAP', of('non-rt-ric'), nrt, 'Non-RT RIC and Near-RT RIC are both present without an A1 policy link.', 'Wire A1 Link', 'a1');
+
+  // ITU-T timing
+  const gms = of('ptp-gm');
+  if (gms.length) {
+    const d = hops(gms);
+    for (const n of of('gnb', 'anb', 'o-ru', 'o-du')) {
+      const h = d.get(n.id);
+      if (h === undefined) out.push({ id: `ptp-reach-${n.id}`, ruleId: 'ITU-02', sdo: 'ITU', specRef: 'G.8271.1 / G.8275.1', severity: 'warning', entityIds: [n.id], message: `"${n.name}" has no path to the PTP Grandmaster, so it gets no phase sync over the network.` });
+      else if (h > 11) out.push({ id: `ptp-hops-${n.id}`, ruleId: 'ITU-03', sdo: 'ITU', specRef: 'G.8271.1', severity: 'warning', entityIds: [n.id], message: `"${n.name}" is ${h} hops from the PTP Grandmaster. The reference chain has 10 boundary clocks: check the time error budget.` });
+    }
+  }
+  for (const l of links) {
+    // About 4.9 microseconds per km of fibre (group index 1.468, ITU-T G.652 fibre)
+    const floor = l.distanceKm * 0.0049;
+    if (l.latencyMs > 0 && floor > l.latencyMs * 1.02) {
+      out.push({ id: `light-${l.id}`, ruleId: 'ITU-04', sdo: 'ITU', specRef: 'G.652', severity: 'warning', entityIds: [l.id], message: `Link "${l.interfaceName}" states ${l.latencyMs} ms for ${l.distanceKm} km, but light in fibre needs ${floor.toFixed(2)} ms.`, remediationLabel: 'Set Fibre Delay', fixType: `fix-lat:${l.id}:${(floor * 1.05).toFixed(3)}` });
+    }
+    if (/open-fh|ecpri|cpri|pon/i.test(l.interfaceName) && l.opticalBudgetDb > 0) {
+      const loss = l.distanceKm * 0.35 + 1;
+      if (loss > l.opticalBudgetDb) out.push({ id: `loss-${l.id}`, ruleId: 'ITU-05', sdo: 'ITU', specRef: 'G.652', severity: 'warning', entityIds: [l.id], message: `Link "${l.interfaceName}" loses about ${loss.toFixed(1)} dB over ${l.distanceKm} km (0.35 dB/km plus connectors), more than its optical budget of ${l.opticalBudgetDb} dB.` });
+    }
+  }
+
+  // IETF addressing
+  const loops = new Map<string, NetworkNode[]>();
+  for (const n of nodes) {
+    const ip = n.ipConfig;
+    const k = ip.loopbackIp.trim().split('/')[0];
+    if (k) loops.set(k, [...(loops.get(k) ?? []), n]);
+    const bad = [ip.mgmtIp, ip.loopbackIp, ip.signalingIp, ip.userPlaneIp].map((x) => x.trim()).find((x) => x && !IPV4.test(x) && !IPV6.test(x)) ?? (ip.mgmtIpv6.trim() && !IPV6.test(ip.mgmtIpv6.trim()) ? ip.mgmtIpv6 : undefined);
+    if (bad) out.push({ id: `ip-form-${n.id}`, ruleId: 'IETF-03', sdo: 'IETF', specRef: 'RFC 791 / RFC 4291', severity: 'error', entityIds: [n.id], message: `"${n.name}" has "${bad}", which is not a valid IP address.`, remediationLabel: 'Re-run Auto-IPAM', fixType: 'fix-auto-ipam' });
+  }
+  for (const [ip, list] of loops) {
+    if (list.length > 1) out.push({ id: `loop-${ip}`, ruleId: 'IETF-04', sdo: 'IETF', specRef: 'RFC 6286 / RFC 2328', severity: 'error', entityIds: list.map((n) => n.id), message: `Loopback ${ip} is used by ${list.map((n) => n.name).join(', ')}. Router IDs must be unique.`, remediationLabel: 'Re-run Auto-IPAM', fixType: 'fix-auto-ipam' });
+  }
+  for (const l of links) {
+    const [a, b] = [l.srcIp.trim(), l.dstIp.trim()];
+    if (!IPV4.test(a) || !IPV4.test(b) || !a.includes('/') || !b.includes('/')) continue;
+    const [pa, pb] = [Number(a.split('/')[1]), Number(b.split('/')[1])];
+    const net = (ip: string) => Math.floor(toNumber(ip) / 2 ** (32 - pa));
+    if (pa !== pb || net(a) !== net(b)) out.push({ id: `p2p-${l.id}`, ruleId: 'IETF-05', sdo: 'IETF', specRef: 'RFC 3021', severity: 'error', entityIds: [l.id], message: `The two ends of "${l.interfaceName}" (${a} and ${b}) are not in the same subnet.`, remediationLabel: 'Re-run Auto-IPAM', fixType: 'fix-auto-ipam' });
+  }
+
+  // ETSI NFV
+  pair('nfv-vnfm', 'ETSI-02', 'ETSI', 'GS NFV-MAN 001 (Or-Vnfm)', of('nfvo'), of('vnfm'), 'NFVO and VNFM are both present without an Or-Vnfm link.', 'Wire Or-Vnfm Link', 'or-vnfm');
+  pair('nfv-vim', 'ETSI-03', 'ETSI', 'GS NFV-MAN 001 (Or-Vi)', of('nfvo'), of('vim'), 'NFVO and VIM are both present without an Or-Vi link.', 'Wire Or-Vi Link', 'or-vi');
+  return out;
+}
+
+let fixCount = 0;
 
 export function applyValidationFix(
   graph: CanvasGraph,
@@ -683,11 +810,15 @@ export function applyValidationFix(
     return next;
   }
 
+  if (fixType.startsWith('fix-snssai:')) {
+    const id = fixType.slice('fix-snssai:'.length);
+    next.nodes = next.nodes.map((n) => (n.id === id ? { ...n, ipConfig: { ...n.ipConfig, sliceSnssai: 'SST=1/SD=000001' } } : n));
+  }
   if (fixType.startsWith('fix-link:')) {
     const [, srcId, dstId, presetKey] = fixType.split(':');
     const preset = PRESET_MAP[presetKey] ?? PRESET_MAP['n4'];
     next.links.push({
-      id: `lnk-fix-${Date.now()}`,
+      id: `lnk-fix-${Date.now()}-${fixCount++}`,
       sourceId: srcId,
       sourcePort: 'E',
       targetId: dstId,
@@ -708,9 +839,8 @@ export function applyValidationFix(
       mefEirMbps: 10000,
       redundancy: '1+1',
       srcPortName: 'et-0/0/1',
-      srcIp: '172.16.99.1/31',
+      ...new AddressPool(usedAddresses([next])).link(),
       dstPortName: 'et-0/0/2',
-      dstIp: '172.16.99.0/31',
       vlanId: '200',
       vrf: 'VRF_5GC_SBA',
       routing: 'orthogonal',

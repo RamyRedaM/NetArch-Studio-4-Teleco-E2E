@@ -9,12 +9,13 @@ import { getElementSvgMarkup } from '../data/svgIcons';
 import { PLANE_STYLES } from '../data/interfaces';
 import { arrowEnds, buildScene, LABEL_FONT } from './scene';
 import { buildContainerlab } from './containerlab';
+import { buildGnpy } from './gnpy';
 import { buildNetboxFiles } from './netbox';
 import { buildPdf, IconRenderer } from './pdfWriter';
 import { writeZip } from './zipUtils';
 import { buildPptx, escXml } from './pptxWriter';
 
-export type ExportFormat = 'pdf' | 'pptx' | 'json' | 'xml' | 'drawio' | 'png' | 'png4x' | 'jpeg' | 'svg' | 'csv' | 'md' | 'html' | 'clipboard' | 'netbox' | 'containerlab';
+export type ExportFormat = 'pdf' | 'pptx' | 'json' | 'xml' | 'drawio' | 'png' | 'png4x' | 'jpeg' | 'svg' | 'csv' | 'md' | 'html' | 'clipboard' | 'netbox' | 'containerlab' | 'gnpy';
 
 function triggerDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -276,6 +277,14 @@ export function exportContainerlab(graph: CanvasGraph, state: ProjectState): str
   const lab = buildContainerlab(graph, state.metadata.title);
   triggerDownload(new Blob([lab.yaml], { type: 'text/yaml;charset=utf-8' }), `${slug(state.metadata.title)}.clab.yml`);
   return `Exported a lab with ${lab.routers} routers, ${lab.hosts} hosts and ${lab.links} links.${lab.skipped ? ` ${lab.skipped} radio link(s) left out.` : ''}`;
+}
+
+export function exportGnpy(graph: CanvasGraph, state: ProjectState): string {
+  const g = buildGnpy(graph, state.metadata.title);
+  const enc = new TextEncoder();
+  const files = [['topology.json', g.topology], ['services.json', g.services], ['README.txt', g.readme]].map(([name, text]) => ({ name, data: enc.encode(text) }));
+  triggerDownload(new Blob([writeZip(files) as BlobPart], { type: 'application/zip' }), `${slug(state.metadata.title)}-gnpy.zip`);
+  return `Exported ${g.sites} optical sites and ${g.spans} spans for GNPy. README.txt gives the command.`;
 }
 
 export function exportMarkdownLld(graph: CanvasGraph, state: ProjectState, findings: ValidationFinding[]) {

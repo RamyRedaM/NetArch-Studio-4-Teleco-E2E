@@ -7,7 +7,8 @@ import {defineConfig} from 'vite';
 export default defineConfig(() => {
   return {
     plugins: [
-      react(),
+      // Text goes through src/i18n, which adds the Arabic dictionary to React's own JSX runtime
+      react({jsxImportSource: '@i18n'}),
       tailwindcss(),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
@@ -38,6 +39,7 @@ export default defineConfig(() => {
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {
+        '@i18n': path.resolve(__dirname, 'src/i18n'),
         '@': path.resolve(__dirname, '.'),
       },
     },

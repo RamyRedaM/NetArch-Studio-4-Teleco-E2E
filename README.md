@@ -48,11 +48,27 @@ Telecom and IP architects routinely juggle disconnected Visio/Draw.io drawings, 
 | **Standards compliance** | Manual PDF cross-checking | **Live 11-SDO validation engine** with **1-click Auto-Fix** |
 | **HLD ↔ LLD consistency** | Separate files that drift apart | **Single source of truth** with HLD/LLD toggle, 5 perspectives & DC drill-down |
 | **IPAM, VLAN & BOM tracking** | Maintained separately in Excel | **Built-in Auto-IPAM, Auto-VLAN/VRF, Link Matrix, BOM & Sizing, 42U Rack** |
-| **Offline & air-gapped use** | SaaS login or cloud storage | **One `0.77 MB` HTML file** — runs locally from `file://` with full PDF/PPTX/XML/JSON I/O |
+| **Offline & air-gapped use** | SaaS login or cloud storage | **One `0.94 MB` HTML file** — runs locally from `file://` with full PDF/PPTX/XML/JSON I/O |
 
 ---
 
 ## What's New (December 2026)
+
+### v1.3: Engineering depth
+
+![5G registration call flow, with the path of one message selected on the canvas](docs/screenshots/17-v13-call-flows.png)
+
+- **Real call flows.** 5G registration, PDU session, Xn handover, VoNR and 4G attach, with the main steps from the 3GPP specifications. Each message is checked against your drawing: click one to see its path, and see at once which element or link is missing.
+- **Capacity calculator.** Enter subscribers and traffic, and get busy hour traffic, link sizes and the number of UPFs, with fronthaul split 7.2x included. It compares the result with the links on the canvas and can raise the small ones.
+- **Optical check with GNPy.** Export the DWDM, ROADM and OTN part of a design, and check its OSNR with the open source GNPy tool. Tested with GNPy 2.14.2.
+- **17 more validation rules**, each with its standard reference, from missing E1, E2 and A1 interfaces to S-NSSAI format, optical loss and duplicate loopbacks.
+- **Arabic interface.** Open the help menu (**?**) and choose **العربية**. The screen turns right to left. Protocol, interface and element names stay in English, and so do validation findings and exported files.
+- **Guided tour.** Seven short steps through the main tools, offered on the first visit and always available in the help menu.
+- **Auto-layout checks its own result** and moves nodes when a line would still run behind one.
+
+![Capacity calculator with an undersized N3 link](docs/screenshots/18-v13-capacity.png)
+
+![The interface in Arabic](docs/screenshots/19-v13-arabic.png)
 
 ### v1.2: Real network data
 
@@ -106,7 +122,7 @@ Telecom and IP architects routinely juggle disconnected Visio/Draw.io drawings, 
 - **168 Standards-Recognized Elements** — Navy tile icons with white symbols across RAN/6G, Core/IMS, IP/MEF, Optical, Timing/Sync, Security, Cloud/K8s, AI-RAN GPU, and Zones (both **2D Flat** and **2.5D Isometric**).
 - **18 Zero-Overlap E2E Templates** — Ready-to-edit operator blueprints from 2G GSM through 5G SA, 5G-Advanced, Open RAN, AI-RAN, vRAN/AnyRAN, VoNR, IP/MPLS & SRv6, MEF 3.0 + TSN, and 6G IMT-2030.
 - **Hierarchical HLD → LLD Drill-Down** — Double-click zone containers (e.g., `5GC SBA Core DC`) to inspect and edit internal Clos EVPN leaf-spine fabrics, K8s CaaS, and storage nodes.
-- **8 Integrated Engineering Tabs** — `Standards Validation`, `IP Plan & IPAM`, `Link Matrix`, `BOM & Sizing`, `DSL Sync`, `Link Sequence`, `42U Rack`, and `Versions`.
+- **9 Integrated Engineering Tabs** — `Standards Validation`, `IP Plan & IPAM`, `Link Matrix`, `BOM & Sizing`, `DSL Sync`, `Capacity`, `Call Flows`, `42U Rack`, and `Versions`.
 - **Automation & Conditional Overlays** — One-click **Auto-IPAM** (IPv4/IPv6 + `/31` links), **Auto-VLAN/VRF**, **Geo-HA Pair Duplicator**, **Auto-Layout**, **Failure Simulation**, milestone diffing, plus live overlays for **SPOF**, **MTU `< 1550B`**, **Lifecycle (`New`/`Swap`)**, and **High Utilization (`>80%`)**.
 - **Dual CAD Themes** — Default **CAD Dark Mode** for engineering sessions and **Print-Ready Light Mode** (featured in all screenshots below) for RFPs, slide decks, and PDFs.
 - **100% Client-Side Privacy** — Zero telemetry, zero backend calls, zero API keys, and full local browser persistence with Undo/Redo.
@@ -119,12 +135,12 @@ Every edit is continuously validated across **11 standards ecosystems** in the *
 
 | Ecosystem | Scope | Example Automated Checks & Auto-Fix Actions |
 | :--- | :--- | :--- |
-| **3GPP** | Rel-8 through Rel-20 | User-plane GTP-U MTU (`< 1550B` → `Set MTU 1600B`), 5GC SBA `NRF` presence (`Insert NRF-01 & Link`), N26/S1/N2/N3/N4/N6 sanity |
-| **ITU-T / ITU-R** | G.8271.1, G.8275.1, IMT-2030 | Missing `ePRTC/PTP Grandmaster` phase sync on 5G/6G TDD & Open RAN (`Insert PTP Grandmaster`) |
+| **3GPP** | Rel-8 through Rel-20 | User-plane GTP-U MTU (`< 1550B` → `Set MTU 1600B`), 5GC SBA `NRF` presence (`Insert NRF-01 & Link`), N26/S1/N2/N3/N4/N6 sanity, missing E1, S6a and SMF links, S-NSSAI format |
+| **ITU-T / ITU-R** | G.8271.1, G.8275.1, IMT-2030 | Missing `ePRTC/PTP Grandmaster` phase sync on 5G/6G TDD & Open RAN (`Insert PTP Grandmaster`), fibre loss above the optical budget, latency that is too low for the distance |
 | **ETSI** | NFV, GS MEC 003 | Edge MEC breakout validation against Local UPF (`N6-MEC`) |
 | **IEEE** | 802.1CM, 802.1Qbu, TSN | Fronthaul timing & TSN bridge consistency |
-| **IETF** | RFC 8402 / 8986, IPAM | Duplicate management IPv4/IPv6 detection (`Re-run Auto-IPAM`), SRv6 transport hygiene |
-| **O-RAN Alliance** | WG4.CUS, O1/O2, E2/A1 | Open-FH Split 7.2x latency budget (`> 0.25ms` → `Set 0.08ms Budget`) |
+| **IETF** | RFC 8402 / 8986, IPAM | Duplicate management IPv4/IPv6 detection (`Re-run Auto-IPAM`), invalid addresses, repeated loopbacks, link ends outside one subnet, SRv6 transport hygiene |
+| **O-RAN Alliance** | WG4.CUS, O1/O2, E2/A1 | Open-FH Split 7.2x latency budget (`> 0.25ms` → `Set 0.08ms Budget`), missing fronthaul, E2 and A1 |
 | **AI-RAN Alliance** | AI-for / AI-on / AI-and-RAN | Shared GPU, `dApp-RT`, `AI-ORCH`, and Edge LLM breakout checks |
 | **Cloud-RAN / vRAN / AnyRAN** | C-RAN, RT kernel, O2 Cloud | Accelerator, `PREEMPT_RT`, SR-IOV/DPDK, and multi-cloud adapter alignment |
 | **MEF 3.0** | E-Line / E-LAN / LSO, MEF 70.1 | UNI/ENNI demarcation & CIR/EIR SLA profile checks |
@@ -288,8 +304,11 @@ Open **Automate** in the top bar to run:
 - **Save Version Milestone** — Creates diffable snapshots for visual comparison and restore.
 - **Conditional Formatting** — Toggle **SPOF**, **MTU `< 1550B`**, **Lifecycle Badges**, and **High Utilization (`>80%`)**.
 
-### Step 9 — Review All 8 Engineering Tabs
-Use the collapsible bottom tray: **Standards Validation**, **IP Plan & IPAM**, **Link Matrix**, **BOM & Sizing**, **DSL Sync** (bidirectional text-to-diagram), **Link Sequence** (every drawn link in order), **42U Rack**, and **Versions**.
+### Step 9 — Review All 9 Engineering Tabs
+Use the collapsible bottom tray: **Standards Validation**, **IP Plan & IPAM**, **Link Matrix**, **BOM & Sizing**, **DSL Sync** (bidirectional text-to-diagram), **Capacity**, **Call Flows**, **42U Rack**, and **Versions**.
+
+- **Capacity:** the starting values are examples, not a forecast. Replace them with your own traffic figures. The radio part assumes 30 kHz spacing, 256QAM and 75% downlink TDD.
+- **Call Flows:** choose a procedure and click a message to see its path. A message passes when the drawn links connect its two ends, so this checks the topology, not timers or message contents. **Drawn links** lists every link in drawing order.
 
 ### Step 10 — Import Existing Diagrams & Photos Offline
 Click **Import** (choose **Replace** or **Merge**). All parsing runs **100% locally in your browser**:
@@ -312,6 +331,7 @@ Click **Export** (or **All export options** for 4× PNG / JPEG quality controls)
 - **PPTX:** cover, editable HLD, editable LLD, inventory, link matrix and standards audit.
 - **PDF:** vector HLD and LLD, inventory, link matrix and standards audit.
 - **NetBox ZIP:** load the CSV files in number order, and try them on a test NetBox first. Cables are made only between two physical elements. Links between software functions become virtual interfaces that share a subnet.
+- **GNPy ZIP:** needs at least two connected DWDM, ROADM or OTN elements. The README inside gives the command. Amplifiers and fibre types are GNPy defaults, so replace them with your own equipment before you rely on the result.
 - **Containerlab:** the lab has links and addresses, but no routing protocols. Your lab host downloads the images.
 - **Keep the JSON as your master file.** PPTX, PDF and Draw.io carry the diagram, but not every engineering field, such as loopback IPs and hardware specs.
 
@@ -330,6 +350,7 @@ Click **Export** (or **All export options** for 4× PNG / JPEG quality controls)
 | **CSV** (`.csv`) | Yes | Yes | Node inventory export (no links). Imports a node inventory or a source/target link matrix |
 | **NetBox** (`.zip`, `.csv`, `.json`) | Yes | Yes | Bulk-import CSV files out. NetBox CSV exports or REST API JSON in |
 | **Containerlab** (`.clab.yml`) | — | Yes | Topology with SR Linux routers, Linux hosts and planned addresses |
+| **GNPy** (`.zip`) | — | Yes | Topology and services files for an OSNR check of the optical lines |
 | **DSL** (`.dsl`) | Yes | Yes | Bidirectional text-to-diagram sync in the **DSL Sync** tab |
 | **Markdown** (`.md`) | — | Yes | Structured LLD documentation for Git / Confluence |
 | **Standalone HTML** (`.html`) | — | Yes | Single-file offline interactive deliverable |
@@ -338,14 +359,14 @@ Click **Export** (or **All export options** for 4× PNG / JPEG quality controls)
 
 ## Roadmap
 
-**Done: v1.1 and v1.2. Next: v1.3.** 22 of 31 items are complete. Work on each phase is tracked in the [milestones](https://github.com/RamyRedaM/NetArch-Studio-4-Teleco-E2E/milestones?state=all).
+**Done: v1.1, v1.2 and v1.3. Next: v2.0.** 27 of 31 items are complete. Work on each phase is tracked in the [milestones](https://github.com/RamyRedaM/NetArch-Studio-4-Teleco-E2E/milestones?state=all).
 
 | Phase | Theme | Highlights | Items done | Status |
 | :--- | :--- | :--- | :---: | :--- |
 | **v1.1** | Trust and daily editing | Project library, Save to file, copy and paste, bulk edit, path-based SPOF check, unique Auto-IPAM, new font and top bar (v1.1.1), HLD-style icons (v1.1.2) | 16 of 16 | ✅ Done |
 | **v1.2** | Real network data | NetBox import and export, Containerlab export, failure simulation, better auto-layout, start wizard, tablet and phone view | 6 of 6 | ✅ Done |
-| **v1.3** | Engineering depth | 3GPP call flows, capacity calculator, optical check with GNPy, more rules, guided tour, Arabic interface | 0 of 5 | ⏭️ Next |
-| **v2.0** | Reach | Optional AI assistant, Visio import and export, router configuration drafts, Nephio templates | 0 of 4 | 🗓️ Planned |
+| **v1.3** | Engineering depth | 3GPP call flows, capacity calculator, optical check with GNPy, more rules, guided tour, Arabic interface | 5 of 5 | ✅ Done |
+| **v2.0** | Reach | Optional AI assistant, Visio import and export, router configuration drafts, Nephio templates | 0 of 4 | ⏭️ Next |
 
 See the full checklist in **[ROADMAP.md](./ROADMAP.md)**, or [suggest a feature](https://github.com/RamyRedaM/NetArch-Studio-4-Teleco-E2E/issues).
 
@@ -395,7 +416,7 @@ npm run build
 
 # 5. Build and bundle everything into the single-file standalone offline HTML
 npm run build:offline
-# → Outputs: NetArch-Studio-Pro-Offline.html (~0.72 MB)
+# → Outputs: NetArch-Studio-Pro-Offline.html (~0.94 MB)
 
 # 6. Preview production build locally
 npm run preview
@@ -406,7 +427,7 @@ npm run preview
 ## Project Structure
 
 ```text
-├── NetArch-Studio-Pro-Offline.html  # Standalone single-file offline HTML app (0.77 MB)
+├── NetArch-Studio-Pro-Offline.html  # Standalone single-file offline HTML app (0.94 MB)
 ├── ROADMAP.md                       # Phases and feature checklist
 ├── tests/                           # Engine tests (npm test)
 ├── LICENSE                          # MIT License
@@ -420,10 +441,15 @@ npm run preview
 │   │   ├── LibraryDock.tsx          # Searchable 168-element SVG library & favorites scratchpad
 │   │   ├── CanvasViewport.tsx       # Pan/zoom CAD canvas, perspectives, drill-down, ports, mini-toolbar, minimap
 │   │   ├── InspectorDrawer.tsx      # Context-sensitive Node, Link & Container editor
-│   │   ├── BottomTray.tsx           # Validation, IPAM, Link Matrix, BOM, DSL, Link Sequence, 42U Rack, Versions
+│   │   ├── BottomTray.tsx           # Validation, IPAM, Link Matrix, BOM, DSL, Capacity, Call Flows, 42U Rack, Versions
 │   │   ├── SelectionBar.tsx         # Align, space, edit, duplicate & delete a multi-selection
 │   │   ├── BulkEditor.tsx           # Edits many nodes at once
 │   │   ├── ProjectsModal.tsx        # Project library
+│   │   ├── WizardModal.tsx          # Start wizard
+│   │   ├── FailurePanel.tsx         # Failure simulation results
+│   │   ├── CallFlowPanel.tsx        # Call flows checked against the drawing
+│   │   ├── CapacityPanel.tsx        # Capacity calculator
+│   │   ├── Tour.tsx                 # Guided tour
 │   │   └── Modals.tsx               # Templates Gallery, Import, Export, Command Palette & Shortcuts
 │   ├── data/
 │   │   ├── library.ts               # 168 telecom/IP/cloud/AI/RAN element definitions
@@ -434,9 +460,15 @@ npm run preview
 │   │   ├── router.ts                # Orthogonal / bezier / straight / SBA bus link router
 │   │   ├── ipam.ts                  # Unique address planning (Auto-IPAM)
 │   │   ├── resilience.ts            # Finds single points of failure from the drawn paths
+│   │   ├── layout.ts                # Auto-layout
+│   │   ├── failure.ts               # Failure simulation
+│   │   ├── wizard.ts                # Start wizard designs
+│   │   ├── callflow.ts              # 3GPP procedures and path check
+│   │   ├── capacity.ts              # Traffic, radio and link sizing
 │   │   ├── edit.ts                  # Copy & paste, align, bulk edit, zone moves
 │   │   ├── validator.ts             # 11-SDO compliance checker & 1-click Auto-Fix engine
-│   │   └── workflows.ts             # Auto-VLAN/VRF, Geo-HA, 6-column layout & DSL sync
+│   │   └── workflows.ts             # Auto-VLAN/VRF, Geo-HA & DSL sync
+│   ├── i18n/                        # Arabic interface text
 │   └── io/
 │       ├── projectStore.ts          # Project library, auto-save & Save to file
 │       ├── importers.ts             # PPTX, PDF, XML/Draw.io, JSON, CSV & photo import
@@ -447,6 +479,9 @@ npm run preview
 │       ├── scene.ts                 # Shared diagram layout used by the SVG, PDF & PPTX exports
 │       ├── pdfWriter.ts             # Vector PDF export
 │       ├── pptxWriter.ts            # Editable PowerPoint export
+│       ├── netbox.ts                # NetBox import and export
+│       ├── containerlab.ts          # Containerlab export
+│       ├── gnpy.ts                  # GNPy export
 │       ├── inflate.ts               # Native in-browser decompression
 │       └── zipUtils.ts              # ZIP reader/writer
 ├── index.html

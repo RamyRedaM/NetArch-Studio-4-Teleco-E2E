@@ -1,5 +1,6 @@
 import { CanvasAnnotation, CanvasGraph, NetworkLink, NetworkNode, ProjectMetadata, ProjectState } from '../types/network';
 import { ELEMENT_MAP } from '../data/library';
+import { DEFAULT_CAPACITY } from '../engine/capacity';
 import { inflate } from './inflate';
 import { buildLinkFromImport, buildNodeFromImport, completeNode, completeZone, matchTelcoLabel, overlay } from './importModel';
 import { PdfFile } from './pdfReader';
@@ -275,7 +276,7 @@ export function completeGraph(raw: Raw, id = 'root', fallbackName = 'Imported ar
 
 /** Project settings that travel with a file, besides its main canvas. */
 export type ProjectRestore = Partial<
-  Pick<ProjectState, 'subCanvases' | 'milestones' | 'viewMode' | 'perspective' | 'visualStyle'>
+  Pick<ProjectState, 'subCanvases' | 'milestones' | 'viewMode' | 'perspective' | 'visualStyle' | 'capacity'>
 > & {
   metadata?: Partial<ProjectMetadata>;
   traceUnderlay?: Partial<ProjectState['traceUnderlay']>;
@@ -321,6 +322,7 @@ export function parseJsonProject(text: string): { graph: CanvasGraph; project?: 
     if (isRaw(meta)) project.metadata = metadataFrom((k) => meta[k]);
     if (isRaw(p.traceUnderlay)) project.traceUnderlay = p.traceUnderlay;
     if (isRaw(p.conditionalFormatting)) project.conditionalFormatting = p.conditionalFormatting;
+    if (isRaw(p.capacity)) project.capacity = overlay({ ...DEFAULT_CAPACITY }, p.capacity);
     if (p.viewMode === 'HLD' || p.viewMode === 'LLD') project.viewMode = p.viewMode;
     if (p.visualStyle === '2d' || p.visualStyle === '2.5d') project.visualStyle = p.visualStyle;
     const view = (['logical', 'physical', 'planes', 'slices', 'sync'] as const).find((v) => v === p.perspective);

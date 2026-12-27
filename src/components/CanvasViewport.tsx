@@ -49,6 +49,7 @@ import {
   VisualStyle,
 } from '../types/network';
 import { ELEMENT_MAP, getCompatibilityHint } from '../data/library';
+import { isRtl } from '../i18n';
 import { getElementSvgMarkup } from '../data/svgIcons';
 import { getSuggestedNextHops, PLANE_STYLES } from '../data/interfaces';
 import { chooseOptimalPorts, getPortPoint, RoutedLink, routeAll } from '../engine/router';
@@ -766,6 +767,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
   return (
     <div
       ref={containerRef}
+      dir="ltr"
       style={gridBgStyle}
       className="relative flex-1 overflow-hidden bg-[var(--bg-canvas)] select-none touch-none min-w-0"
       onPointerDownCapture={touchDown}
@@ -882,10 +884,10 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
           data-ui-overlay="true"
           className="absolute inset-0 flex items-center justify-center pointer-events-none z-10 px-4 pt-16 pb-28"
         >
-          <div className="pointer-events-auto touch-pan-y grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 max-w-5xl w-full max-h-full overflow-y-auto">
+          <div dir={isRtl() ? 'rtl' : 'ltr'} className="pointer-events-auto touch-pan-y grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 max-w-5xl w-full max-h-full overflow-y-auto">
             <button
               onClick={onOpenWizard}
-              className="p-5 text-left rounded-xl bg-white dark:bg-[#111927] border border-violet-400 dark:border-violet-500 hover:border-violet-600 transition-colors shadow-sm"
+              className="p-5 text-start rounded-xl bg-white dark:bg-[#111927] border border-violet-400 dark:border-violet-500 hover:border-violet-600 transition-colors shadow-sm"
             >
               <Wand2 className="w-6 h-6 text-violet-600 dark:text-violet-400 mb-3" />
               <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">Start wizard</div>
@@ -895,7 +897,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
             </button>
             <button
               onClick={onOpenTemplates}
-              className="p-5 text-left rounded-xl bg-white dark:bg-[#111927] border border-slate-200 dark:border-[#24334b] hover:border-sky-500 transition-colors shadow-sm"
+              className="p-5 text-start rounded-xl bg-white dark:bg-[#111927] border border-slate-200 dark:border-[#24334b] hover:border-sky-500 transition-colors shadow-sm"
             >
               <LayoutTemplate className="w-6 h-6 text-sky-500 mb-3" />
               <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">18 Ready E2E Templates</div>
@@ -905,7 +907,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
             </button>
             <button
               onClick={onOpenImport}
-              className="p-5 text-left rounded-xl bg-white dark:bg-[#111927] border border-slate-200 dark:border-[#24334b] hover:border-sky-500 transition-colors shadow-sm"
+              className="p-5 text-start rounded-xl bg-white dark:bg-[#111927] border border-slate-200 dark:border-[#24334b] hover:border-sky-500 transition-colors shadow-sm"
             >
               <Upload className="w-6 h-6 text-emerald-500 mb-3" />
               <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">Import PPTX, PDF, XML or Photo</div>
@@ -984,6 +986,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
             <div className="px-3 pt-2 flex items-center justify-between gap-2">
               <span
                 className="text-[11.5px] font-semibold truncate"
+                translate="no"
                 style={{ color: c.color }}
               >
                 {c.label}
@@ -1213,7 +1216,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
                   className="w-full text-center text-[10.5px] font-semibold text-slate-900 dark:text-slate-100 truncate px-0.5 leading-tight"
                   title="Double-click to rename · Alt+Click to isolate path"
                 >
-                  {n.name}
+                  <span translate="no">{n.name}</span>
                 </div>
               )}
 
@@ -1267,7 +1270,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
               <g key={l.id} data-label={l.interfaceName} opacity={faded ? 0.35 : 1} className="pointer-events-auto cursor-pointer" onPointerDown={(e) => pressLink(l.id, e)}>
                 <rect x={b.x - b.w / 2} y={b.y - b.h / 2} width={b.w} height={b.h} rx={4} fill={isDark ? '#0b111c' : '#ffffff'} stroke={chosen ? color : `${color}99`} strokeWidth={chosen ? 1.6 : 1} />
                 {b.lines.map((t, i) => (
-                  <text key={i} x={b.x} y={b.y - b.h / 2 + 10.6 + i * 10} textAnchor="middle" fontSize="9" fontWeight={i ? 400 : 600} fill={isDark ? '#e2e8f0' : '#0f172a'} fontFamily="IBM Plex Mono, ui-monospace, monospace">
+                  <text key={i} x={b.x} y={b.y - b.h / 2 + 10.6 + i * 10} data-raw textAnchor="middle" fontSize="9" fontWeight={i ? 400 : 600} fill={isDark ? '#e2e8f0' : '#0f172a'} fontFamily="IBM Plex Mono, ui-monospace, monospace">
                     {t}
                   </text>
                 ))}
@@ -1446,6 +1449,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
       {/* Floating Bottom-Center Tool Dock */}
       <div
         data-ui-overlay="true"
+        data-tour="toolbar"
         className="no-print absolute bottom-3 md:bottom-9 inset-x-0 mx-auto w-fit z-30 max-w-[calc(100%-1rem)] flex flex-wrap justify-center items-center gap-0.5 px-2 py-1.5 rounded-xl bg-white/95 dark:bg-[#111927]/95 backdrop-blur border border-slate-200 dark:border-[#24334b] shadow-lg"
       >
         <DockBtn active={toolMode === 'select'} onClick={() => onSetToolMode('select')} title="Select (V): click, or drag a box around nodes"><MousePointer2 className="w-4 h-4" /></DockBtn>

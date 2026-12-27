@@ -172,10 +172,51 @@ export function autoLayout(graph: CanvasGraph): CanvasGraph {
   }
 
   const zoneOf = new Map(groups.flatMap((g) => g.nodes.map((n) => [n.id, g.zone.id] as const)));
-  const nodes = graph.nodes.map((n) => {
+  const placed = () => graph.nodes.map((n) => {
     const c = at.get(n.id)!;
     return { ...n, x: c.x + Math.round((NODE_W - n.width) / 2), y: c.y + Math.round((NODE_H - n.height) / 2), zoneId: zoneOf.get(n.id) };
   });
+
+  // The cost above only estimates the routes. If a real route still runs behind a node, try swaps that free it
+  const hidden = () => {
+    const g = tidyPorts({ ...graph, nodes: placed() });
+    const byId = new Map(g.nodes.map((n) => [n.id, n]));
+    return g.links.reduce((sum, l) => {
+      const [s, d] = [byId.get(l.sourceId), byId.get(l.targetId)];
+      return s && d ? sum + crossings(routeLink(l, s, d, 0, 1, g.nodes).points, l, g.nodes) : sum;
+    }, 0);
+  };
+  let behind = hidden();
+  // Keeps the work small on very large designs
+  let tries = Math.min(600, Math.floor(60_000 / Math.max(1, graph.nodes.length * graph.links.length)));
+  for (let better = true; behind && better && tries > 0; ) {
+    better = false;
+    let pick: { a?: string; b?: string; from: Cell; to: Cell; cost: number } | undefined;
+    for (const grid of cells) {
+      for (let i = 0; i < grid.length; i++) {
+        for (let j = i + 1; j < grid.length && tries > 0; j++) {
+          const [a, b] = [holder.get(key(grid[i])), holder.get(key(grid[j]))];
+          if (!a && !b) continue;
+          tries--;
+          const before = costOf(a) + costOf(b);
+          put(a, grid[j]);
+          put(b, grid[i]);
+          const cost = hidden() * 1000 + costOf(a) + costOf(b) - before;
+          put(a, grid[i]);
+          put(b, grid[j]);
+          if (cost < (pick?.cost ?? behind * 1000 - 400)) pick = { a, b, from: grid[i], to: grid[j], cost };
+        }
+      }
+    }
+    if (pick) {
+      put(pick.a, pick.to);
+      put(pick.b, pick.from);
+      behind = hidden();
+      better = true;
+    }
+  }
+
+  const nodes = placed();
   const bottom = Math.max(...nodes.map((n) => n.y + n.height)) + PAD_BOTTOM;
   zones.forEach((z) => (z.height = bottom - z.y));
 

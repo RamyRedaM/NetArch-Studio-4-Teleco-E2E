@@ -395,6 +395,7 @@ function rawTemplates(): ArchitectureTemplate[] {
           ['tn-ue', 'tn-enb', 'LTE-Uu', 'S', 'N'],
           ['tn-enb', 'tn-gnb', 'X2-C/U', 'S', 'N'],
           ['tn-ptp', 'tn-csg', 'G.8275.1', 'S', 'N'],
+          ['tn-gnb', 'tn-csg', '25G Backhaul'],
           ['tn-enb', 'tn-mme', 'S1-MME'],
           ['tn-mme', 'tn-hss', 'S6a', 'S', 'N'],
           ['tn-gnb', 'tn-sgwu', 'S1-U Split'],
@@ -439,6 +440,7 @@ function rawTemplates(): ArchitectureTemplate[] {
           ['ta-upfe', 'ta-upf', 'N9'],
           ['ta-mep', 'ta-nef', 'N33'],
           ['ta-amf', 'ta-nrf', 'Nnrf'],
+          ['ta-ptp', 'ta-gnb', 'G.8275.1'],
         ]
       ),
     },
@@ -522,6 +524,7 @@ function rawTemplates(): ArchitectureTemplate[] {
           ['o5-nrt', 'o5-non', 'A1', 'S', 'N'],
           ['o5-non', 'o5-smo', 'R1', 'S', 'N'],
           ['o5-smo', 'o5-ocl', 'O2-IMS'],
+          ['o5-cucp', 'o5-cuup', 'E1', 'S', 'N'],
           ['o5-cucp', 'o5-amf', 'N2'],
           ['o5-cuup', 'o5-upf', 'N3'],
           ['o5-amf', 'o5-smf', 'N11', 'S', 'N'],
