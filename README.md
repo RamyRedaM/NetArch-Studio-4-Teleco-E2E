@@ -351,7 +351,7 @@ Click **Templates** in the top bar to filter and load any blueprint using **Repl
 
 ## Step-by-Step User Guide
 
-### Step 1 — Open Offline & Set Theme / Project Metadata
+### Step 1 — Open the Tool & Set Theme / Project Metadata
 1. Open **[netarch-studio-e2e.ai.studio](https://netarch-studio-e2e.ai.studio)** in your browser.
 2. Toggle **Sun / Moon** (top-right) to switch between **CAD Dark Mode** and **Print-Ready Light Mode**.
 3. Click the project title next to **NetArch Studio Pro** (top-left) to set **Title, Subtitle, Project Code, Confidentiality, Customer, Revision, Author, and Date** — automatically stamped onto exported title blocks, PDFs, PPTX slides, and HTML reports.
