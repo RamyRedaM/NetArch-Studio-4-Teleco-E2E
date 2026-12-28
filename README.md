@@ -12,6 +12,7 @@ Design, validate, automate, and export end-to-end **2G–6G, Open RAN, AI-RAN, v
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-0284c7.svg)](./LICENSE)
 [![Open the tool](https://img.shields.io/badge/Open-netarch--studio--e2e.ai.studio-059669.svg)](https://netarch-studio-e2e.ai.studio)
+[![Package](https://img.shields.io/badge/Package-ghcr.io%2Framyredam%2Fnetarch--studio-2496ed.svg)](#package-run-your-own-copy)
 [![Element Library](https://img.shields.io/badge/SVG%20Elements-168-6366f1.svg)](#highlights)
 [![E2E Templates](https://img.shields.io/badge/E2E%20Templates-18-0ea5e9.svg)](#all-18-built-in-e2e-architecture-templates)
 [![Standards](https://img.shields.io/badge/Standards-11%20SDO%20Rule%20Sets-a855f7.svg)](#standards-compliance-coverage)
@@ -27,6 +28,7 @@ Design, validate, automate, and export end-to-end **2G–6G, Open RAN, AI-RAN, v
 [Step-by-Step Guide](#step-by-step-user-guide) ·
 [Import & Export](#import--export-matrix) ·
 [Roadmap](#roadmap) ·
+[Package](#package-run-your-own-copy) ·
 [Local Build](#local-development--build) ·
 [License](#license)
 
@@ -585,6 +587,27 @@ The same checklist, with notes, is in **[ROADMAP.md](./ROADMAP.md)**, or [sugges
 
 ---
 
+## Package: Run Your Own Copy
+
+Most people only need the [online tool](https://netarch-studio-e2e.ai.studio/). If your company does not allow hosted tools, run the same app on your own computer or server with Docker. The package is on [GitHub Packages](https://github.com/RamyRedaM/NetArch-Studio-4-Teleco-E2E/pkgs/container/netarch-studio), for Intel/AMD and ARM machines.
+
+```bash
+docker run --rm -p 8080:8080 ghcr.io/ramyredam/netarch-studio:latest
+```
+
+Then open `http://localhost:8080`. Designs stay in your browser, not in the container.
+
+To build the container from the source code instead:
+
+```bash
+git clone https://github.com/RamyRedaM/NetArch-Studio-4-Teleco-E2E.git
+cd NetArch-Studio-4-Teleco-E2E
+docker build -t netarch-studio .
+docker run --rm -p 8080:8080 netarch-studio
+```
+
+---
+
 ## Local Development & Build
 
 Requires **Node.js 20.19+ or 22.12+**.
@@ -623,6 +646,7 @@ Live app: **[netarch-studio-e2e.ai.studio](https://netarch-studio-e2e.ai.studio/
 ├── ROADMAP.md                       # Phases and feature checklist
 ├── tests/                           # Engine tests (npm test)
 ├── LICENSE                          # MIT License
+├── Dockerfile                       # Container package (GitHub Packages)
 ├── licenses/                        # Licence of the built-in IBM Plex fonts
 ├── docs/screenshots/                # Light Mode screenshots featured in this README
 ├── scripts/
@@ -690,7 +714,7 @@ Live app: **[netarch-studio-e2e.ai.studio](https://netarch-studio-e2e.ai.studio/
 ## Security & Privacy
 
 - **100% Client-Side Execution:** Every import, validation check, layout pass, and export (Visio, PDF, PPTX, XML, JSON, HTML, PNG/SVG) runs locally in browser memory.
-- **No Telemetry or Backend Calls:** The tool's code sends no design data anywhere. The page itself is hosted on Google AI Studio. If your policy does not allow hosted tools, run your own copy with the [local build](#local-development--build).
+- **No Telemetry or Backend Calls:** The tool's code sends no design data anywhere. The page itself is hosted on Google AI Studio. If your policy does not allow hosted tools, run your own copy with the [package](#package-run-your-own-copy).
 - **No Accounts or API Keys Required:** Projects persist locally in your browser's storage and can be archived anytime via `.netarch.json`.
 
 ---

@@ -3,6 +3,12 @@ name: Publish package
 on:
   release:
     types: [published]
+  push:
+    branches: [main]
+    paths:
+      - NetArch-Studio-Pro-Offline.html
+      - Dockerfile
+      - .github/workflows/publish-package.yml
   workflow_dispatch:
 
 permissions:
