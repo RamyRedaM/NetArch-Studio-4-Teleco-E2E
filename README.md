@@ -149,7 +149,7 @@ Every input, button and output was tested, and what was broken was fixed. [Read 
 
 ## Simulations & Engineering Checks
 
-Test a design before anything is built. The first four run inside the offline file. The last two export files for open source tools that you run yourself.
+Test a design before anything is built. The first six run inside the offline file. The last two export files for open source tools that you run yourself.
 
 | Simulation | What it answers | Where to find it | Since |
 | :--- | :--- | :--- | :---: |
@@ -157,6 +157,8 @@ Test a design before anything is built. The first four run inside the offline fi
 | [Call flows](#call-flows) | Can this topology carry 5G registration, a PDU session, handover, VoNR or 4G attach? | **Call Flows** tab | v1.3 |
 | [Capacity calculator](#capacity-calculator) | Are the links and UPFs large enough for the traffic? | **Capacity** tab | v1.3 |
 | [Traffic flow animation](#traffic-flow-animation) | Which links carry each plane? | Play button on the canvas toolbar | v1.0 |
+| [Rack elevation](#rack-elevation) | Does the equipment fit in its racks, without overlaps? | **42U Rack** tab | Dec 2026 audit |
+| [Version compare](#version-compare) | What exactly changed since the approved version? | **Versions** tab | Dec 2026 audit |
 | [Optical check with GNPy](#optical-check-and-ip-lab) | Is the OSNR of the DWDM lines good enough? | **Export → GNPy Optical Files** | v1.3 |
 | [IP lab with Containerlab](#optical-check-and-ip-lab) | How does the IP design behave on real router software? | **Export → Containerlab Topology** | v1.2 |
 
@@ -194,7 +196,25 @@ Enter subscribers, data per month, busy hour share and radio settings. The resul
 
 ### Traffic flow animation
 
+![User data path animated from the radio site to the external network](docs/screenshots/23-traffic-flow.png)
+
 Animates the links of one plane: user data, control and SBA, IMS voice, O-RAN, AI-RAN or PTP sync, or all planes together. It is a visual aid for reviews and presentations, not a traffic model.
+
+### Rack elevation
+
+![Two racks in Dubai, with PE-01 and UPF-PSA-01 marked in red because they overlap](docs/screenshots/21-qa-rack-elevation.png)
+
+Shows every rack of the design, by site and data center. Each element stands at its start unit with its real height. Overlaps, and equipment that does not fit in 42U, are marked in red. **Move to Free Units** moves only the equipment that clashes, and you can undo it.
+
+**Limits:** it checks space only. Power, cooling and weight are not modelled. Software functions are drawn dashed and take no space.
+
+### Version compare
+
+![Version compare: two changed nodes and one removed link, with old and new values](docs/screenshots/22-qa-version-compare.png)
+
+Save a milestone, then compare the design with it at any time. Every changed field of a node, link, zone or note is listed with its old and new value, and marked on the canvas. **Restore** brings the saved version back to its own canvas.
+
+**Limits:** positions are not compared, because moving a box does not change the design.
 
 ### Optical check and IP lab
 
@@ -217,7 +237,7 @@ Every edit is continuously validated across **11 standards ecosystems** in the *
 | **O-RAN Alliance** | WG4.CUS, O1/O2, E2/A1 | Open-FH Split 7.2x latency budget (`> 0.25ms` → `Set 0.08ms Budget`), missing fronthaul, E2 and A1 |
 | **AI-RAN Alliance** | AI-for / AI-on / AI-and-RAN | Shared GPU, `dApp-RT`, `AI-ORCH`, and Edge LLM breakout checks |
 | **Cloud-RAN / vRAN / AnyRAN** | C-RAN, RT kernel, O2 Cloud | Accelerator, `PREEMPT_RT`, SR-IOV/DPDK, and multi-cloud adapter alignment |
-| **MEF 3.0** | E-Line / E-LAN / LSO, MEF 70.1 | UNI/ENNI demarcation & CIR/EIR SLA profile checks |
+| **MEF 3.0** | E-Line / E-LAN / LSO, MEF 70.1 | UNI/ENNI demarcation, and a committed rate (CIR) that fits the speed of the link |
 
 ---
 
@@ -444,6 +464,7 @@ Click **Export** (or **All export options** for 4× PNG / JPEG quality controls)
 | **v1.2** | Real network data | NetBox import and export, Containerlab export, failure simulation, better auto-layout, start wizard, tablet and phone view | 6 of 6 | ✅ Done |
 | **v1.3** | Engineering depth | 3GPP call flows, capacity calculator, optical check with GNPy, more rules, guided tour, Arabic interface | 5 of 5 | ✅ Done |
 | **v2.0** | Reach | Optional AI assistant, Visio import and export, router configuration drafts, Nephio templates | 1 of 4 | 🔨 In progress |
+| **Quality audit** | Reliability | Every input, button and output tested, about 30 defects fixed, 12 new tests. [Report](docs/QA-AUDIT.md) | Extra work, not counted in the 31 items | ✅ Done |
 
 ### Progress by phase
 
@@ -503,6 +524,19 @@ Overall: `██████████████████░░` **28 of 
 - [ ] Nephio deployment templates
 
 </details>
+
+<details open>
+<summary><strong>Quality audit, December 2026</strong> (done, extra to the 31 items)</summary>
+
+- [x] Every field, button, menu and dialog tested in the real interface
+- [x] Every input reaches the reports: 33 fields added to PDF, PowerPoint, Markdown and HTML
+- [x] Broken functions repaired: trace picture, 42U rack, version compare, DSL text, undo after loading a template
+- [x] Long random sessions with undo, redo and reload, in the engine and in the browser
+- [x] The last saved project opens again if the browser loses track of it
+
+</details>
+
+**Next in v2.0:** draft router configurations, Nephio deployment templates and the optional AI assistant.
 
 The same checklist, with notes, is in **[ROADMAP.md](./ROADMAP.md)**, or [suggest a feature](https://github.com/RamyRedaM/NetArch-Studio-4-Teleco-E2E/issues).
 

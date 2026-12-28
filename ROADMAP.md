@@ -73,6 +73,15 @@ Fixes results that could mislead, and adds the editing tools that people expect.
 
 The AI assistant will write the tool's own DSL, and the standards validator will check the result before it reaches the canvas.
 
+## Quality audit, December 2026
+
+Done. This is extra work, not one of the 31 roadmap items. The full report is in [docs/QA-AUDIT.md](docs/QA-AUDIT.md).
+
+- [x] Every field, button, menu and dialog tested, and about 30 defects fixed
+- [x] Every input reaches the reports, and CSV carries nodes and links in both directions
+- [x] Real rack elevations and a version compare that covers every field
+- [x] 12 new engine tests, including 60 random sessions
+
 ## Not planned
 
 Live network discovery and real-time co-editing need a server. They would end the single offline file, which is the main strength of the tool.
