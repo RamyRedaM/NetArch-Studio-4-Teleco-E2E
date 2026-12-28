@@ -36,7 +36,7 @@ Date: 28 December 2026. Browser: Google Chrome on Linux.
 - Typing 75 into "Highest load" in the Capacity tab gave 100.
 
 **Inputs that reached no report, or had no control**
-- 35 node, link and zone fields appeared only in raw files. PDF, PowerPoint, Markdown and HTML now print them all.
+- 33 project, node, link and zone fields appeared only in raw files. PDF, PowerPoint, Markdown and HTML now print them all.
 - CSV had no links and 16 node columns. It now has every node field, and a second file for links. Both import back.
 - New controls: element type, subscribers, network cards, software version, custom fields, optical budget, line color, link notes, zone details, note style, project code, confidentiality, snap, grid size, minimap and title block.
 
