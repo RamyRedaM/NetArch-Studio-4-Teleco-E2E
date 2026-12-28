@@ -26,7 +26,7 @@ import {
   inspectPptxFile,
   parseCsvToGraph,
   parseJsonProject,
-  parsePdfOffline,
+  parsePdfFile,
   parsePptxSlideToGraph,
   parseXmlToGraph,
   PdfPageResult,
@@ -252,7 +252,7 @@ export const ImportModal: React.FC<{
           setStatus(`Found ${v.pages.length} pages. Pick a page to import.`);
         }
       } else if (ext === 'pdf') {
-        const pages = (await parsePdfOffline(file)).filter((p) => p.graph || p.image);
+        const pages = (await parsePdfFile(file)).filter((p) => p.graph || p.image);
         if (!pages.length) throw new Error('No diagram shapes or pictures were found in this PDF.');
         if (pages.length === 1) importPdfPage(pages[0], file.name);
         else {
@@ -277,7 +277,7 @@ export const ImportModal: React.FC<{
   };
 
   return (
-    <ModalShell title="Offline Multi-Format Import (Visio · PPTX · PDF · XML · JSON · Photos)" onClose={onClose}>
+    <ModalShell title="Multi-Format Import (Visio · PPTX · PDF · XML · JSON · Photos)" onClose={onClose}>
       <div className="space-y-4">
         <div className="flex items-center justify-between text-xs">
           <span className="text-slate-500 dark:text-slate-400">All parsing runs 100% locally in your browser.</span>
@@ -406,7 +406,7 @@ export const ImportModal: React.FC<{
             </button>
             <button
               onClick={async () => {
-                setStatus('Vectorizing image offline...');
+                setStatus('Vectorizing image...');
                 try {
                   const g = await autoVectorizePhoto(photoPending.dataUrl, photoPending.fileName);
                   onLoadTraceImage(photoPending.dataUrl, photoPending.fileName);
@@ -444,7 +444,7 @@ export const ExportModal: React.FC<{
     { fmt: 'xml', title: 'NetArch XML (.xml)', sub: 'Lossless telecom topology XML', icon: <FileCode2 className="w-5 h-5 text-sky-500" /> },
     { fmt: 'drawio', title: 'Draw.io XML (.drawio.xml)', sub: 'Round-trip diagrams.net format', icon: <FileCode2 className="w-5 h-5 text-indigo-400" /> },
     { fmt: 'json', title: 'Project Archive (.json)', sub: 'Full state, sub-canvases & milestones', icon: <FileJson className="w-5 h-5 text-emerald-500" /> },
-    { fmt: 'html', title: 'Standalone Offline HTML', sub: 'Single-file interactive HLD/LLD viewer', icon: <Globe className="w-5 h-5 text-sky-400" /> },
+    { fmt: 'html', title: 'Standalone HTML Report', sub: 'Single-file interactive HLD/LLD viewer', icon: <Globe className="w-5 h-5 text-sky-400" /> },
     { fmt: 'png', title: 'PNG Image (2× HD)', sub: 'Crisp raster for docs & slides', icon: <FileImage className="w-5 h-5 text-pink-500" /> },
     { fmt: 'png4x', title: 'PNG Print (4× 600 DPI)', sub: 'A3 poster engineering resolution', icon: <FileImage className="w-5 h-5 text-rose-500" /> },
     { fmt: 'jpeg', title: 'JPEG Photo (.jpg)', sub: 'Light-background compact photo', icon: <ImageIcon className="w-5 h-5 text-amber-500" /> },
@@ -459,7 +459,7 @@ export const ExportModal: React.FC<{
   ];
 
   return (
-    <ModalShell title="Offline Export Suite" onClose={onClose} wide>
+    <ModalShell title="Export Suite" onClose={onClose} wide>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
         {cards.map((c) => (
           <button

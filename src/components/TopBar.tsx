@@ -414,7 +414,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               <MenuBtn icon={<Container className="w-3.5 h-3.5 text-violet-500" />} label="Containerlab (.clab.yml)" sub="Run the IP design as a lab" onClick={() => { onQuickExport('containerlab'); setOpenMenu(null); }} />
               <MenuBtn icon={<Waves className="w-3.5 h-3.5 text-orange-500" />} label="GNPy Optical Files (.zip)" sub="Check OSNR of the DWDM lines" onClick={() => { onQuickExport('gnpy'); setOpenMenu(null); }} />
               <MenuBtn icon={<FileText className="w-3.5 h-3.5" />} label="Markdown LLD Report (.md)" sub="Git / Confluence report" onClick={() => { onQuickExport('md'); setOpenMenu(null); }} />
-              <MenuBtn icon={<Globe className="w-3.5 h-3.5 text-sky-400" />} label="Standalone Offline HTML" sub="Single-file interactive report" onClick={() => { onQuickExport('html'); setOpenMenu(null); }} />
+              <MenuBtn icon={<Globe className="w-3.5 h-3.5 text-sky-400" />} label="Standalone HTML Report" sub="Single-file interactive report" onClick={() => { onQuickExport('html'); setOpenMenu(null); }} />
               <div className="my-1 border-t border-slate-200 dark:border-[#24334b]" />
               <button
                 onClick={() => { onOpenExport(); setOpenMenu(null); }}

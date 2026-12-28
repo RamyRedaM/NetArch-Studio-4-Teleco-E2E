@@ -215,7 +215,7 @@ export interface PdfPageResult {
 
 const PDF_PAGE_LIMIT = 60;
 
-export async function parsePdfOffline(file: File): Promise<PdfPageResult[]> {
+export async function parsePdfFile(file: File): Promise<PdfPageResult[]> {
   const pdf = new PdfFile(new Uint8Array(await file.arrayBuffer()));
   await pdf.open();
   const total = pdf.pages().length;
@@ -596,7 +596,7 @@ export function parseCsvToGraph(files: Array<{ name: string; text: string }>): C
 /* ---------------------------------- Photos -------------------------------- */
 
 /**
- * Offline Canvas2D Photo Auto-Vectorizer: detects rectangular node regions from clean
+ * In-browser Canvas2D photo Auto-Vectorizer: detects rectangular node regions from clean
  * PNG/JPG network diagrams and returns editable candidate nodes on the canvas.
  */
 export async function autoVectorizePhoto(imageDataUrl: string, fileName: string): Promise<CanvasGraph> {

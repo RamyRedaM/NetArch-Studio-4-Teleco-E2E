@@ -954,7 +954,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
               <Upload className="w-6 h-6 text-emerald-500 mb-3" />
               <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">Import Visio, PPTX, PDF or Photo</div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Drop existing slides, PNG/JPG diagrams, Draw.io XML, CSV, or JSON offline.
+                Drop existing slides, PNG/JPG diagrams, Draw.io XML, CSV, or JSON.
               </p>
             </button>
             <div className="p-5 rounded-xl bg-white dark:bg-[#111927] border border-slate-200 dark:border-[#24334b] shadow-sm">

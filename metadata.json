@@ -1,6 +1,6 @@
 {
   "name": "NetArch Studio Pro",
-  "description": "Offline-first Telecom, IP, Optical & Cloud HLD/LLD diagramming studio with 3GPP, ITU, ETSI, IEEE, IETF, O-RAN, AI-RAN, and MEF 3.0 standards validation and PPTX, PDF, XML, JSON, and Photo import/export.",
+  "description": "Online telecom, IP, optical & cloud HLD/LLD design studio that runs in your browser, with 3GPP, ITU, ETSI, IEEE, IETF, O-RAN, AI-RAN, and MEF 3.0 standards validation and Visio, PPTX, PDF, XML, JSON, and photo import/export.",
   "requestFramePermissions": [],
   "majorCapabilities": []
 }

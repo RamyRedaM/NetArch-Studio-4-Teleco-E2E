@@ -334,7 +334,7 @@ export async function exportVsdx(graph: CanvasGraph, state: ProjectState) {
 }
 
 /**
- * Exports a self-contained single-file offline HTML deliverable embedding the diagram
+ * Exports a self-contained single-file HTML deliverable embedding the diagram
  * (interactive SVG viewer + HLD/LLD table + standards compliance report).
  */
 export function exportStandaloneHtml(
@@ -350,7 +350,7 @@ export function exportStandaloneHtml(
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>${escXml(state.metadata.title)} — Offline HLD/LLD</title>
+<title>${escXml(state.metadata.title)} — HLD/LLD Report</title>
 <style>
   body{margin:0;background:#0b111c;color:#f1f5f9;font-family:system-ui,-apple-system,sans-serif;line-height:1.45}
   header{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;border-bottom:1px solid #24334b;background:#111927}
@@ -386,7 +386,7 @@ export function exportStandaloneHtml(
 <script>function show(v){document.getElementById('hld').style.display=v==='hld'?'block':'none';document.getElementById('lld').style.display=v==='lld'?'block':'none';document.getElementById('bHld').className=v==='hld'?'active':'';document.getElementById('bLld').className=v==='lld'?'active':'';}</script>
 </body></html>`;
 
-  triggerDownload(new Blob([html], { type: 'text/html' }), `${slug(state.metadata.title)}-offline.html`);
+  triggerDownload(new Blob([html], { type: 'text/html' }), `${slug(state.metadata.title)}-report.html`);
 }
 
 function slug(s: string): string {
