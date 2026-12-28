@@ -52,7 +52,7 @@ import { ELEMENT_MAP, getCompatibilityHint } from '../data/library';
 import { isRtl } from '../i18n';
 import { getElementSvgMarkup } from '../data/svgIcons';
 import { getSuggestedNextHops, PLANE_STYLES } from '../data/interfaces';
-import { chooseOptimalPorts, getPortPoint, RoutedLink, routeAll } from '../engine/router';
+import { chooseOptimalPorts, getPortPoint, isBent, RoutedLink, routeAll, startBend } from '../engine/router';
 import { Failure, FailureImpact } from '../engine/failure';
 import { NumField } from './InspectorDrawer';
 import { zoneAt } from '../engine/edit';
@@ -92,6 +92,7 @@ interface CanvasViewportProps {
   onSelect: (sel: SelectionState) => void;
   onMoveNodes: (updates: Array<{ id: string; x: number; y: number; zoneId?: string }>) => void;
   onMoveContainer: (id: string, x: number, y: number) => void;
+  onBendLink: (id: string, bend: Pick<NetworkLink, 'bendX' | 'bendY'>) => void;
   onMoveNote: (id: string, x: number, y: number) => void;
   onDropLibraryElement: (elId: string, worldX: number, worldY: number, zoneId?: string) => void;
   onCreateLink: (srcId: string, srcPort: PortSide, dstId: string, dstPort: PortSide) => void;
@@ -163,6 +164,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
   onMoveNodes,
   onMoveContainer,
   onMoveNote,
+  onBendLink,
   onDropLibraryElement,
   onCreateLink,
   onSpawnNextHop,
@@ -211,6 +213,8 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
     ox: number;
     oy: number;
   } | null>(null);
+  /** A line that is being dragged. */
+  const [dragLink, setDragLink] = useState<{ id: string; sx: number; sy: number; bend: ReturnType<typeof startBend> } | null>(null);
   const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number; keep: string[] } | null>(null);
   const moveStarted = useRef(false);
   const spaceHeld = useRef(false);
@@ -266,7 +270,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
   const snap = (v: number) => (snapToGrid ? Math.round(v / gridSize) * gridSize : Math.round(v));
 
   // Derive perspective-transformed positions without mutating user coordinates
-  const effectiveView = useMemo(() => {
+  const placedView = useMemo(() => {
     if (perspective === 'logical') {
       return { nodes: graph.nodes, containers: graph.containers, links: graph.links };
     }
@@ -368,6 +372,11 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
       ],
     };
   }, [graph, perspective]);
+  // The other views place the nodes elsewhere, so dragged lines are routed automatically there
+  const effectiveView = useMemo(
+    () => (perspective === 'logical' ? placedView : { ...placedView, links: placedView.links.map((l) => (isBent(l) ? { ...l, bendX: undefined, bendY: undefined } : l)) }),
+    [placedView, perspective]
+  );
 
   // Isolated focus path set
   const focusSet = useMemo(() => {
@@ -523,6 +532,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
     setPanState(null);
     setDragNode(null);
     setDragZone(null);
+    setDragLink(null);
     setConnecting(null);
   };
   const touchMove = (e: React.PointerEvent) => {
@@ -600,6 +610,12 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
       setConnecting({ ...connecting, x: w.x, y: w.y, moved: true });
       return;
     }
+    if (dragLink) {
+      const dx = (e.clientX - dragLink.sx) / viewport.zoom;
+      const dy = (e.clientY - dragLink.sy) / viewport.zoom;
+      if (beginMove(dx, dy)) onBendLink(dragLink.id, dragLink.bend(dx, dy));
+      return;
+    }
     if (dragZone && perspective === 'logical') {
       const dx = (e.clientX - dragZone.sx) / viewport.zoom;
       const dy = (e.clientY - dragZone.sy) / viewport.zoom;
@@ -672,6 +688,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
     setPanState(null);
     setDragNode(null);
     setDragZone(null);
+    setDragLink(null);
     setGuides({ x: null, y: null });
   };
 
@@ -733,10 +750,14 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
     setDragNode({ ids, startMouseX: e.clientX, startMouseY: e.clientY, origins });
   };
 
-  const pressLink = (id: string, e: React.PointerEvent) => {
+  const pressLink = (l: NetworkLink, e: React.PointerEvent) => {
+    if (actsOnCanvas(e)) return;
     e.stopPropagation();
-    if (failing) onFail('link', id);
-    else onSelect({ nodeIds: [], linkIds: [id], containerId: null, annotationId: null });
+    if (failing) return onFail('link', l.id);
+    onSelect({ nodeIds: [], linkIds: [l.id], containerId: null, annotationId: null });
+    const route = drawn.get(l.id)?.route;
+    const [src, dst] = [l.sourceId, l.targetId].map((id) => graph.nodes.find((n) => n.id === id));
+    if (perspective === 'logical' && route && src && dst) setDragLink({ id: l.id, sx: e.clientX, sy: e.clientY, bend: startBend(l, src, dst, route, toWorld(e.clientX, e.clientY)) });
   };
 
   const gridBgStyle: React.CSSProperties = {
@@ -1089,8 +1110,9 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
                   fill="none"
                   stroke="transparent"
                   strokeWidth="14"
-                  className="pointer-events-auto cursor-pointer"
-                  onPointerDown={(e) => pressLink(l.id, e)}
+                  data-link={l.id}
+                  className={`pointer-events-auto ${perspective === 'logical' && !failing ? 'cursor-move' : 'cursor-pointer'}`}
+                  onPointerDown={(e) => pressLink(l, e)}
                 />
                 <path
                   d={r.pathD}
@@ -1298,7 +1320,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
             const color = errorEntityIds.errs.has(l.id) ? '#ef4444' : l.customColor || (PLANE_STYLES[l.plane] ?? PLANE_STYLES.User).color;
             const faded = (focusSet && !focusSet.links.has(l.id)) || (failing && state.dead.has(l.id));
             return (
-              <g key={l.id} data-label={l.interfaceName} opacity={faded ? 0.35 : 1} className="pointer-events-auto cursor-pointer" onPointerDown={(e) => pressLink(l.id, e)}>
+              <g key={l.id} data-label={l.interfaceName} opacity={faded ? 0.35 : 1} className={`pointer-events-auto ${perspective === 'logical' && !failing ? 'cursor-move' : 'cursor-pointer'}`} onPointerDown={(e) => pressLink(l, e)}>
                 <rect x={b.x - b.w / 2} y={b.y - b.h / 2} width={b.w} height={b.h} rx={4} fill={isDark ? '#0b111c' : '#ffffff'} stroke={chosen ? color : `${color}99`} strokeWidth={chosen ? 1.6 : 1} />
                 {b.lines.map((t, i) => (
                   <text key={i} x={b.x} y={b.y - b.h / 2 + 10.6 + i * 10} data-raw textAnchor="middle" fontSize="9" fontWeight={i ? 400 : 600} fill={isDark ? '#e2e8f0' : '#0f172a'} fontFamily="IBM Plex Mono, ui-monospace, monospace">
@@ -1405,6 +1427,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
                 const mtus = [1500, 1600, 9000];
                 onUpdateLinkQuick(selectedLink.id, { mtu: mtus[(mtus.indexOf(selectedLink.mtu) + 1) % mtus.length] });
               }} />
+              {isBent(selectedLink) && <MiniBtn label="Reset line" title="Put the line back in its automatic place" onClick={() => onUpdateLinkQuick(selectedLink.id, { bendX: undefined, bendY: undefined })} />}
               <MiniIconBtn title="Delete link" onClick={onDeleteSelection} danger>
                 <Trash2 className="w-3.5 h-3.5" />
               </MiniIconBtn>
@@ -1603,7 +1626,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
         >
           <span className="flex items-center gap-1.5 truncate">
             <SlidersHorizontal className="w-3 h-3 shrink-0" />
-            Drag a box to select · Hold Space and drag to pan · Hover a node &amp; drag (+) to connect · Click (+) for Smart Next-Hop · Double-click labels to rename · Double-click Core DC for LLD
+            Drag a box to select · Drag a line or its label to move it · Hold Space and drag to pan · Hover a node &amp; drag (+) to connect · Click (+) for Smart Next-Hop · Double-click labels to rename · Double-click Core DC for LLD
           </span>
           <button onClick={() => setTipDismissed(true)} className="ml-2 hover:text-slate-800 dark:hover:text-slate-200 shrink-0">
             <X className="w-3 h-3" />

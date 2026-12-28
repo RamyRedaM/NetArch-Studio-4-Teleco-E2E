@@ -49,11 +49,19 @@ Telecom and IP architects routinely juggle disconnected Visio/Draw.io drawings, 
 | **Standards compliance** | Manual PDF cross-checking | **Live 11-SDO validation engine** with **1-click Auto-Fix** |
 | **HLD ↔ LLD consistency** | Separate files that drift apart | **Single source of truth** with HLD/LLD toggle, 5 perspectives & DC drill-down |
 | **IPAM, VLAN & BOM tracking** | Maintained separately in Excel | **Built-in Auto-IPAM, Auto-VLAN/VRF, Link Matrix, BOM & Sizing, 42U Rack** |
-| **Offline & air-gapped use** | SaaS login or cloud storage | **One `1.00 MB` HTML file** — runs locally from `file://` with full Visio/PDF/PPTX/XML/JSON I/O |
+| **Offline & air-gapped use** | SaaS login or cloud storage | **One `1.01 MB` HTML file** — runs locally from `file://` with full Visio/PDF/PPTX/XML/JSON I/O |
 
 ---
 
 ## What's New (December 2026)
+
+### Move lines by hand (December 2026)
+
+- **Drag any line, or its label.** Upright parts move left and right, level parts move up and down, and the line stays connected to both boxes.
+- **It stays where you put it.** The line follows when you move the boxes, survives saving, and is kept in PDF, PowerPoint, Visio, Draw.io, XML and JSON.
+- **Reset line** in the small toolbar puts it back, `Ctrl + Z` undoes the move, and **Auto-Layout** routes all lines again.
+
+> LibreOffice draws its own route for some dragged lines in a PowerPoint file. The file follows the PowerPoint standard, but it was not opened in Microsoft PowerPoint.
 
 ### Quality audit (December 2026)
 

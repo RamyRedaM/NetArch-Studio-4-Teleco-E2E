@@ -562,7 +562,7 @@ class Sink {
       if (g.K === 'link') {
         this.lines.push({
           x1: a.x, y1: a.y, x2: e.x, y2: e.y, srcId: `#${g.Src}`, dstId: `#${g.Dst}`,
-          hint: { k: 'link', name: g.Name, plane: g.Plane, sourcePort: g.SPort, targetPort: g.TPort, routing: g.Routing, arrow: g.Arrow, dashed: g.Dashed === 1, capacity: g.Cap, mtu: g.Mtu },
+          hint: { k: 'link', name: g.Name, plane: g.Plane, sourcePort: g.SPort, targetPort: g.TPort, routing: g.Routing, arrow: g.Arrow, dashed: g.Dashed === 1, capacity: g.Cap, mtu: g.Mtu, bendX: g.BendX, bendY: g.BendY },
         });
       } else {
         this.boxes.push({ id: `#${g.Id}`, x, y, w, h, lines: [], hint: { k: g.K, name: g.Name, type: g.Type, color: g.Color, deployment: g.Dep, ip: g.Ip } });

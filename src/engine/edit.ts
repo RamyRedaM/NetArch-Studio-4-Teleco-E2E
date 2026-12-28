@@ -232,7 +232,7 @@ export interface GraphChange {
 }
 
 /** Position on the canvas is left out: moving a box does not change the design. */
-const PLACE = new Set(['id', 'x', 'y', 'width', 'height', 'sourcePort', 'targetPort']);
+const PLACE = new Set(['id', 'x', 'y', 'width', 'height', 'sourcePort', 'targetPort', 'bendX', 'bendY']);
 
 function flatten(o: object, path = ''): Map<string, string> {
   const out = new Map<string, string>();
