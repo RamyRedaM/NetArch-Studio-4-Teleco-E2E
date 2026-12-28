@@ -49,11 +49,23 @@ Telecom and IP architects routinely juggle disconnected Visio/Draw.io drawings, 
 | **Standards compliance** | Manual PDF cross-checking | **Live 11-SDO validation engine** with **1-click Auto-Fix** |
 | **HLD ↔ LLD consistency** | Separate files that drift apart | **Single source of truth** with HLD/LLD toggle, 5 perspectives & DC drill-down |
 | **IPAM, VLAN & BOM tracking** | Maintained separately in Excel | **Built-in Auto-IPAM, Auto-VLAN/VRF, Link Matrix, BOM & Sizing, 42U Rack** |
-| **Offline & air-gapped use** | SaaS login or cloud storage | **One `0.94 MB` HTML file** — runs locally from `file://` with full PDF/PPTX/XML/JSON I/O |
+| **Offline & air-gapped use** | SaaS login or cloud storage | **One `0.97 MB` HTML file** — runs locally from `file://` with full Visio/PDF/PPTX/XML/JSON I/O |
 
 ---
 
 ## What's New (December 2026)
+
+### v2.0: Visio
+
+![LLD page of the 5G SA template exported to Visio format, rendered in LibreOffice](docs/screenshots/20-v20-visio-export.png)
+
+- **Visio import (`.vsdx`).** Choose a page and get a working design. Devices keep their names, IP addresses, Shape Data and port tags. Stencil icons such as routers, switches and firewalls become the matching element, containers become zones, and connectors become links. Lucidchart files in Visio format work too.
+- **Visio Ethernet segments** are read as well. Devices attached with the yellow handles become links.
+- **Visio export.** One HLD page and one LLD page with editable shapes, connectors glued to the nodes, and one layer for each network plane, so you can hide or show a plane in Visio.
+- **Shape Data on every element and link:** hostname, addresses, VRF, VLANs, vendor, site, rack, capacity, MTU and more.
+- **Full round trip.** Edit the exported file in Visio and import it again. Every engineering field comes back, together with the changes made in Visio.
+
+> **Not tested in Microsoft Visio yet.** The files pass the published Visio schema and open in LibreOffice. The import was tested with public sample files made by Visio and Lucidchart. If Visio shows a problem, please [open an issue](https://github.com/RamyRedaM/NetArch-Studio-4-Teleco-E2E/issues).
 
 ### v1.3: Engineering depth
 
@@ -366,6 +378,7 @@ Click **Import** (choose **Replace** or **Merge**). All parsing runs **100% loca
 
 ![Offline Multi-Format Import Modal](docs/screenshots/09-import-modal.png)
 
+- **Visio (`.vsdx`)**: Choose a page. Save old `.vsd` files as `.vsdx` first. If elements end up close together, run **Auto-Layout**. Unlabelled links get a default interface name, so check them.
 - **PowerPoint (`.pptx`)**: Choose a slide. Labelled shapes become nodes, large shapes around them become zones, and connectors become links. Save old `.ppt` files as `.pptx` first.
 - **PDF (`.pdf`)**: Choose a page. Boxes, lines and text become a topology, and scanned pages load as a trace image. The first 60 pages are read. Password-protected PDFs must be unlocked first.
 - **JSON (`.netarch.json`)** — Full lossless restore including sub-canvases and milestones.
@@ -377,8 +390,9 @@ Click **Import** (choose **Replace** or **Merge**). All parsing runs **100% loca
 Check element types after importing a third-party drawing: they are recognised from the labels, and unknown labels become a Provider Edge router.
 
 ### Step 11 — Export Final Deliverables
-Click **Export** (or **All export options** for 4× PNG / JPEG quality controls) to generate **PPTX**, **multi-page PDF**, **NetArch XML**, **Draw.io XML**, **JSON**, **SVG**, **PNG/JPEG** (`Ctrl+Shift+C` clipboard), **CSV**, **Markdown LLD**, or a **Standalone Offline HTML** report.
+Click **Export** (or **All export options** for 4× PNG / JPEG quality controls) to generate **Visio**, **PPTX**, **multi-page PDF**, **NetArch XML**, **Draw.io XML**, **JSON**, **SVG**, **PNG/JPEG** (`Ctrl+Shift+C` clipboard), **CSV**, **Markdown LLD**, or a **Standalone Offline HTML** report.
 
+- **Visio:** an HLD page and an LLD page. Open **View → Task Panes → Shape Data** in Visio to see and edit the engineering fields.
 - **PPTX:** cover, editable HLD, editable LLD, inventory, link matrix and standards audit.
 - **PDF:** vector HLD and LLD, inventory, link matrix and standards audit.
 - **NetBox ZIP:** load the CSV files in number order, and try them on a test NetBox first. Cables are made only between two physical elements. Links between software functions become virtual interfaces that share a subnet.
@@ -395,6 +409,7 @@ Click **Export** (or **All export options** for 4× PNG / JPEG quality controls)
 | **JSON** (`.netarch.json`) | Yes | Yes | Full lossless state, drill-down sub-canvases & milestones |
 | **XML** (`.netarch.xml` / `.drawio.xml`) | Yes | Yes | NetArch XML keeps every node, link, zone and note field of the open canvas. Draw.io files import compressed or plain (first page) |
 | **PDF** (`.pdf`) | Yes | Yes | Vector HLD and LLD, full inventory, link matrix and audit. Imports boxes, lines and text from unencrypted PDFs, with a page picker; scanned pages load as a trace image |
+| **Visio** (`.vsdx`) | Yes | Yes | Editable HLD and LLD pages with glued connectors, layers and Shape Data. Every node, link and zone field survives a round trip. Imports stencils, groups, containers, port tags and Ethernet segments, with a page picker |
 | **PowerPoint** (`.pptx`) | Yes | Yes | Native editable shapes and glued connectors for HLD and LLD, plus full tables. Imports shapes, groups and connectors, with a slide picker |
 | **Images** (`.png`, `.jpg`, `.jpeg`, `.webp`) | Yes | Yes | Trace underlay or Auto-Vectorize; 2×/4× PNG/JPEG & clipboard copy |
 | **SVG** (`.svg`) | Yes | Yes | Infinite-resolution vector diagram with title block |
@@ -410,18 +425,18 @@ Click **Export** (or **All export options** for 4× PNG / JPEG quality controls)
 
 ## Roadmap
 
-**Done: v1.1, v1.2 and v1.3. Next: v2.0.** 27 of 31 items are complete. Work on each phase is tracked in the [milestones](https://github.com/RamyRedaM/NetArch-Studio-4-Teleco-E2E/milestones?state=all).
+**Done: v1.1, v1.2 and v1.3. In progress: v2.0.** 28 of 31 items are complete. Work on each phase is tracked in the [milestones](https://github.com/RamyRedaM/NetArch-Studio-4-Teleco-E2E/milestones?state=all).
 
 | Phase | Theme | Highlights | Items done | Status |
 | :--- | :--- | :--- | :---: | :--- |
 | **v1.1** | Trust and daily editing | Project library, Save to file, copy and paste, bulk edit, path-based SPOF check, unique Auto-IPAM, new font and top bar (v1.1.1), HLD-style icons (v1.1.2) | 16 of 16 | ✅ Done |
 | **v1.2** | Real network data | NetBox import and export, Containerlab export, failure simulation, better auto-layout, start wizard, tablet and phone view | 6 of 6 | ✅ Done |
 | **v1.3** | Engineering depth | 3GPP call flows, capacity calculator, optical check with GNPy, more rules, guided tour, Arabic interface | 5 of 5 | ✅ Done |
-| **v2.0** | Reach | Optional AI assistant, Visio import and export, router configuration drafts, Nephio templates | 0 of 4 | ⏭️ Next |
+| **v2.0** | Reach | Optional AI assistant, Visio import and export, router configuration drafts, Nephio templates | 1 of 4 | 🔨 In progress |
 
 ### Progress by phase
 
-Overall: `█████████████████░░░` **27 of 31 items (87%)**
+Overall: `██████████████████░░` **28 of 31 items (90%)**
 
 <details>
 <summary><strong>v1.1: Trust and daily editing</strong> (16 of 16, done)</summary>
@@ -469,10 +484,10 @@ Overall: `█████████████████░░░` **27 of 
 </details>
 
 <details open>
-<summary><strong>v2.0: Reach</strong> (0 of 4, next)</summary>
+<summary><strong>v2.0: Reach</strong> (1 of 4, in progress)</summary>
 
 - [ ] AI assistant, optional and off by default: private on-device mode and connected mode (MCP server)
-- [ ] Visio (`.vsdx`) import and export
+- [x] Visio (`.vsdx`) import and export
 - [ ] Draft router configurations
 - [ ] Nephio deployment templates
 
@@ -526,7 +541,7 @@ npm run build
 
 # 5. Build and bundle everything into the single-file standalone offline HTML
 npm run build:offline
-# → Outputs: NetArch-Studio-Pro-Offline.html (~0.94 MB)
+# → Outputs: NetArch-Studio-Pro-Offline.html (~0.97 MB)
 
 # 6. Preview production build locally
 npm run preview
@@ -537,7 +552,7 @@ npm run preview
 ## Project Structure
 
 ```text
-├── NetArch-Studio-Pro-Offline.html  # Standalone single-file offline HTML app (0.94 MB)
+├── NetArch-Studio-Pro-Offline.html  # Standalone single-file offline HTML app (0.97 MB)
 ├── ROADMAP.md                       # Phases and feature checklist
 ├── tests/                           # Engine tests (npm test)
 ├── LICENSE                          # MIT License
@@ -589,6 +604,8 @@ npm run preview
 │       ├── scene.ts                 # Shared diagram layout used by the SVG, PDF & PPTX exports
 │       ├── pdfWriter.ts             # Vector PDF export
 │       ├── pptxWriter.ts            # Editable PowerPoint export
+│       ├── visioWriter.ts           # Visio export
+│       ├── visioReader.ts           # Visio import
 │       ├── netbox.ts                # NetBox import and export
 │       ├── containerlab.ts          # Containerlab export
 │       ├── gnpy.ts                  # GNPy export
@@ -602,7 +619,7 @@ npm run preview
 
 ## Security & Privacy
 
-- **100% Client-Side Execution:** Every import, validation check, layout pass, and export (PDF, PPTX, XML, JSON, HTML, PNG/SVG) runs locally in browser memory.
+- **100% Client-Side Execution:** Every import, validation check, layout pass, and export (Visio, PDF, PPTX, XML, JSON, HTML, PNG/SVG) runs locally in browser memory.
 - **No Telemetry or External Calls:** The standalone `NetArch-Studio-Pro-Offline.html` file operates completely air-gapped via `file://`.
 - **No Accounts or API Keys Required:** Projects persist locally in your browser's storage and can be archived anytime via `.netarch.json`.
 

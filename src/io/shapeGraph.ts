@@ -1,5 +1,5 @@
 import { CanvasGraph, NetworkContainer, NetworkLink, NetworkNode } from '../types/network';
-import { buildLinkFromImport, buildNodeFromImport, matchTelcoLabel } from './importModel';
+import { buildLinkFromImport, buildNodeFromImport, matchTelcoLabel, overlay } from './importModel';
 import { presetForName } from '../data/interfaces';
 
 /** What a PPTX slide or a PDF page draws, in one top-left based coordinate space. */
@@ -32,6 +32,8 @@ export interface ShapePage {
   boxes: ShapeBox[];
   lines: ShapeLine[];
   texts: ShapeText[];
+  /** The format says which boxes are shapes, so boxes that touch are not cells of a drawn table. */
+  separateBoxes?: boolean;
 }
 
 const IP = /\b(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?\b/;
@@ -42,6 +44,7 @@ const contains = (o: ShapeBox, i: ShapeBox) => {
   const cy = i.y + i.h / 2;
   return o !== i && o.w * o.h > i.w * i.h * 1.5 && cx > o.x && cx < o.x + o.w && cy > o.y && cy < o.y + o.h;
 };
+const rec = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const near = (a: number, b: number) => Math.abs(a - b) < 1.5;
 
 /** Cells of a drawn table share full edges with their neighbours; diagram boxes do not. */
@@ -62,7 +65,7 @@ export function shapesToGraph(page: ShapePage, name: string): CanvasGraph {
   const pageArea = page.width * page.height;
   let boxes = page.boxes.filter((b) => b.hint || (b.w > 4 && b.h > 4 && b.w * b.h < pageArea * 0.85));
   const drawn = boxes;
-  boxes = drawn.filter((b) => b.hint || !isTableCell(b, drawn));
+  boxes = drawn.filter((b) => b.hint || page.separateBoxes || !isTableCell(b, drawn));
 
   // Text drawn on top of a box, as separate text, belongs to the smallest box around it
   const loose: ShapeText[] = [];
@@ -142,7 +145,7 @@ export function shapesToGraph(page: ShapePage, name: string): CanvasGraph {
     width: Math.round(z.w * scale),
     height: Math.round(z.h * scale),
     color: /^#[0-9a-f]{6}$/i.test(str(z.hint?.color) ?? '') ? str(z.hint?.color)! : '#38bdf8',
-    metadata: {},
+    metadata: rec(z.hint?.meta) ? Object.fromEntries(Object.entries(z.hint.meta).filter(([, v]) => typeof v === 'string')) : {},
   }));
 
   const nodes: NetworkNode[] = [];
@@ -157,6 +160,14 @@ export function shapesToGraph(page: ShapePage, name: string): CanvasGraph {
     n.ipConfig.mgmtIp = ip;
     const dep = str(b.hint?.deployment);
     if (dep && ['PNF', 'VNF', 'CNF', 'Cloud', 'SaaS'].includes(dep)) n.deployment = dep as NetworkNode['deployment'];
+    const data = b.hint?.data;
+    if (rec(data)) {
+      const { name: _n, ipConfig, specs, customFields, ...top } = data;
+      overlay(n, { ...top, id: n.id, type: n.type });
+      overlay(n.ipConfig, ipConfig);
+      overlay(n.specs, specs);
+      if (Array.isArray(customFields)) n.customFields = customFields.filter(rec).map((f) => ({ key: String(f.key ?? ''), value: String(f.value ?? '') }));
+    }
     const zone = containers
       .filter((c) => n.x + 56 > c.x && n.x + 56 < c.x + c.width && n.y + 43 > c.y && n.y + 43 < c.y + c.height)
       .sort((p, q) => p.width * p.height - q.width * q.height)[0];

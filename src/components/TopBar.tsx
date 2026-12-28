@@ -33,6 +33,7 @@ import {
   CircleHelp,
   Keyboard,
   Languages,
+  Workflow,
 } from 'lucide-react';
 import {
   ConditionalFormatting,
@@ -348,6 +349,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <div className="absolute end-0 top-10 w-64 max-h-[calc(100dvh-4rem)] overflow-y-auto py-1.5 rounded-xl bg-white dark:bg-[#172235] border border-slate-200 dark:border-[#354b6e] shadow-xl z-50">
               <MenuBtn icon={<Presentation className="w-3.5 h-3.5 text-orange-500" />} label="PowerPoint (.pptx)" sub="Cover + HLD + LLD + table" onClick={() => { onQuickExport('pptx'); setOpenMenu(null); }} />
               <MenuBtn icon={<FileText className="w-3.5 h-3.5 text-red-500" />} label="Multi-Page PDF (.pdf)" sub="A4 landscape + audit sheet" onClick={() => { onQuickExport('pdf'); setOpenMenu(null); }} />
+              <MenuBtn icon={<Workflow className="w-3.5 h-3.5 text-blue-600" />} label="Visio Drawing (.vsdx)" sub="Glued links, layers, Shape Data" onClick={() => { onQuickExport('vsdx'); setOpenMenu(null); }} />
               <MenuBtn icon={<FileCode2 className="w-3.5 h-3.5 text-sky-500" />} label="NetArch XML (.xml)" sub="Lossless topology XML" onClick={() => { onQuickExport('xml'); setOpenMenu(null); }} />
               <MenuBtn icon={<FileCode2 className="w-3.5 h-3.5 text-indigo-400" />} label="Draw.io XML (.drawio.xml)" sub="diagrams.net compatible" onClick={() => { onQuickExport('drawio'); setOpenMenu(null); }} />
               <MenuBtn icon={<FileJson className="w-3.5 h-3.5 text-emerald-500" />} label="Project JSON (.netarch.json)" sub="Full archive & milestones" onClick={() => { onQuickExport('json'); setOpenMenu(null); }} />
@@ -406,7 +408,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 [<Save className="w-3.5 h-3.5" />, 'Save to a file', 'Keep a copy outside the browser', onSaveFile],
                 [<LayoutTemplate className="w-3.5 h-3.5" />, 'Templates', '18 ready designs', onOpenTemplates],
                 [<Wand2 className="w-3.5 h-3.5" />, 'Start Wizard', 'Build a first design', onOpenWizard],
-                [<FileUp className="w-3.5 h-3.5" />, 'Import', 'PPTX, PDF, NetBox and more', onOpenImport],
+                [<FileUp className="w-3.5 h-3.5" />, 'Import', 'Visio, PPTX, PDF, NetBox and more', onOpenImport],
                 [<Zap className="w-3.5 h-3.5" />, 'Failure Simulation', 'See what is cut off', onFailureMode],
                 [<Sparkles className="w-3.5 h-3.5" />, 'Auto-Layout', 'Tidy zones, nodes and links', onAutoLayout],
                 [<Network className="w-3.5 h-3.5" />, 'Auto-IPAM', 'Unique addresses', onAutoIpam],

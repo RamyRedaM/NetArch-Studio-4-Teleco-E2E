@@ -127,7 +127,7 @@ export async function readZip(buffer: ArrayBuffer): Promise<Map<string, Uint8Arr
       break;
     }
   }
-  if (eocdOffset < 0) throw new Error('This file is damaged or is not a .pptx presentation. Old .ppt files must be saved as .pptx first.');
+  if (eocdOffset < 0) throw new Error('This file is damaged, or is an old format. Save old .ppt and .vsd files as .pptx and .vsdx first.');
 
   const totalEntries = view.getUint16(eocdOffset + 10, true);
   let cdOffset = view.getUint32(eocdOffset + 16, true);

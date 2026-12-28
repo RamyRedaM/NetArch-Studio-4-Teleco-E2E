@@ -910,7 +910,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
               className="p-5 text-start rounded-xl bg-white dark:bg-[#111927] border border-slate-200 dark:border-[#24334b] hover:border-sky-500 transition-colors shadow-sm"
             >
               <Upload className="w-6 h-6 text-emerald-500 mb-3" />
-              <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">Import PPTX, PDF, XML or Photo</div>
+              <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">Import Visio, PPTX, PDF or Photo</div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                 Drop existing slides, PNG/JPG diagrams, Draw.io XML, CSV, or JSON offline.
               </p>
@@ -1397,7 +1397,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
               setEditingNoteId(ann.id);
               setEditValue(ann.text);
             }}
-            className="absolute px-2.5 py-1 rounded-md bg-white/90 dark:bg-[#111927]/90 border border-slate-200 dark:border-[#24334b] text-slate-700 dark:text-slate-300 font-medium cursor-pointer whitespace-nowrap shadow-xs"
+            className="absolute px-2.5 py-1 rounded-md bg-white/90 dark:bg-[#111927]/90 border border-slate-200 dark:border-[#24334b] text-slate-700 dark:text-slate-300 font-medium cursor-pointer whitespace-pre shadow-xs"
           >
             {editingNoteId === ann.id ? (
               <div className="flex items-center gap-1">
