@@ -607,7 +607,7 @@ npm run build
 
 # 5. Build and bundle everything into one HTML file
 npm run build:offline
-# → Outputs: NetArch-Studio-Pro-Offline.html (~1.01 MB)
+# → Builds one HTML file (~1.01 MB). Live version: https://netarch-studio-e2e.ai.studio/
 
 # 6. Preview production build locally
 npm run preview
@@ -617,8 +617,9 @@ npm run preview
 
 ## Project Structure
 
+Live app: **[netarch-studio-e2e.ai.studio](https://netarch-studio-e2e.ai.studio/)**
+
 ```text
-├── NetArch-Studio-Pro-Offline.html  # The whole app in one HTML file (1.01 MB)
 ├── ROADMAP.md                       # Phases and feature checklist
 ├── tests/                           # Engine tests (npm test)
 ├── LICENSE                          # MIT License
