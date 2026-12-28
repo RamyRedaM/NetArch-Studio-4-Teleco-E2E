@@ -82,6 +82,13 @@ Done. This is extra work, not one of the 31 roadmap items. The full report is in
 - [x] Real rack elevations and a version compare that covers every field
 - [x] 12 new engine tests, including 60 random sessions
 
+## Draggable links, December 2026
+
+Done. This is extra work, not one of the 31 roadmap items.
+
+- [x] Drag any line or its label with the mouse, with one-step undo and a Reset line button
+- [x] The line follows its boxes and is kept in every drawing export
+
 ## Not planned
 
 Live network discovery and real-time co-editing need a server. They would end the single offline file, which is the main strength of the tool.

@@ -156,6 +156,8 @@ type SaveStatus = 'saved' | 'saving' | 'failed';
 const canvasOf = (s: ProjectState, id: string) => (id === 'root' ? s.rootGraph : s.subCanvases[id]);
 /** The canvas a milestone was taken from. Files from older versions only hold the canvas id inside the graph. */
 const homeOf = (s: ProjectState, m: VersionMilestone) => [m.canvasId, m.graph.id].find((id) => id && canvasOf(s, id)) ?? 'root';
+/** Another line style has other corners, so a dragged line starts again from its usual place. */
+const patchLink = (l: NetworkLink, patch: Partial<NetworkLink>): NetworkLink => ({ ...l, ...(patch.routing && patch.routing !== l.routing ? { bendX: undefined, bendY: undefined } : {}), ...patch });
 const canvasId = (s: ProjectState) => (s.subCanvases[s.activeCanvasId] ? s.activeCanvasId : 'root');
 const withCanvas = (s: ProjectState, id: string, graph: CanvasGraph): ProjectState =>
   id === 'root' ? { ...s, rootGraph: graph } : { ...s, subCanvases: { ...s.subCanvases, [id]: graph } };
@@ -1063,6 +1065,7 @@ export default function App() {
           onMoveContainer={(id, x, y) => {
             commitGraph((g) => moveZone(g, id, x, y), false);
           }}
+          onBendLink={(id, bend) => commitGraph((g) => ({ ...g, links: g.links.map((l) => (l.id === id ? { ...l, ...bend } : l)) }), false)}
           onMoveNote={(id, x, y) => commitGraph((g) => ({ ...g, annotations: g.annotations.map((a) => (a.id === id ? { ...a, x, y } : a)) }), false)}
           onDropLibraryElement={(elId, wx, wy, zoneId) => {
             addElementAt(elId, wx, wy, zoneId);
@@ -1085,7 +1088,7 @@ export default function App() {
           onUpdateLinkQuick={(id, patch) =>
             commitGraph((g) => ({
               ...g,
-              links: g.links.map((l) => (l.id === id ? { ...l, ...patch } : l)),
+              links: g.links.map((l) => (l.id === id ? patchLink(l, patch) : l)),
             }))
           }
           onDeleteSelection={handleDeleteSelection}
@@ -1172,7 +1175,7 @@ export default function App() {
           onUpdateLink={(id, patch) =>
             commitGraph((g) => ({
               ...g,
-              links: g.links.map((l) => (l.id === id ? { ...l, ...patch } : l)),
+              links: g.links.map((l) => (l.id === id ? patchLink(l, patch) : l)),
             }), true, id)
           }
           onUpdateContainer={(id, patch) =>
@@ -1220,7 +1223,7 @@ export default function App() {
         onUpdateLink={(id, patch) =>
           commitGraph((g) => ({
             ...g,
-            links: g.links.map((l) => (l.id === id ? { ...l, ...patch } : l)),
+            links: g.links.map((l) => (l.id === id ? patchLink(l, patch) : l)),
           }), true, id)
         }
         onApplyDsl={(next) => {

@@ -136,6 +136,9 @@ export interface NetworkLink {
   vlanId: string;
   vrf: string;
   routing: RoutingStyle;
+  /** Where the user dragged the line, measured from the middle between its two ports. Empty = routed automatically. */
+  bendX?: number;
+  bendY?: number;
   arrow: 'none' | 'forward' | 'both';
   dashed: boolean;
   customColor?: string;

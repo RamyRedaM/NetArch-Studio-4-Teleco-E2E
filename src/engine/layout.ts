@@ -1,6 +1,6 @@
 import { ELEMENT_MAP } from '../data/library';
 import { CanvasGraph, NetworkContainer, NetworkNode } from '../types/network';
-import { bestPorts, Box, crossings, routeLink } from './router';
+import { bestPorts, Box, crossings, isBent, routeLink } from './router';
 
 /** Used when the design has no zones of its own. */
 const DOMAINS: Array<{ title: string; color: string; match: (n: NetworkNode) => boolean }> = [
@@ -80,11 +80,12 @@ export function tidyPorts(graph: CanvasGraph, onlyBlocked = false): CanvasGraph 
     ...graph,
     links: graph.links.map((l) => {
       const [s, d] = [byId.get(l.sourceId), byId.get(l.targetId)];
-      if (!s || !d || s === d || l.routing !== 'orthogonal') return l;
+      if (!s || !d || s === d || (onlyBlocked && isBent(l))) return l;
+      if (l.routing !== 'orthogonal') return isBent(l) ? { ...l, bendX: undefined, bendY: undefined } : l;
       let next = l;
       if (!onlyBlocked || crossings(routeLink(l, s, d, 0, 1, boxes).points, l, boxes)) {
         const [sourcePort, targetPort] = bestPorts(l, s, d, boxes, used);
-        next = { ...l, sourcePort, targetPort };
+        next = { ...l, sourcePort, targetPort, bendX: undefined, bendY: undefined };
       }
       for (const k of [`${s.id}:${next.sourcePort}`, `${d.id}:${next.targetPort}`]) used.set(k, (used.get(k) ?? 0) + 1);
       return next;

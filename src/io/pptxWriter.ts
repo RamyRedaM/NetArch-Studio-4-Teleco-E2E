@@ -1,4 +1,5 @@
 import { CanvasGraph, ProjectState, ValidationFinding, ViewMode } from '../types/network';
+import { isBent } from '../engine/router';
 import { buildScene, LABEL_FONT, noteColor, SceneLink } from './scene';
 import { IconRenderer } from './pdfWriter';
 import { reportTables } from './tables';
@@ -79,7 +80,7 @@ function connector(l: SceneLink, id: number, srcId: number, dstId: number, X: (n
   const tv = bus || vert(k.targetPort);
   const eps = 6 * s;
   let prst = 'straightConnector1';
-  let adj: number | null = null;
+  let adj: number[] = [];
   let rot = false;
   let flat = false;
   // Along = distance covered in the direction the line leaves the source
@@ -96,8 +97,20 @@ function connector(l: SceneLink, id: number, srcId: number, dstId: number, X: (n
       const mid = bus ? Y(l.points[1].y) - a.y : k.routing === 'bezier' ? along / 2 : sv ? Y(l.points[2].y) - a.y : X(l.points[2].x) - a.x;
       // Both ends level: PowerPoint keeps a 1 px run and a large adjustment, as it does for its own U-shaped connectors
       flat = Math.abs(along) < 12700;
-      adj = Math.round((mid / (flat ? 12700 : along)) * 100000);
+      adj = [Math.round((mid / (flat ? 12700 : along)) * 100000)];
     }
+  }
+  // A line the user dragged has more corners. PowerPoint has connectors with two and three adjustable corners for them
+  const p = l.points.map((q) => ({ x: X(q.x), y: Y(q.y) }));
+  const stairs = k.routing === 'orthogonal' && isBent(k) && (sv !== tv || (sv ? k.bendX : k.bendY) !== undefined);
+  const least = (v: number) => (Math.abs(v) < 12700 ? (v < 0 ? -12700 : 12700) : v);
+  if (stairs) {
+    prst = sv !== tv ? 'bentConnector4' : 'bentConnector5';
+    rot = sv;
+    flat = false;
+    const alongAt = (q: { x: number; y: number }) => Math.round(((sv ? q.y - a.y : q.x - a.x) / least(along)) * 100000);
+    const acrossAt = (q: { x: number; y: number }) => Math.round(((sv ? q.x - a.x : q.y - a.y) / least(across)) * 100000);
+    adj = [alongAt(p[1]), acrossAt(p[2]), ...(sv !== tv ? [] : [alongAt(p[3])])];
   }
   let w = Math.abs(dx);
   let h = Math.abs(dy);
@@ -110,11 +123,26 @@ function connector(l: SceneLink, id: number, srcId: number, dstId: number, X: (n
     flipV = dx > 0;
   }
   if (flat) w = 12700;
+  if (stairs) [w, h] = [Math.max(w, 12700), Math.max(h, 12700)];
+  // No preset bends a straight or curved line through a free point, so that one is drawn as it is
+  const free = isBent(k) && (k.routing === 'straight' || k.routing === 'bezier');
+  let geometry = `<a:prstGeom prst="${prst}"><a:avLst>${adj.map((v, i) => `<a:gd name="adj${i + 1}" fmla="val ${v}"/>`).join('')}</a:avLst></a:prstGeom>`;
+  if (free) {
+    [w, h] = [Math.max(Math.abs(dx), 12700), Math.max(Math.abs(dy), 12700)];
+    [rot, flipH, flipV] = [false, false, false];
+    const [ox, oy] = [(a.x + b.x) / 2 - w / 2, (a.y + b.y) / 2 - h / 2];
+    const pt = (x: number, y: number) => `<a:pt x="${E(x - ox)}" y="${E(y - oy)}"/>`;
+    const curve = l.pathD.match(/C ([-\d.e]+) ([-\d.e]+), ([-\d.e]+) ([-\d.e]+)/)?.slice(1).map(Number);
+    const rest = curve ? `<a:cubicBezTo>${pt(X(curve[0]), Y(curve[1]))}${pt(X(curve[2]), Y(curve[3]))}${pt(b.x, b.y)}</a:cubicBezTo>` : p.slice(1).map((q) => `<a:lnTo>${pt(q.x, q.y)}</a:lnTo>`).join('');
+    geometry = `<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="${E(w)}" h="${E(h)}" fill="none"><a:moveTo>${pt(a.x, a.y)}</a:moveTo>${rest}</a:path></a:pathLst></a:custGeom>`;
+  }
+  // Glue would make other programs draw their own route instead of the free one
+  const glue = free ? '' : `<a:stCxn id="${srcId}" idx="${SITE[k.sourcePort] ?? 3}"/><a:endCxn id="${dstId}" idx="${SITE[k.targetPort] ?? 1}"/>`;
   const cx = (a.x + b.x) / 2;
   const cy = (a.y + b.y) / 2;
   const attrs = `${rot ? ' rot="5400000"' : ''}${flipH ? ' flipH="1"' : ''}${flipV ? ' flipV="1"' : ''}`;
-  const hint = { k: 'link', name: k.interfaceName, plane: k.plane, protocol: k.protocol, capacity: k.capacity, mtu: k.mtu, latencyMs: k.latencyMs, vlanId: k.vlanId, sourcePort: k.sourcePort, targetPort: k.targetPort, routing: k.routing, arrow: k.arrow, dashed: k.dashed };
-  return `<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="${id}" name="${escXml(`Link ${k.interfaceName}`)}" descr="${escXml('NetArch:' + JSON.stringify(hint))}"/><p:cNvCxnSpPr><a:stCxn id="${srcId}" idx="${SITE[k.sourcePort] ?? 3}"/><a:endCxn id="${dstId}" idx="${SITE[k.targetPort] ?? 1}"/></p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm${attrs}><a:off x="${E(cx - w / 2)}" y="${E(cy - h / 2)}"/><a:ext cx="${E(w)}" cy="${E(h)}"/></a:xfrm><a:prstGeom prst="${prst}"><a:avLst>${adj !== null ? `<a:gd name="adj1" fmla="val ${adj}"/>` : ''}</a:avLst></a:prstGeom><a:ln w="${E(Math.max(6350, l.width * s * 0.8))}"><a:solidFill><a:srgbClr val="${hex(l.color)}"/></a:solidFill>${l.dash ? '<a:prstDash val="dash"/>' : ''}<a:round/>${k.arrow === 'both' ? '<a:headEnd type="triangle" w="sm" len="sm"/>' : ''}${k.arrow !== 'none' ? '<a:tailEnd type="triangle" w="sm" len="sm"/>' : ''}</a:ln></p:spPr></p:cxnSp>`;
+  const hint = { k: 'link', name: k.interfaceName, plane: k.plane, protocol: k.protocol, capacity: k.capacity, mtu: k.mtu, latencyMs: k.latencyMs, vlanId: k.vlanId, sourcePort: k.sourcePort, targetPort: k.targetPort, routing: k.routing, bendX: k.bendX, bendY: k.bendY, arrow: k.arrow, dashed: k.dashed };
+  return `<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="${id}" name="${escXml(`Link ${k.interfaceName}`)}" descr="${escXml('NetArch:' + JSON.stringify(hint))}"/><p:cNvCxnSpPr>${glue}</p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm${attrs}><a:off x="${E(cx - w / 2)}" y="${E(cy - h / 2)}"/><a:ext cx="${E(w)}" cy="${E(h)}"/></a:xfrm>${geometry}<a:ln w="${E(Math.max(6350, l.width * s * 0.8))}"><a:solidFill><a:srgbClr val="${hex(l.color)}"/></a:solidFill>${l.dash ? '<a:prstDash val="dash"/>' : ''}<a:round/>${k.arrow === 'both' ? '<a:headEnd type="triangle" w="sm" len="sm"/>' : ''}${k.arrow !== 'none' ? '<a:tailEnd type="triangle" w="sm" len="sm"/>' : ''}</a:ln></p:spPr></p:cxnSp>`;
 }
 
 class Deck {

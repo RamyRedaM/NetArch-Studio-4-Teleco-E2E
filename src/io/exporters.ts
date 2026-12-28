@@ -12,6 +12,7 @@ import { buildContainerlab } from './containerlab';
 import { buildGnpy } from './gnpy';
 import { buildNetboxFiles } from './netbox';
 import { buildPdf, IconRenderer } from './pdfWriter';
+import { isBent, routeLink } from '../engine/router';
 import { linksCsv, nodesCsv, reportTables } from './tables';
 import { writeZip } from './zipUtils';
 import { buildPptx, escXml } from './pptxWriter';
@@ -206,14 +207,19 @@ export function buildDrawioXml(graph: CanvasGraph): string {
       `<object label="${label(n.name, n.ipConfig.mgmtIp)}" netarchKind="node" netarchType="${escXml(n.type)}" deployment="${escXml(n.deployment)}" mgmtIp="${escXml(n.ipConfig.mgmtIp)}" id="${escXml(n.id)}"><mxCell style="rounded=1;whiteSpace=wrap;html=1;fillColor=#111927;fontColor=#f1f5f9;fontSize=11;strokeColor=${ELEMENT_MAP[n.type]?.accentColor ?? '#38bdf8'};" vertex="1" parent="1">${geo(n.x, n.y, n.width, n.height)}</mxCell></object>`
     );
   });
+  const byId = new Map(graph.nodes.map((n) => [n.id, n]));
   graph.links.forEach((l) => {
     const st = PLANE_STYLES[l.plane] ?? PLANE_STYLES.User;
     const a = pin[l.sourcePort] ?? pin.E;
     const b = pin[l.targetPort] ?? pin.W;
-    const { interfaceName, plane, protocol, capacity, mtu, latencyMs, vlanId, sourcePort, targetPort, routing, arrow, dashed } = l;
-    const meta = attrList({ interfaceName, plane, protocol, capacity, mtu, latencyMs, vlanId, sourcePort, targetPort, routing, arrow, dashed });
+    const { interfaceName, plane, protocol, capacity, mtu, latencyMs, vlanId, sourcePort, targetPort, routing, bendX, bendY, arrow, dashed } = l;
+    const meta = attrList({ interfaceName, plane, protocol, capacity, mtu, latencyMs, vlanId, sourcePort, targetPort, routing, bendX, bendY, arrow, dashed });
+    // A line that was dragged keeps its corners
+    const [src, dst] = [byId.get(l.sourceId), byId.get(l.targetId)];
+    const corners = isBent(l) && src && dst ? routeLink(l, src, dst) : null;
+    const via = corners ? (corners.points.length > 2 ? corners.points.slice(1, -1) : [{ x: corners.labelX, y: corners.labelY + 8 }]) : [];
     cells.push(
-      `<object label="${label(l.interfaceName, l.capacity)}" ${meta} id="${escXml(l.id)}"><mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=9;strokeWidth=2;strokeColor=${HEX.test(l.customColor ?? '') ? l.customColor : st.color};${dashed ? 'dashed=1;' : ''}startArrow=${arrow === 'both' ? 'block' : 'none'};endArrow=${arrow === 'none' ? 'none' : 'block'};startSize=4;endSize=4;exitX=${a[0]};exitY=${a[1]};entryX=${b[0]};entryY=${b[1]};" edge="1" parent="1" source="${escXml(l.sourceId)}" target="${escXml(l.targetId)}"><mxGeometry relative="1" as="geometry"/></mxCell></object>`
+      `<object label="${label(l.interfaceName, l.capacity)}" ${meta} id="${escXml(l.id)}"><mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=9;strokeWidth=2;strokeColor=${HEX.test(l.customColor ?? '') ? l.customColor : st.color};${dashed ? 'dashed=1;' : ''}startArrow=${arrow === 'both' ? 'block' : 'none'};endArrow=${arrow === 'none' ? 'none' : 'block'};startSize=4;endSize=4;exitX=${a[0]};exitY=${a[1]};entryX=${b[0]};entryY=${b[1]};" edge="1" parent="1" source="${escXml(l.sourceId)}" target="${escXml(l.targetId)}"><mxGeometry relative="1" as="geometry">${via.length ? `<Array as="points">${via.map((p) => `<mxPoint x="${p.x}" y="${p.y}"/>`).join('')}</Array>` : ''}</mxGeometry></mxCell></object>`
     );
   });
   graph.annotations.forEach((a) => {

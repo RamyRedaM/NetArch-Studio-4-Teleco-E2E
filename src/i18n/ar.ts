@@ -1,5 +1,7 @@
 /** Interface text in Arabic, by its English original. Protocol, interface and element names stay in English. */
 export const AR: Record<string, string> = {
+  "Reset line": "إعادة الخط",
+  "Put the line back in its automatic place": "إعادة الخط إلى مكانه التلقائي",
   "added": "أُضيف",
   "removed": "حُذف",
   "changed": "تغيّر",
@@ -219,7 +221,7 @@ export const AR: Record<string, string> = {
   "Zoom Out": "تصغير",
   "Fit Diagram to View": "ملاءمة الرسم للشاشة",
   "Topology Minimap": "خريطة مصغّرة",
-  "Drag a box to select · Hold Space and drag to pan · Hover a node & drag (+) to connect · Click (+) for Smart Next-Hop · Double-click labels to rename · Double-click Core DC for LLD": "اسحب مربعًا للتحديد · اضغط Space واسحب للتحريك · اسحب (+) من عقدة للتوصيل · انقر (+) لاقتراح العقدة التالية · انقر مرتين على الاسم لتغييره",
+  "Drag a box to select · Drag a line or its label to move it · Hold Space and drag to pan · Hover a node & drag (+) to connect · Click (+) for Smart Next-Hop · Double-click labels to rename · Double-click Core DC for LLD": "اسحب مربعًا للتحديد · اسحب خطًا أو اسمه لنقله · اضغط Space واسحب للتحريك · اسحب (+) من عقدة للتوصيل · انقر (+) لاقتراح العقدة التالية · انقر مرتين على الاسم لتغييره",
   "Double-click to rename · Alt+Click to isolate path": "انقر مرتين لتغيير الاسم · Alt+نقرة لعزل المسار",
   "Drag to connect · Click for Smart Next-Hop suggestions": "اسحب للتوصيل · انقر لاقتراحات العقدة التالية",
   "Smart Next-Hop": "العقدة التالية المقترحة",

@@ -225,6 +225,10 @@ export function buildLinkFromImport(id: string, src: NetworkNode, dst: NetworkNo
   };
   overlay(link, { ...given, id, sourceId: src.id, targetId: dst.id, interfaceName: link.interfaceName });
   if (typeof given.customColor === 'string' && given.customColor) link.customColor = given.customColor;
+  for (const k of ['bendX', 'bendY'] as const) {
+    const v = given[k];
+    if ((typeof v === 'number' || (typeof v === 'string' && v.trim())) && Number.isFinite(Number(v))) link[k] = Number(v);
+  }
   if (!PORTS.includes(link.sourcePort)) link.sourcePort = sp;
   if (!PORTS.includes(link.targetPort)) link.targetPort = tp;
   if (!ROUTINGS.includes(link.routing)) link.routing = 'orthogonal';

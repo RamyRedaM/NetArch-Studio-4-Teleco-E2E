@@ -241,7 +241,7 @@ async function drawDiagram(doc: PdfDoc, graph: CanvasGraph, state: ProjectState,
   }
   for (const l of sc.links) {
     const k = l.link;
-    tag({ K: 'link', Src: k.sourceId, Dst: k.targetId, SPort: k.sourcePort, TPort: k.targetPort, Name: k.interfaceName, Plane: k.plane, Routing: k.routing, Arrow: k.arrow, Dashed: k.dashed ? 1 : 0, ...(mode === 'LLD' ? { Cap: k.capacity, Mtu: k.mtu } : {}) });
+    tag({ K: 'link', Src: k.sourceId, Dst: k.targetId, SPort: k.sourcePort, TPort: k.targetPort, Name: k.interfaceName, Plane: k.plane, Routing: k.routing, Arrow: k.arrow, Dashed: k.dashed ? 1 : 0, ...(k.bendX !== undefined ? { BendX: k.bendX } : {}), ...(k.bendY !== undefined ? { BendY: k.bendY } : {}), ...(mode === 'LLD' ? { Cap: k.capacity, Mtu: k.mtu } : {}) });
     const d = l.dash.split(' ').filter(Boolean).map((v) => f(Number(v) * s)).join(' ');
     doc.op(`q ${rgb(l.color)} RG ${f(l.width * s * 0.8)} w 1 J [${d}] 0 d ${pathOps(l.pathD, P)} S Q`);
     const ends = arrowEnds(l);
