@@ -1,4 +1,7 @@
-import { AddressPool, usedAddresses } from './ipam';
+import { parseGbps } from './capacity';
+import { nextName } from './edit';
+import { AddressPool, bare, usedAddresses } from './ipam';
+import { makeLink, makeNode, newId } from './make';
 import { findCutNodes } from './resilience';
 import {
   CanvasGraph,
@@ -8,6 +11,7 @@ import {
 } from '../types/network';
 import { ELEMENT_MAP } from '../data/library';
 import { PRESET_MAP } from '../data/interfaces';
+import { chooseOptimalPorts } from './router';
 
 function hasLinkBetween(links: NetworkLink[], idA: string, idB: string): boolean {
   return links.some(
@@ -51,9 +55,10 @@ export function validateGraph(graph: CanvasGraph): ValidationFinding[] {
   for (const n of nodes) {
     const key = n.name.trim().toLowerCase();
     nameMap.set(key, [...(nameMap.get(key) ?? []), n]);
-    if (n.ipConfig.mgmtIp) {
-      const ipk = n.ipConfig.mgmtIp.trim();
-      ipMap.set(ipk, [...(ipMap.get(ipk) ?? []), n]);
+    const ip = n.ipConfig;
+    // The same address with another mask is still the same address. Loopbacks have a rule of their own (IETF-04).
+    for (const k of new Set([ip.mgmtIp, ip.mgmtIpv6, ip.signalingIp, ip.userPlaneIp].map(bare).filter(Boolean))) {
+      ipMap.set(k, [...(ipMap.get(k) ?? []), n]);
     }
   }
   for (const [name, list] of nameMap) {
@@ -80,11 +85,36 @@ export function validateGraph(graph: CanvasGraph): ValidationFinding[] {
         specRef: 'IPv4 IPAM Uniqueness',
         severity: 'error',
         entityIds: list.map((x) => x.id),
-        message: `Duplicate Management IP ${ip} assigned to ${list.map((n) => n.name).join(', ')}.`,
+        message: `IP address ${ip} is assigned to more than one node: ${list.map((n) => n.name).join(', ')}.`,
         remediationLabel: 'Re-run Auto-IPAM',
         fixType: 'fix-auto-ipam',
       });
     }
+  }
+
+  // The same address may be used again in another VRF, but not twice in one
+  const linkIps = new Map<string, NetworkLink[]>();
+  for (const l of links) {
+    for (const ip of new Set([bare(l.srcIp), bare(l.dstIp)].filter(Boolean))) {
+      const k = `${l.vrf.trim()}|${ip}`;
+      linkIps.set(k, [...(linkIps.get(k) ?? []), l]);
+    }
+    if (l.srcIp.trim() && bare(l.srcIp) === bare(l.dstIp)) linkIps.set(`${l.id}|${bare(l.srcIp)}`, [l, l]);
+  }
+  for (const [k, list] of linkIps) {
+    if (list.length < 2) continue;
+    const ip = k.slice(k.lastIndexOf('|') + 1);
+    findings.push({
+      id: `dup-link-ip-${k}`,
+      ruleId: 'IETF-06',
+      sdo: 'IETF',
+      specRef: 'IPv4 IPAM Uniqueness',
+      severity: 'error',
+      entityIds: [...new Set(list.map((l) => l.id))],
+      message: `Link address ${ip} is used more than once: ${list.map((l) => l.interfaceName).join(', ')}.`,
+      remediationLabel: 'Re-run Auto-IPAM',
+      fixType: 'fix-auto-ipam',
+    });
   }
 
   // 3GPP: GTP-U / Tunnel MTU >= 1550B
@@ -343,37 +373,50 @@ export function validateGraph(graph: CanvasGraph): ValidationFinding[] {
 
   // IEEE: VLAN 1–4094 validation
   for (const l of links) {
-    const v = Number(l.vlanId);
-    if (l.vlanId && !Number.isNaN(v) && (v < 1 || v > 4094)) {
-      findings.push({
-        id: `ieee-vlan-${l.id}`,
-        ruleId: 'IEEE-01',
-        sdo: 'IEEE',
-        specRef: 'IEEE 802.1Q',
-        severity: 'error',
-        entityIds: [l.id],
-        message: `Link "${l.interfaceName}" specifies out-of-range VLAN ID ${l.vlanId} (must be 1–4094).`,
-        remediationLabel: 'Reset VLAN 100',
-        fixType: `fix-vlan:${l.id}`,
-      });
-    }
+    if (validVlans(l.vlanId)) continue;
+    findings.push({
+      id: `ieee-vlan-${l.id}`,
+      ruleId: 'IEEE-01',
+      sdo: 'IEEE',
+      specRef: 'IEEE 802.1Q',
+      severity: 'error',
+      entityIds: [l.id],
+      message: `Link "${l.interfaceName}" has VLAN "${l.vlanId}". VLAN IDs must be numbers from 1 to 4094.`,
+      remediationLabel: 'Reset VLAN 100',
+      fixType: `fix-vlan:${l.id}`,
+    });
+  }
+  for (const n of nodes) {
+    if (validVlans(n.ipConfig.vlans)) continue;
+    findings.push({
+      id: `ieee-vlan-${n.id}`,
+      ruleId: 'IEEE-01',
+      sdo: 'IEEE',
+      specRef: 'IEEE 802.1Q',
+      severity: 'error',
+      entityIds: [n.id],
+      message: `"${n.name}" has VLAN "${n.ipConfig.vlans}". VLAN IDs must be numbers from 1 to 4094.`,
+      remediationLabel: 'Reset VLAN 100',
+      fixType: `fix-node-vlan:${n.id}`,
+    });
   }
 
-  // MEF 3.0: CIR <= EIR
+  // MEF: the committed rate must fit the line. CIR and EIR are independent of each other (MEF 10.4).
   for (const l of links) {
-    if (l.interfaceName.toUpperCase().includes('MEF') && l.mefCirMbps > l.mefEirMbps) {
-      findings.push({
-        id: `mef-cir-${l.id}`,
-        ruleId: 'MEF-01',
-        sdo: 'MEF',
-        specRef: 'MEF 10.4',
-        severity: 'error',
-        entityIds: [l.id],
-        message: `MEF link "${l.interfaceName}" CIR (${l.mefCirMbps} Mbps) exceeds EIR (${l.mefEirMbps} Mbps).`,
-        remediationLabel: 'Set EIR = CIR',
-        fixType: `fix-mef:${l.id}`,
-      });
-    }
+    if (!/\b(mef|uni|enni)\b/i.test(l.interfaceName)) continue;
+    const line = (parseGbps(l.capacity) ?? 0) * 1000;
+    if (!line || l.mefCirMbps <= line) continue;
+    findings.push({
+      id: `mef-cir-${l.id}`,
+      ruleId: 'MEF-01',
+      sdo: 'MEF',
+      specRef: 'MEF 10.4',
+      severity: 'error',
+      entityIds: [l.id],
+      message: `MEF link "${l.interfaceName}" commits ${l.mefCirMbps} Mbps (CIR), more than the ${l.capacity} of the link.`,
+      remediationLabel: 'Set CIR to Link Rate',
+      fixType: `fix-mef:${l.id}`,
+    });
   }
 
   findings.push(...moreRules(graph));
@@ -406,6 +449,13 @@ export function validateGraph(graph: CanvasGraph): ValidationFinding[] {
   }
 
   return findings;
+}
+
+/** One VLAN, a list, a range or a stacked pair such as 100, 110-120 or 200.30. Words such as "untagged" and an empty field are fine. */
+export function validVlans(text: string): boolean {
+  const s = text.trim();
+  if (!s || /^(untagged|native|none|trunk|all|n\/a|-)$/i.test(s)) return true;
+  return s.split(/[\s,;/.+-]+/).filter(Boolean).every((x) => /^\d+$/.test(x) && Number(x) >= 1 && Number(x) <= 4094);
 }
 
 const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\/(?:3[0-2]|[12]?\d))?$/;
@@ -530,12 +580,12 @@ function moreRules(graph: CanvasGraph): ValidationFinding[] {
   return out;
 }
 
-let fixCount = 0;
-
 export function applyValidationFix(
   graph: CanvasGraph,
   fixType: string,
-  runAutoIpam: (g: CanvasGraph) => CanvasGraph
+  runAutoIpam: (g: CanvasGraph) => CanvasGraph,
+  /** The project's other canvases, whose addresses must not be reused. */
+  others: CanvasGraph[] = []
 ): CanvasGraph {
   const next: CanvasGraph = {
     ...graph,
@@ -546,12 +596,14 @@ export function applyValidationFix(
   };
 
   if (fixType === 'fix-dup-names') {
-    const seen = new Map<string, number>();
+    const seen = new Set<string>();
+    const used = new Set(next.nodes.map((n) => n.name.trim().toLowerCase()));
     next.nodes = next.nodes.map((n) => {
-      const k = n.name.toLowerCase();
-      const count = (seen.get(k) ?? 0) + 1;
-      seen.set(k, count);
-      return count > 1 ? { ...n, name: `${n.name}-${count}` } : n;
+      const k = n.name.trim().toLowerCase();
+      if (!seen.has(k)) return seen.add(k), n;
+      const name = nextName(n.name.trim(), used);
+      used.add(name.toLowerCase());
+      return { ...n, name };
     });
     return next;
   }
@@ -578,9 +630,15 @@ export function applyValidationFix(
     return next;
   }
 
+  if (fixType.startsWith('fix-node-vlan:')) {
+    const id = fixType.slice('fix-node-vlan:'.length);
+    next.nodes = next.nodes.map((n) => (n.id === id ? { ...n, ipConfig: { ...n.ipConfig, vlans: '100' } } : n));
+    return next;
+  }
+
   if (fixType.startsWith('fix-mef:')) {
     const id = fixType.slice('fix-mef:'.length);
-    next.links = next.links.map((l) => (l.id === id ? { ...l, mefEirMbps: l.mefCirMbps } : l));
+    next.links = next.links.map((l) => (l.id === id ? { ...l, mefCirMbps: Math.round((parseGbps(l.capacity) ?? 0) * 1000) } : l));
     return next;
   }
 
@@ -627,186 +685,29 @@ export function applyValidationFix(
     return next;
   }
 
+  const names = new Set(next.nodes.map((n) => n.name.trim().toLowerCase()));
+  const nameFor = (name: string) => (names.has(name.toLowerCase()) ? nextName(name, names) : name);
+  const pool = () => new AddressPool(usedAddresses([next, ...others]));
+
   if (fixType === 'fix-add-nrf') {
     const anchor = next.nodes.find((n) => n.type === 'amf') ?? next.nodes[0];
-    const nrfDef = ELEMENT_MAP['nrf'];
-    const nrfId = `nrf-fix-${Date.now()}`;
-    next.nodes.push({
-      id: nrfId,
-      type: 'nrf',
-      category: nrfDef.category,
-      name: 'NRF-01',
-      vendor: 'Vendor-Neutral',
-      model: 'NRF',
-      deployment: 'CNF',
-      cloudPlatform: 'Kubernetes Telco CaaS',
-      standardRef: nrfDef.standardRef,
-      x: anchor ? anchor.x : 560,
-      y: anchor ? Math.max(40, anchor.y - 130) : 120,
-      width: 112,
-      height: 86,
-      zoneId: anchor?.zoneId,
-      status: 'New',
-      ipConfig: {
-        mgmtIp: '10.10.2.250/24',
-        mgmtIpv6: 'fd00:2::250/64',
-        loopbackIp: '10.255.2.250/32',
-        signalingIp: '10.20.2.250/24',
-        userPlaneIp: '',
-        asn: '64512',
-        vrf: 'VRF_5GC_SBA',
-        vlans: '210',
-        sliceSnssai: 'SST=1/SD=000001',
-      },
-      specs: {
-        capacity: '100k Reg/s',
-        subscribers: '2M',
-        redundancy: '1+1',
-        vcpu: 8,
-        ramGb: 32,
-        storageTb: 2,
-        gpuSpec: '',
-        l1Accel: '',
-        rtKernel: false,
-        sriovDpdk: false,
-        ptpSyncClass: 'G.8275.1',
-        nic: '2x 25G',
-        swVersion: 'Rel-18',
-        site: 'Region-1',
-        dc: 'Core-DC-01',
-        rackId: 'RACK-01',
-        rackRu: 6,
-        rackHeightU: 2,
-        unitCostUsd: 12000,
-      },
+    const free = pool();
+    const nrf = makeNode('nrf', nameFor('NRF-01'), anchor.x, Math.max(40, anchor.y - 130), free.node(), {
+      zoneId: anchor.zoneId,
       notes: 'Auto-inserted by 3GPP TS 23.501 validator.',
-      customFields: [],
+      specs: { ...anchor.specs, capacity: '100k Reg/s', vcpu: 8, ramGb: 32, storageTb: 2, gpuSpec: '', l1Accel: '', rtKernel: false, sriovDpdk: false, unitCostUsd: 12000 },
     });
-    if (anchor) {
-      next.links.push({
-        id: `lnk-nrf-${Date.now()}`,
-        sourceId: anchor.id,
-        sourcePort: 'N',
-        targetId: nrfId,
-        targetPort: 'S',
-        interfaceName: 'Nnrf',
-        plane: 'SBA',
-        protocol: 'HTTP/2 mTLS',
-        capacity: '25 Gbps',
-        utilizationPct: 20,
-        media: 'DC Fabric',
-        latencyMs: 1,
-        opticalBudgetDb: 0,
-        distanceKm: 0.1,
-        mtu: 1500,
-        qos: 'CS6',
-        mefServiceType: 'E-Line',
-        mefCirMbps: 10000,
-        mefEirMbps: 10000,
-        redundancy: '1+1',
-        srcPortName: 'eth0',
-        srcIp: '10.20.2.20/24',
-        dstPortName: 'eth0',
-        dstIp: '10.20.2.250/24',
-        vlanId: '210',
-        vrf: 'VRF_5GC_SBA',
-        routing: 'orthogonal',
-        arrow: 'both',
-        dashed: false,
-        notes: '',
-      });
-    }
+    next.nodes.push(nrf);
+    next.links.push(makeLink(anchor, nrf, ['N', 'S'], free.link(), { interfaceName: 'Nnrf', plane: 'SBA', protocol: 'HTTP/2 mTLS', capacity: '25 Gbps', media: 'DC Fabric', latencyMs: 1, opticalBudgetDb: 0, distanceKm: 0.1, mtu: 1500, vlanId: '210', dashed: false }));
     return next;
   }
 
   if (fixType === 'fix-add-ptp') {
     const anchor = next.nodes.find((n) => ['gnb', 'o-ru', 'o-du', 'anb'].includes(n.type)) ?? next.nodes[0];
-    const ptpDef = ELEMENT_MAP['ptp-gm'];
-    const ptpId = `ptp-fix-${Date.now()}`;
-    next.nodes.push({
-      id: ptpId,
-      type: 'ptp-gm',
-      category: ptpDef.category,
-      name: 'PTP-GM-01',
-      vendor: 'Vendor-Neutral',
-      model: 'ePRTC',
-      deployment: 'PNF',
-      cloudPlatform: 'Hardware Chassis',
-      standardRef: ptpDef.standardRef,
-      x: anchor ? anchor.x + 170 : 320,
-      y: anchor ? Math.max(40, anchor.y - 120) : 100,
-      width: 112,
-      height: 86,
-      status: 'New',
-      ipConfig: {
-        mgmtIp: '10.10.9.10/24',
-        mgmtIpv6: 'fd00:9::10/64',
-        loopbackIp: '10.255.9.10/32',
-        signalingIp: '',
-        userPlaneIp: '',
-        asn: '64512',
-        vrf: 'VRF_SYNC',
-        vlans: '900',
-        sliceSnssai: '',
-      },
-      specs: {
-        capacity: '±30 ns ePRTC',
-        subscribers: '',
-        redundancy: '1+1',
-        vcpu: 0,
-        ramGb: 0,
-        storageTb: 0,
-        gpuSpec: '',
-        l1Accel: '',
-        rtKernel: false,
-        sriovDpdk: false,
-        ptpSyncClass: 'ePRTC-A',
-        nic: '4x 10G SFP+',
-        swVersion: 'G.8275.1',
-        site: 'Metro-Hub',
-        dc: 'Agg-Hub-01',
-        rackId: 'RACK-01',
-        rackRu: 40,
-        rackHeightU: 1,
-        unitCostUsd: 18500,
-      },
-      notes: 'Auto-inserted by ITU-T G.8271.1 sync validator.',
-      customFields: [],
-    });
-    if (anchor) {
-      next.links.push({
-        id: `lnk-ptp-${Date.now()}`,
-        sourceId: ptpId,
-        sourcePort: 'S',
-        targetId: anchor.id,
-        targetPort: 'N',
-        interfaceName: 'G.8275.1',
-        plane: 'Sync',
-        protocol: 'IEEE 1588v2',
-        capacity: '1 Gbps',
-        utilizationPct: 5,
-        media: 'SMF-28',
-        latencyMs: 0.05,
-        opticalBudgetDb: 8,
-        distanceKm: 5,
-        mtu: 1500,
-        qos: 'Class C',
-        mefServiceType: 'E-Line',
-        mefCirMbps: 1000,
-        mefEirMbps: 1000,
-        redundancy: '1+1',
-        srcPortName: 'ptp0',
-        srcIp: '10.10.9.10/24',
-        dstPortName: 'ptp0',
-        dstIp: '10.10.9.11/24',
-        vlanId: '900',
-        vrf: 'VRF_SYNC',
-        routing: 'orthogonal',
-        arrow: 'forward',
-        dashed: true,
-        notes: '',
-      });
-    }
+    const free = pool();
+    const gm = makeNode('ptp-gm', nameFor('PTP-GM-01'), anchor.x + 170, Math.max(40, anchor.y - 120), free.node(), { notes: 'Auto-inserted by ITU-T G.8271.1 sync validator.' });
+    next.nodes.push(gm);
+    next.links.push(makeLink(gm, anchor, ['S', 'N'], free.link(), { interfaceName: 'G.8275.1', plane: 'Sync', protocol: 'IEEE 1588v2', capacity: '1 Gbps', utilizationPct: 5, latencyMs: 0.05, mtu: 1500, vlanId: '900', vrf: 'VRF_SYNC', arrow: 'forward', dashed: true }));
     return next;
   }
 
@@ -817,37 +718,23 @@ export function applyValidationFix(
   if (fixType.startsWith('fix-link:')) {
     const [, srcId, dstId, presetKey] = fixType.split(':');
     const preset = PRESET_MAP[presetKey] ?? PRESET_MAP['n4'];
-    next.links.push({
-      id: `lnk-fix-${Date.now()}-${fixCount++}`,
-      sourceId: srcId,
-      sourcePort: 'E',
-      targetId: dstId,
-      targetPort: 'W',
-      interfaceName: preset.name,
-      plane: preset.plane,
-      protocol: preset.protocol,
-      capacity: preset.defaultCapacity,
-      utilizationPct: 25,
-      media: 'SMF-28 / DC',
-      latencyMs: preset.defaultLatencyMs,
-      opticalBudgetDb: 0,
-      distanceKm: 1,
-      mtu: preset.defaultMtu,
-      qos: preset.qos,
-      mefServiceType: 'E-Line',
-      mefCirMbps: 10000,
-      mefEirMbps: 10000,
-      redundancy: '1+1',
-      srcPortName: 'et-0/0/1',
-      ...new AddressPool(usedAddresses([next])).link(),
-      dstPortName: 'et-0/0/2',
-      vlanId: '200',
-      vrf: 'VRF_5GC_SBA',
-      routing: 'orthogonal',
-      arrow: 'both',
-      dashed: preset.dashed,
-      notes: 'Auto-wired by SDO validator.',
-    });
+    const [src, dst] = [srcId, dstId].map((id) => next.nodes.find((n) => n.id === id));
+    if (!src || !dst) return next;
+    next.links.push(
+      makeLink(src, dst, chooseOptimalPorts(src, dst), pool().link(), {
+        id: newId('lnk-fix'),
+        interfaceName: preset.name,
+        plane: preset.plane,
+        protocol: preset.protocol,
+        capacity: preset.defaultCapacity,
+        latencyMs: preset.defaultLatencyMs,
+        distanceKm: 1,
+        mtu: preset.defaultMtu,
+        qos: preset.qos,
+        dashed: preset.dashed,
+        notes: 'Auto-wired by SDO validator.',
+      })
+    );
     return next;
   }
 

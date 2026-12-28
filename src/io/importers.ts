@@ -1,10 +1,12 @@
 import { CanvasAnnotation, CanvasGraph, NetworkLink, NetworkNode, ProjectMetadata, ProjectState } from '../types/network';
 import { ELEMENT_MAP } from '../data/library';
 import { DEFAULT_CAPACITY } from '../engine/capacity';
+import { autoLayout } from '../engine/layout';
 import { inflate } from './inflate';
 import { buildLinkFromImport, buildNodeFromImport, completeNode, completeZone, matchTelcoLabel, overlay } from './importModel';
 import { PdfFile } from './pdfReader';
 import { ShapeBox, ShapeLine, shapesToGraph, ShapeText } from './shapeGraph';
+import { LINK_CSV, NODE_CSV } from './tables';
 import { readZip } from './zipUtils';
 
 const IPV4 = /\b(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?\b/;
@@ -268,7 +270,6 @@ export function completeGraph(raw: Raw, id = 'root', fallbackName = 'Imported ar
     const a: CanvasAnnotation = { id: `ann-${i}`, x: 80, y: 40, text: '', fontSize: 12 };
     overlay(a, r);
     if (typeof r.color === 'string') a.color = r.color;
-    if (typeof r.calloutTargetId === 'string') a.calloutTargetId = r.calloutTargetId;
     return a;
   });
   return { id, name: String(raw.name ?? fallbackName), nodes, links, containers: list(raw.containers).map(completeZone), annotations };
@@ -276,7 +277,7 @@ export function completeGraph(raw: Raw, id = 'root', fallbackName = 'Imported ar
 
 /** Project settings that travel with a file, besides its main canvas. */
 export type ProjectRestore = Partial<
-  Pick<ProjectState, 'subCanvases' | 'milestones' | 'viewMode' | 'perspective' | 'visualStyle' | 'capacity'>
+  Pick<ProjectState, 'subCanvases' | 'milestones' | 'viewMode' | 'perspective' | 'visualStyle' | 'capacity' | 'gridSize' | 'snapToGrid' | 'showTitleBlock' | 'showMinimap'>
 > & {
   metadata?: Partial<ProjectMetadata>;
   traceUnderlay?: Partial<ProjectState['traceUnderlay']>;
@@ -315,7 +316,8 @@ export function parseJsonProject(text: string): { graph: CanvasGraph; project?: 
           timestamp: String(m.timestamp ?? ''),
           author: String(m.author ?? ''),
           summary: String(m.summary ?? ''),
-          graph: completeGraph(m.graph as Raw),
+          graph: completeGraph(m.graph as Raw, typeof (m.graph as Raw).id === 'string' ? ((m.graph as Raw).id as string) : undefined),
+          ...(typeof m.canvasId === 'string' ? { canvasId: m.canvasId } : {}),
         })),
     };
     const meta = p.metadata;
@@ -325,6 +327,8 @@ export function parseJsonProject(text: string): { graph: CanvasGraph; project?: 
     if (isRaw(p.capacity)) project.capacity = overlay({ ...DEFAULT_CAPACITY }, p.capacity);
     if (p.viewMode === 'HLD' || p.viewMode === 'LLD') project.viewMode = p.viewMode;
     if (p.visualStyle === '2d' || p.visualStyle === '2.5d') project.visualStyle = p.visualStyle;
+    for (const k of ['snapToGrid', 'showTitleBlock', 'showMinimap'] as const) if (typeof p[k] === 'boolean') project[k] = p[k];
+    if (typeof p.gridSize === 'number' && p.gridSize >= 5 && p.gridSize <= 100) project.gridSize = p.gridSize;
     const view = (['logical', 'physical', 'planes', 'slices', 'sync'] as const).find((v) => v === p.perspective);
     if (view) project.perspective = view;
     return { graph: completeGraph(p.rootGraph as Raw), project };
@@ -434,7 +438,7 @@ async function parseDrawio(doc: Document): Promise<CanvasGraph> {
       const color = style.match(/strokeColor=(#[0-9a-f]{6})/i)?.[1];
       zones.push(completeZone({ id: `dio-z-${c.id}`, label: c.text[0] || 'Zone', containerType: c.wrap?.getAttribute('containerType') ?? 'Domain Swimlane', x: p.x, y: p.y, width: c.w || 260, height: c.h || 240, color }, zones.length));
     } else if (kind === 'note' || /(^|;)text(;|$)/.test(style)) {
-      if (c.text.length) annotations.push({ id: `dio-a-${c.id}`, x: p.x, y: p.y + 12, text: c.text.join('\n'), fontSize: Number(c.wrap?.getAttribute('fontSize')) || 12 });
+      if (c.text.length) annotations.push({ id: `dio-a-${c.id}`, x: p.x, y: p.y + 12, text: c.text.join('\n'), fontSize: Number(c.wrap?.getAttribute('fontSize')) || 12, color: c.wrap?.getAttribute('color') || undefined });
     } else {
       const ip = c.wrap?.getAttribute('mgmtIp') ?? c.text.map((t) => t.match(IPV4)?.[0]).find(Boolean) ?? '';
       const name = c.text.map((t) => (ip ? t.replace(ip, '') : t).trim()).find(Boolean);
@@ -507,32 +511,66 @@ export function readCsv(text: string): string[][] {
   return rows.map((r) => r.map((v) => v.trim().replace(/^'(?=[=+@])/, ''))).filter((r) => r.some(Boolean));
 }
 
-/** Parses a CSV node inventory or link matrix into a CanvasGraph. */
-export function parseCsvToGraph(csvText: string, fileName: string): CanvasGraph {
-  const rows = readCsv(csvText);
-  if (rows.length < 2) throw new Error('CSV needs a header row and at least one data row.');
-  const headers = rows[0].map((h) => h.toLowerCase());
-  const col = (...tests: RegExp[]) => {
-    for (const t of tests) {
-      const i = headers.findIndex((h) => t.test(h));
-      if (i >= 0) return i;
-    }
-    return -1;
-  };
-  const at = (r: string[], i: number) => (i >= 0 ? r[i] ?? '' : '');
-  const data = rows.slice(1);
+/** An empty cell in one of these columns means the usual value. In any other column it means empty. */
+const NEEDED = new Set(['category', 'standardRef', 'deployment', 'status', 'cloudPlatform', 'capacity', 'redundancy', 'interfaceName', 'plane', 'protocol']);
+const isYes = (v: string) => (/^(true|yes|y|1|on)$/i.test(v) ? 'true' : /^(false|no|n|0|off)$/i.test(v) ? 'false' : v);
+
+/** Parses CSV node inventories and link matrices into one CanvasGraph. */
+export function parseCsvToGraph(files: Array<{ name: string; text: string }>): CanvasGraph {
   const nodes: NetworkNode[] = [];
   const links: NetworkLink[] = [];
+  const zones: CanvasGraph['containers'] = [];
+  const known = new Map<string, NetworkNode>();
   const place = (i: number): [number, number] => [80 + (i % 5) * 200, 100 + Math.floor(i / 5) * 140];
-  const s = col(/^(source|from)$/, /source|^from/);
-  const t = col(/^(target|destination|to)$/, /target|destination/);
+  const tables = files.map(({ name, text }) => {
+    const rows = readCsv(text);
+    if (rows.length < 2) throw new Error(files.length > 1 ? `${name} needs a header row and at least one data row.` : 'CSV needs a header row and at least one data row.');
+    const headers = rows[0].map((h) => h.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim());
+    /** The first test that any column passes wins. A text test needs the exact title. */
+    const col = (...tests: Array<RegExp | string>) => {
+      for (const t of tests) {
+        const i = headers.findIndex((h) => (typeof t === 'string' ? h === t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() : t.test(h)));
+        if (i >= 0) return i;
+      }
+      return -1;
+    };
+    const s = col('source', 'from', 'source node', 'source device', /^(source|from)(?!.*(ip|port|address))/);
+    const t = col('target', 'destination', 'to', 'target node', 'target device', /^(target|destination)(?!.*(ip|port|address))/);
+    return { data: rows.slice(1), col, s, t, isLinks: s >= 0 && t >= 0 };
+  });
+  const at = (r: string[], i: number) => (i >= 0 ? r[i] ?? '' : '');
 
-  if (s >= 0 && t >= 0) {
-    const fields: Array<[string, number]> = [
-      ['interfaceName', col(/interface|ref/)], ['capacity', col(/cap|bandwidth|bw/)], ['mtu', col(/mtu/)], ['plane', col(/plane/)],
-      ['protocol', col(/protocol/)], ['latencyMs', col(/latency/)], ['vlanId', col(/vlan/)],
-    ];
-    const known = new Map<string, NetworkNode>();
+  // Nodes first, so that a link matrix finds them whatever the order of the files
+  for (const { data, col } of tables.filter((x) => !x.isLinks)) {
+    const loose: Record<string, RegExp[]> = {
+      Hostname: [/^(name|node|device)$/, /name|host/], Type: [/type|role/], Deployment: [/^deploy/], Vendor: [/vendor|manufacturer/], Standard: [/^standard/],
+      'Mgmt IP': [/(mgmt|management).*ip(?!v6)/, /^ip( address)?$/, /\bip(v4)?\b/], 'Loopback IP': [/loopback/], VRF: [/^vrf/], VLAN: [/^vlan/], Slice: [/slice|nssai/],
+      Capacity: [/^capacity/], Redundancy: [/^redundancy/], vCPU: [/cpu/], 'RAM GB': [/\bram\b/], 'Cost USD': [/cost/],
+    };
+    const cols = NODE_CSV.map(([h, path]) => ({ i: col(h, ...(loose[h] ?? [])), path }));
+    const [ct, cz, cf] = [cols.find((c) => c.path[1] === 'type')!.i, col('zone'), col('custom fields')];
+    const cn = Math.max(0, cols.find((c) => c.path[1] === 'name')!.i);
+    data.forEach((r) => {
+      const type = at(r, ct);
+      const n = buildNodeFromImport(`csv-n-${nodes.length}`, at(r, cn) || `Node-${nodes.length + 1}`, ...place(nodes.length), ELEMENT_MAP[type] ? type : matchTelcoLabel(type) ?? undefined);
+      for (const part of ['', 'ipConfig', 'specs'] as const) {
+        const given = cols.filter((c) => c.path[0] === part && c.path[1] !== 'type' && c.path[1] !== 'name' && (at(r, c.i) || (c.i >= 0 && !NEEDED.has(c.path[1])))).map((c) => [c.path[1], ['rtKernel', 'sriovDpdk'].includes(c.path[1]) ? isYes(at(r, c.i)) : at(r, c.i)]);
+        overlay(part ? n[part] : n, Object.fromEntries(given));
+      }
+      const label = at(r, cz);
+      if (label) {
+        let zone = zones.find((z) => z.label === label);
+        if (!zone) zones.push((zone = completeZone({ id: `csv-z-${zones.length}`, label }, zones.length)));
+        n.zoneId = zone.id;
+      }
+      n.customFields = at(r, cf).split(';').map((x) => x.split(':')).filter((x) => x[0].trim()).map(([key, ...v]) => ({ key: key.trim(), value: v.join(':').trim() }));
+      nodes.push(n);
+      if (!known.has(n.name.toLowerCase())) known.set(n.name.toLowerCase(), n);
+    });
+  }
+  for (const { data, col, s, t } of tables.filter((x) => x.isLinks)) {
+    const loose: Record<string, RegExp[]> = { Interface: [/interface|ref/], Capacity: [/cap|bandwidth|\bbw\b/], MTU: [/mtu/], Plane: [/plane/], Protocol: [/protocol/], 'Latency ms': [/latency|delay/], 'Distance km': [/distance|\bkm\b/], VLAN: [/vlan/], VRF: [/vrf/], 'Utilization %': [/util|load/], Media: [/media/], QoS: [/qos/] };
+    const cols = LINK_CSV.map(([h, key]) => ({ i: col(h, ...(loose[h] ?? [])), key }));
     const ensure = (name: string) => {
       const k = name.toLowerCase();
       let n = known.get(k);
@@ -543,34 +581,16 @@ export function parseCsvToGraph(csvText: string, fileName: string): CanvasGraph 
       }
       return n;
     };
-    data.forEach((r, i) => {
+    data.forEach((r) => {
       if (!at(r, s) || !at(r, t)) return;
-      const given = Object.fromEntries(fields.filter(([, c]) => at(r, c)).map(([k, c]) => [k, at(r, c)]));
-      links.push(buildLinkFromImport(`csv-l-${i}`, ensure(at(r, s)), ensure(at(r, t)), given));
-    });
-  } else {
-    const cn = Math.max(0, col(/^(hostname|name|node)$/, /name|host/));
-    const ct = col(/^type$/, /type|role/);
-    const pick = (r: string[], spec: Array<[string, number]>) => Object.fromEntries(spec.filter(([, c]) => at(r, c)).map(([k, c]) => [k, at(r, c)]));
-    const top: Array<[string, number]> = [['deployment', col(/^deploy/)], ['vendor', col(/vendor/)], ['standardRef', col(/^standard/)]];
-    const ip: Array<[string, number]> = [
-      ['mgmtIp', col(/mgmt.*ip|management.*ip/, /^ip( address)?$/, /\bip(v4)?\b/)],
-      ['loopbackIp', col(/loopback/)], ['vrf', col(/^vrf/)], ['vlans', col(/^vlan/)], ['sliceSnssai', col(/slice|nssai/)],
-    ];
-    const sp: Array<[string, number]> = [
-      ['capacity', col(/^capacity/)], ['redundancy', col(/^redundancy/)], ['vcpu', col(/vcpu/)], ['ramGb', col(/\bram\b/)], ['unitCostUsd', col(/cost/)],
-    ];
-    data.forEach((r, i) => {
-      const type = at(r, ct);
-      const n = buildNodeFromImport(`csv-n-${i}`, at(r, cn) || `Node-${i + 1}`, ...place(i), ELEMENT_MAP[type] ? type : matchTelcoLabel(type) ?? undefined);
-      overlay(n, pick(r, top));
-      overlay(n.ipConfig, pick(r, ip));
-      overlay(n.specs, pick(r, sp));
-      nodes.push(n);
+      const given = Object.fromEntries(cols.filter((c) => at(r, c.i) || (c.i >= 0 && !NEEDED.has(c.key))).map((c) => [c.key, at(r, c.i)]));
+      links.push(buildLinkFromImport(`csv-l-${links.length}`, ensure(at(r, s)), ensure(at(r, t)), given));
     });
   }
   if (!nodes.length) throw new Error('No usable rows were found in this CSV.');
-  return { id: 'root', name: fileName.replace(/\.csv$/i, ''), containers: [], nodes, links, annotations: [] };
+  const graph: CanvasGraph = { id: 'root', name: files[0].name.replace(/\.csv$/i, ''), containers: zones, nodes, links, annotations: [] };
+  // A table has no positions, so a file with zones or links is arranged
+  return zones.length || links.length ? autoLayout(graph) : graph;
 }
 
 /* ---------------------------------- Photos -------------------------------- */
@@ -676,7 +696,7 @@ export async function autoVectorizePhoto(imageDataUrl: string, fileName: string)
             id: `vec-ann-${Date.now()}`,
             x: 60,
             y: 30,
-            text: `Auto-vectorized ${nodes.length} regions from ${fileName} (trace image kept underneath at 25%)`,
+            text: `Auto-vectorized ${nodes.length} regions from ${fileName} (trace image kept underneath)`,
             fontSize: 12,
           },
         ],

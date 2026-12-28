@@ -1,6 +1,7 @@
 import { CanvasGraph, ProjectState, ValidationFinding, ViewMode } from '../types/network';
-import { buildScene, LABEL_FONT, SceneLink } from './scene';
-import { IconRenderer, INVENTORY_COLUMNS, LINK_COLUMNS } from './pdfWriter';
+import { buildScene, LABEL_FONT, noteColor, SceneLink } from './scene';
+import { IconRenderer } from './pdfWriter';
+import { reportTables } from './tables';
 import { writeZip, ZipEntryInput } from './zipUtils';
 
 const SLIDE_W = 12192000;
@@ -139,7 +140,7 @@ export async function buildPptx(graph: CanvasGraph, state: ProjectState, finding
   const m = state.metadata;
   const cost = graph.nodes.reduce((a, n) => a + (n.specs.unitCostUsd || 0), 0);
   const count = (sev: string) => findings.filter((x) => x.severity === sev).length;
-  const foot = [m.customer, `Rev ${m.revision}`, m.date, m.confidentiality].filter(Boolean).join('  |  ');
+  const foot = [m.projectCode, m.customer, `Rev ${m.revision}`, m.date, m.confidentiality].filter(Boolean).join('  |  ');
   const footer = (id: number) =>
     shape({ id, name: 'Document footer', x: LEFT, y: 6530000, w: WIDTH - 900000, h: 230000, runs: [{ t: foot, pt: 9, color: '64748B' }], inset: 0, textBox: true, hint: { k: 'skip' } }) +
     `<p:sp><p:nvSpPr><p:cNvPr id="${id + 1}" name="Slide Number"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="sldNum" sz="quarter" idx="12"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:fld id="{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}" type="slidenum"><a:rPr lang="en-US"/><a:t>${deck.slides.length + 1}</a:t></a:fld><a:endParaRPr lang="en-US"/></a:p></p:txBody></p:sp>`;
@@ -149,7 +150,7 @@ export async function buildPptx(graph: CanvasGraph, state: ProjectState, finding
     shape({ id, name: `Cover ${id}`, x: 720000, y, w: 10750000, h, runs: [{ t, pt, bold, color }], textBox: true, hint: { k: 'skip' } });
   deck.slide(
     titleShape(m.title).replace('<p:spPr/>', '<p:spPr><a:xfrm><a:off x="720000" y="1300000"/><a:ext cx="10750000" cy="1050000"/></a:xfrm></p:spPr>').replace('<a:bodyPr/>', '<a:bodyPr anchor="b"><a:normAutofit/></a:bodyPr>').replace(/<a:rPr (lang="[^"]+") dirty="0"\/>/, '<a:rPr $1 sz="3600" b="1" dirty="0"><a:solidFill><a:srgbClr val="F1F5F9"/></a:solidFill></a:rPr>') +
-      cover(3, 2400000, 480000, [m.subtitle, graph.name].filter(Boolean).join(' · '), 18, false, '38BDF8') +
+      cover(3, 2400000, 480000, [m.projectCode, m.subtitle, graph.name].filter(Boolean).join(' · '), 18, false, '38BDF8') +
       cover(4, 3400000, 420000, `Customer: ${m.customer}   |   Author: ${m.author}   |   Rev: ${m.revision}   |   Date: ${m.date}   |   ${m.confidentiality}`, 13, false, 'CBD5E1') +
       cover(5, 4150000, 420000, `Elements: ${graph.nodes.length}   |   Links: ${graph.links.length}   |   BOM estimate: $${cost.toLocaleString('en-US')}   |   Standards: ${count('error')} errors, ${count('warning')} warnings`, 14, true, count('error') ? 'F87171' : '34D399') +
       cover(6, 5900000, 360000, 'Generated offline by NetArch Studio Pro', 11, false, '94A3B8'),
@@ -200,7 +201,7 @@ export async function buildPptx(graph: CanvasGraph, state: ProjectState, finding
     }
     for (const a of graph.annotations) {
       const lines = a.text.split('\n');
-      body += shape({ id: id++, name: 'Note', x: X(a.x), y: Y(a.y - a.fontSize), w: Math.max(...lines.map((t) => t.length)) * a.fontSize * 0.6 * s, h: lines.length * a.fontSize * 1.4 * s, inset: 0, textBox: true, wrap: false, runs: lines.map((t) => ({ t, pt: pt(a.fontSize), color: '334155' })), hint: { k: 'note', size: a.fontSize } });
+      body += shape({ id: id++, name: 'Note', x: X(a.x), y: Y(a.y - a.fontSize), w: Math.max(...lines.map((t) => t.length)) * a.fontSize * 0.6 * s, h: lines.length * a.fontSize * 1.4 * s, inset: 0, textBox: true, wrap: false, runs: lines.map((t) => ({ t, pt: pt(a.fontSize), color: (noteColor(a) ?? '#334155').slice(1) })), hint: { k: 'note', size: a.fontSize, color: noteColor(a) } });
     }
     deck.slide(body + footer(id), images);
   }
@@ -234,9 +235,7 @@ export async function buildPptx(graph: CanvasGraph, state: ProjectState, finding
       );
     });
   };
-  const names = new Map(graph.nodes.map((n) => [n.id, n.name]));
-  table('IP plan and element inventory', INVENTORY_COLUMNS, graph.nodes.map((n) => INVENTORY_COLUMNS.map((c) => c.v(n))), 165);
-  table('Interface and link matrix', LINK_COLUMNS, graph.links.map((l) => LINK_COLUMNS.map((c) => c.v(l, (i) => names.get(i) ?? '-'))), 165);
+  for (const t of reportTables(graph)) table(t.title, t.cols, t.rows, 165);
   table(
     `Standards audit: ${count('error')} errors, ${count('warning')} warnings`,
     [{ h: 'Severity', w: 10 }, { h: 'Body', w: 10 }, { h: 'Reference', w: 24 }, { h: 'Finding', w: 70 }],

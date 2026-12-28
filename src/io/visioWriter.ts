@@ -2,7 +2,7 @@ import { CanvasGraph, NetworkLink, NetworkNode, ProjectState, ViewMode } from '.
 import { ELEMENT_MAP } from '../data/library';
 import { IconRenderer } from './pdfWriter';
 import { escXml } from './pptxWriter';
-import { buildScene, LABEL_FONT, SceneLink } from './scene';
+import { buildScene, LABEL_FONT, noteColor, SceneLink } from './scene';
 import { writeZip } from './zipUtils';
 
 const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
@@ -169,7 +169,7 @@ export async function buildVsdx(graph: CanvasGraph, state: ProjectState, icon: I
     const noShape = cell('FillPattern', 0) + cell('LinePattern', 0);
 
     // Title block
-    const foot = [m.customer, m.author, `Rev ${m.revision}`, m.date, m.confidentiality].filter(Boolean).join('  |  ');
+    const foot = [m.projectCode, m.customer, m.author, `Rev ${m.revision}`, m.date, m.confidentiality].filter(Boolean).join('  |  ');
     shapes += `${open('Title')}${place(MARGIN, pageH - MARGIN * 0.6, pageW - MARGIN * 2, 0.3)}${noShape}${free}${layer('Title')}${cell('VerticalAlign', 0)}${inset(0)}${marker({ k: 'skip' })}${characters([{ pt: 16, color: '#0F172A', bold: true }])}${paragraph(0)}${text([{ t: `${m.title} · ${mode}`, font: 0 }])}</Shape>`;
     shapes += `${open('Document details')}${place(MARGIN, pageH - MARGIN * 0.6 - 0.3, pageW - MARGIN * 2, 0.22)}${noShape}${free}${layer('Title')}${cell('VerticalAlign', 0)}${inset(0)}${marker({ k: 'skip' })}${characters([{ pt: 9, color: '#64748B' }])}${paragraph(0)}${text([{ t: foot, font: 0 }])}</Shape>`;
 
@@ -242,7 +242,7 @@ export async function buildVsdx(graph: CanvasGraph, state: ProjectState, icon: I
       const lines = a.text.split('\n');
       const w = (Math.max(...lines.map((t) => t.length)) * a.fontSize * 0.6) / PX;
       const h = (lines.length * a.fontSize * 1.4) / PX;
-      shapes += `${open('Note')}${place(X(a.x), Y(a.y - a.fontSize), Math.max(w, 0.2), h)}${noShape}${free}${layer('Notes')}${cell('VerticalAlign', 0)}${inset(0)}${marker({ k: 'note', size: a.fontSize })}${characters([{ pt: a.fontSize * 0.75, color: '#334155' }])}${paragraph(0)}${text(lines.map((t) => ({ t, font: 0 })))}</Shape>`;
+      shapes += `${open('Note')}${place(X(a.x), Y(a.y - a.fontSize), Math.max(w, 0.2), h)}${noShape}${free}${layer('Notes')}${cell('VerticalAlign', 0)}${inset(0)}${marker({ k: 'note', size: a.fontSize, color: noteColor(a) })}${characters([{ pt: a.fontSize * 0.75, color: noteColor(a) ?? '#334155' }])}${paragraph(0)}${text(lines.map((t) => ({ t, font: 0 })))}</Shape>`;
     }
     pages.push({ name: mode, w: pageW, h: pageH, layers, images, xml: `${HEAD}<PageContents ${NS}><Shapes>${shapes}</Shapes>${connects ? `<Connects>${connects}</Connects>` : ''}</PageContents>` });
   }

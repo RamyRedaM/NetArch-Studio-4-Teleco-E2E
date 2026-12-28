@@ -75,8 +75,14 @@ export async function listProjects(): Promise<ProjectSummary[]> {
   return all.sort((a, b) => b.savedAt - a.savedAt);
 }
 
+/** The project to open when the browser no longer says which one was open: the one saved last. */
+export async function lastProject(): Promise<ProjectRecord | undefined> {
+  const [last] = await listProjects();
+  return last && loadProject(last.id);
+}
+
 /** The open project is mirrored in localStorage, because that can be read before the first paint. */
-export function readMirror(): { id: string; savedAt: number; state: ProjectState | null } {
+export function readMirror(): { id: string; savedAt: number; state: ProjectState | null; known: boolean } {
   let state: ProjectState | null = null;
   let meta: { id?: string; savedAt?: number } = {};
   try {
@@ -86,7 +92,7 @@ export function readMirror(): { id: string; savedAt: number; state: ProjectState
   } catch {
     // damaged or blocked storage: start from what could be read
   }
-  return { id: meta.id ?? newProjectId(), savedAt: state ? meta.savedAt ?? 0 : 0, state };
+  return { known: !!meta.id, id: meta.id ?? newProjectId(), savedAt: state ? meta.savedAt ?? 0 : 0, state };
 }
 export function writeMirror(id: string, savedAt: number, state: ProjectState): boolean {
   try {

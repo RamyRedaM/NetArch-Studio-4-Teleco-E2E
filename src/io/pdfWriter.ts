@@ -1,5 +1,6 @@
-import { CanvasGraph, NetworkLink, NetworkNode, ProjectState, ValidationFinding, ViewMode } from '../types/network';
-import { arrowEnds, buildScene, LABEL_FONT } from './scene';
+import { CanvasGraph, NetworkNode, ProjectState, ValidationFinding, ViewMode } from '../types/network';
+import { arrowEnds, buildScene, LABEL_FONT, noteColor } from './scene';
+import { reportTables } from './tables';
 
 const HELV = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
 const HELV_B = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
@@ -267,8 +268,8 @@ async function drawDiagram(doc: PdfDoc, graph: CanvasGraph, state: ProjectState,
     doc.op('EMC');
   }
   for (const a of graph.annotations) {
-    tag({ K: 'note', Name: a.text, X: a.x - sc.minX, Y: a.y - sc.minY, Size: a.fontSize });
-    a.text.split('\n').forEach((t, i) => doc.text(t, X(a.x), Y(a.y + i * a.fontSize * 1.3), a.fontSize * s, 'R', '#334155'));
+    tag({ K: 'note', Name: a.text, X: a.x - sc.minX, Y: a.y - sc.minY, Size: a.fontSize, ...(noteColor(a) ? { Color: noteColor(a)! } : {}) });
+    a.text.split('\n').forEach((t, i) => doc.text(t, X(a.x), Y(a.y + i * a.fontSize * 1.3), a.fontSize * s, 'R', noteColor(a) ?? '#334155'));
     doc.op('EMC');
   }
 }
@@ -341,39 +342,14 @@ function drawTable(doc: PdfDoc, title: string, state: ProjectState, cols: Array<
   });
 }
 
-export const INVENTORY_COLUMNS: Array<{ h: string; w: number; v: (n: NetworkNode) => string }> = [
-  { h: 'Hostname', w: 17, v: (n) => n.name },
-  { h: 'Type', w: 12, v: (n) => n.type },
-  { h: 'Standard', w: 21, v: (n) => n.standardRef },
-  { h: 'Deploy', w: 7, v: (n) => n.deployment },
-  { h: 'Mgmt IP', w: 14, v: (n) => n.ipConfig.mgmtIp || '-' },
-  { h: 'Loopback', w: 14, v: (n) => n.ipConfig.loopbackIp || '-' },
-  { h: 'VRF', w: 14, v: (n) => n.ipConfig.vrf || '-' },
-  { h: 'Redundancy', w: 10, v: (n) => n.specs.redundancy },
-];
-export const LINK_COLUMNS: Array<{ h: string; w: number; v: (l: NetworkLink, name: (id: string) => string) => string }> = [
-  { h: 'Source', w: 16, v: (l, name) => name(l.sourceId) },
-  { h: 'Interface', w: 15, v: (l) => l.interfaceName },
-  { h: 'Target', w: 16, v: (l, name) => name(l.targetId) },
-  { h: 'Plane', w: 9, v: (l) => l.plane },
-  { h: 'Protocol', w: 17, v: (l) => l.protocol },
-  { h: 'Capacity', w: 11, v: (l) => l.capacity },
-  { h: 'MTU', w: 7, v: (l) => String(l.mtu) },
-  { h: 'Latency ms', w: 9, v: (l) => String(l.latencyMs) },
-  { h: 'VLAN', w: 7, v: (l) => l.vlanId || '-' },
-];
-
 export async function buildPdf(graph: CanvasGraph, state: ProjectState, findings: ValidationFinding[], icon: IconRenderer): Promise<Uint8Array> {
   const doc = new PdfDoc();
   const m = state.metadata;
-  doc.footer = [m.customer, m.author, `Rev ${m.revision}`, m.date, m.confidentiality].filter(Boolean).join('  |  ');
+  doc.footer = [m.projectCode, m.customer, m.author, `Rev ${m.revision}`, m.date, m.confidentiality].filter(Boolean).join('  |  ');
   await drawDiagram(doc, graph, state, 'HLD', icon);
   await drawDiagram(doc, graph, state, 'LLD', icon);
-  const names = new Map(graph.nodes.map((n) => [n.id, n.name]));
-  const cost = graph.nodes.reduce((a, n) => a + (n.specs.unitCostUsd || 0), 0);
   const count = (sev: string) => findings.filter((x) => x.severity === sev).length;
-  drawTable(doc, `IP plan and element inventory · ${graph.nodes.length} nodes · BOM estimate $${cost.toLocaleString('en-US')}`, state, INVENTORY_COLUMNS, graph.nodes.map((n) => INVENTORY_COLUMNS.map((c) => c.v(n))));
-  drawTable(doc, `Interface and link matrix · ${graph.links.length} links`, state, LINK_COLUMNS, graph.links.map((l) => LINK_COLUMNS.map((c) => c.v(l, (id) => names.get(id) ?? '-'))));
+  for (const t of reportTables(graph)) drawTable(doc, t.title, state, t.cols, t.rows);
   drawTable(
     doc,
     `Standards audit · ${count('error')} errors, ${count('warning')} warnings, ${count('info')} info`,

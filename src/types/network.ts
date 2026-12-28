@@ -151,7 +151,6 @@ export interface NetworkContainer {
   width: number;
   height: number;
   color: string;
-  collapsed?: boolean;
   drillDownCanvasId?: string;
   metadata: {
     region?: string;
@@ -169,7 +168,6 @@ export interface CanvasAnnotation {
   text: string;
   fontSize: number;
   color?: string;
-  calloutTargetId?: string;
 }
 
 export interface CanvasGraph {
@@ -220,6 +218,8 @@ export interface VersionMilestone {
   author: string;
   summary: string;
   graph: CanvasGraph;
+  /** The canvas it was taken from. Missing in files from before v1.4. */
+  canvasId?: string;
 }
 
 export interface ScratchpadItem {

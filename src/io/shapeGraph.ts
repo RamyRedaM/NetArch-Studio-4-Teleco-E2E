@@ -218,7 +218,7 @@ export function shapesToGraph(page: ShapePage, name: string): CanvasGraph {
 
   const annotations = page.boxes
     .filter((b) => b.hint?.k === 'note')
-    .map((b, i) => ({ id: `imp-a-${i}`, x: X(b.x), y: Y(b.y) + (num(b.hint?.size) ?? 12), text: str(b.hint?.name) ?? b.lines.join('\n'), fontSize: num(b.hint?.size) ?? 12 }));
+    .map((b, i) => ({ id: `imp-a-${i}`, x: X(b.x), y: Y(b.y) + (num(b.hint?.size) ?? 12), text: str(b.hint?.name) ?? b.lines.join('\n'), fontSize: num(b.hint?.size) ?? 12, ...(str(b.hint?.color) ? { color: str(b.hint?.color) } : {}) }));
   return { id: 'root', name, containers, nodes, links, annotations };
 }
 

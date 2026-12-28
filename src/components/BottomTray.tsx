@@ -12,6 +12,7 @@ import {
   Info,
   Network,
   Server,
+  Trash2,
   ShieldCheck,
   Table2,
   Workflow,
@@ -25,10 +26,13 @@ import {
   ValidationFinding,
   VersionMilestone,
 } from '../types/network';
-import { applyDslToGraph, graphToDsl } from '../engine/workflows';
+import { graphToDsl, parseDsl } from '../engine/dsl';
+import { GraphChange } from '../engine/edit';
 import { CapacityInputs } from '../engine/capacity';
 import { CallFlowPanel } from './CallFlowPanel';
 import { CapacityPanel } from './CapacityPanel';
+import { NumberInput } from './NumberInput';
+import { RackView } from './RackView';
 
 export type TrayTab =
   | 'validation'
@@ -58,6 +62,11 @@ interface BottomTrayProps {
   onSaveMilestone: (name: string) => void;
   onCompareMilestone: (m: VersionMilestone) => void;
   onRestoreMilestone: (m: VersionMilestone) => void;
+  onDeleteMilestone: (id: string) => void;
+  diff: { name: string; changes: GraphChange[] } | null;
+  /** The other canvases of the project, whose addresses must not be reused. */
+  others: CanvasGraph[];
+  onApplyRacks: (g: CanvasGraph) => void;
   isDark: boolean;
   onShowPath: (nodeIds: string[], linkIds: string[]) => void;
   capacity: CapacityInputs;
@@ -94,6 +103,10 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
   onSaveMilestone,
   onCompareMilestone,
   onRestoreMilestone,
+  onDeleteMilestone,
+  diff,
+  others,
+  onApplyRacks,
   isDark,
   onShowPath,
   capacity,
@@ -102,11 +115,13 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
 }) => {
   const [sdoFilter, setSdoFilter] = useState<SdoName | 'All'>('All');
   const [dslText, setDslText] = useState(() => graphToDsl(graph));
+  const [dslProblems, setDslProblems] = useState<string[]>([]);
   const [milestoneName, setMilestoneName] = useState('');
 
   useEffect(() => {
     if (activeTab === 'dsl') {
       setDslText(graphToDsl(graph));
+      setDslProblems([]);
     }
   }, [graph, activeTab]);
 
@@ -148,7 +163,7 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
   return (
     <div
       className={`no-print shrink-0 bg-white dark:bg-[#111927] border-t border-slate-200 dark:border-[#24334b] flex flex-col transition-all z-30 ${
-        open ? (activeTab === 'callflow' || activeTab === 'capacity' ? 'h-[min(400px,52dvh)]' : 'h-[268px]') : 'h-9'
+        open ? (['callflow', 'capacity', 'rack', 'dsl', 'versions'].includes(activeTab) ? 'h-[min(400px,52dvh)]' : 'h-[268px]') : 'h-9'
       }`}
     >
       {/* Compact Tab Bar */}
@@ -282,15 +297,15 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
           {activeTab === 'ipam' && (
             <div className="p-3 grid grid-cols-1 lg:grid-cols-4 gap-3">
               <div className="space-y-2 border-e border-slate-200 dark:border-[#24334b] pe-3">
-                <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">VRF Prefix Tree (10.0.0.0/8)</div>
+                <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">Nodes per VRF</div>
                 {vrfRollup.map(([vrf, count]) => (
                   <div key={vrf} className="space-y-0.5 text-[11px]">
                     <div className="flex justify-between">
                       <span className="font-mono-tab text-slate-700 dark:text-slate-200 truncate">{vrf}</span>
-                      <span className="font-mono-tab text-slate-500">{count} / 254</span>
+                      <span className="font-mono-tab text-slate-500">{count}</span>
                     </div>
                     <div className="h-1.5 rounded-full bg-slate-200 dark:bg-[#1f2d45] overflow-hidden">
-                      <div className="h-full bg-sky-500" style={{ width: `${Math.min(100, (count / 254) * 100 * 6)}%` }} />
+                      <div className="h-full bg-sky-500" style={{ width: `${(count / graph.nodes.length) * 100}%` }} />
                     </div>
                   </div>
                 ))}
@@ -302,6 +317,9 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
                       <th className="py-1 px-2">Hostname</th>
                       <th className="py-1 px-2">Mgmt IPv4</th>
                       <th className="py-1 px-2">Loopback</th>
+                      <th className="py-1 px-2">Signaling IP</th>
+                      <th className="py-1 px-2">User-Plane IP</th>
+                      <th className="py-1 px-2">ASN</th>
                       <th className="py-1 px-2">VRF</th>
                       <th className="py-1 px-2">VLAN</th>
                       <th className="py-1 px-2">S-NSSAI Slice</th>
@@ -317,6 +335,9 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
                         <td className="py-1 px-2">
                           <input value={n.ipConfig.loopbackIp} onChange={(e) => onUpdateNode(n.id, { ipConfig: { ...n.ipConfig, loopbackIp: e.target.value } })} className="w-32 bg-transparent font-mono-tab text-[11px] text-slate-700 dark:text-slate-200 focus:outline-none focus:border-b focus:border-sky-500" />
                         </td>
+                        <td className="py-1 px-2 font-mono-tab text-[11px] text-slate-600 dark:text-slate-300">{n.ipConfig.signalingIp}</td>
+                        <td className="py-1 px-2 font-mono-tab text-[11px] text-slate-600 dark:text-slate-300">{n.ipConfig.userPlaneIp}</td>
+                        <td className="py-1 px-2 font-mono-tab text-[11px] text-slate-600 dark:text-slate-300">{n.ipConfig.asn}</td>
                         <td className="py-1 px-2 font-mono-tab text-[11px] text-slate-600 dark:text-slate-300">{n.ipConfig.vrf}</td>
                         <td className="py-1 px-2 font-mono-tab text-[11px] text-slate-600 dark:text-slate-300">{n.ipConfig.vlans}</td>
                         <td className="py-1 px-2 font-mono-tab text-[11px] text-slate-600 dark:text-slate-300">{n.ipConfig.sliceSnssai}</td>
@@ -342,6 +363,11 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
                     <th className="py-1 px-2">MTU (B)</th>
                     <th className="py-1 px-2">Latency (ms)</th>
                     <th className="py-1 px-2">VLAN</th>
+                    <th className="py-1 px-2">Load (%)</th>
+                    <th className="py-1 px-2">km</th>
+                    <th className="py-1 px-2">Media</th>
+                    <th className="py-1 px-2">QoS</th>
+                    <th className="py-1 px-2">Redundancy</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -353,16 +379,22 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
                       <td className="py-1 px-2 text-slate-600 dark:text-slate-300">{l.plane}</td>
                       <td className="py-1 px-2 font-mono-tab">{l.capacity}</td>
                       <td className="py-1 px-2">
-                        <input
-                          type="number"
+                        <NumberInput
                           value={l.mtu}
+                          min={1}
+                          max={65535}
                           onClick={(e) => e.stopPropagation()}
-                          onChange={(e) => onUpdateLink(l.id, { mtu: Number(e.target.value) })}
+                          onChange={(v) => onUpdateLink(l.id, { mtu: Math.round(v) })}
                           className="w-16 bg-transparent font-mono-tab text-[11px] focus:outline-none focus:border-b focus:border-sky-500"
                         />
                       </td>
                       <td className="py-1 px-2 font-mono-tab">{l.latencyMs}</td>
                       <td className="py-1 px-2 font-mono-tab">{l.vlanId}</td>
+                      <td className="py-1 px-2 font-mono-tab">{l.utilizationPct}</td>
+                      <td className="py-1 px-2 font-mono-tab">{l.distanceKm}</td>
+                      <td className="py-1 px-2">{l.media}</td>
+                      <td className="py-1 px-2 font-mono-tab">{l.qos}</td>
+                      <td className="py-1 px-2">{l.redundancy}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -373,10 +405,11 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
           {/* 4. BOM & Compute Sizing */}
           {activeTab === 'bom' && (
             <div className="p-3 space-y-3">
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pb-2 border-b border-slate-200 dark:border-[#24334b]">
+              <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 pb-2 border-b border-slate-200 dark:border-[#24334b]">
                 <Stat label="Total Nodes" value={String(graph.nodes.length)} />
                 <Stat label="Total vCPU" value={bomTotals.vcpu.toLocaleString()} />
                 <Stat label="Total RAM" value={`${bomTotals.ram.toLocaleString()} GB`} />
+                <Stat label="Total Storage" value={`${bomTotals.stor.toLocaleString()} TB`} />
                 <Stat label="GPU Nodes" value={String(bomTotals.gpu)} />
                 <Stat label="Est. BOM Cost" value={`$${bomTotals.cost.toLocaleString()}`} />
               </div>
@@ -388,6 +421,7 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
                     <th className="py-1 px-2">Vendor / Model</th>
                     <th className="py-1 px-2 text-end">vCPU</th>
                     <th className="py-1 px-2 text-end">RAM (GB)</th>
+                    <th className="py-1 px-2 text-end">Storage (TB)</th>
                     <th className="py-1 px-2">GPU / Accel</th>
                     <th className="py-1 px-2 text-end">Unit Cost ($)</th>
                   </tr>
@@ -400,7 +434,8 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
                       <td className="py-1 px-2 text-slate-600 dark:text-slate-300">{n.vendor} · {n.model}</td>
                       <td className="py-1 px-2 text-end font-mono-tab">{n.specs.vcpu}</td>
                       <td className="py-1 px-2 text-end font-mono-tab">{n.specs.ramGb}</td>
-                      <td className="py-1 px-2 font-mono-tab text-[11px]">{n.specs.gpuSpec || n.specs.l1Accel || '—'}</td>
+                      <td className="py-1 px-2 text-end font-mono-tab">{n.specs.storageTb}</td>
+                      <td className="py-1 px-2 font-mono-tab text-[11px]">{[n.specs.gpuSpec, n.specs.l1Accel].filter(Boolean).join(', ') || '-'}</td>
                       <td className="py-1 px-2 text-end font-mono-tab">${(n.specs.unitCostUsd || 0).toLocaleString()}</td>
                     </tr>
                   ))}
@@ -414,10 +449,14 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
             <div className="p-3 h-full flex flex-col gap-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Bi-directional Architecture DSL — edit zones, nodes, IPs, or links and apply back to canvas.
+                  Edit zones, nodes, addresses or links as text, then apply. What you remove here is removed from the canvas.
                 </span>
                 <button
-                  onClick={() => onApplyDsl(applyDslToGraph(dslText, graph))}
+                  onClick={() => {
+                    const { graph: next, problems } = parseDsl(dslText, graph, others);
+                    setDslProblems(problems);
+                    if (!problems.length) onApplyDsl(next);
+                  }}
                   className="px-3 py-1 rounded-md bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold"
                 >
                   Apply to Canvas
@@ -429,6 +468,12 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
                 spellCheck={false}
                 className="flex-1 w-full p-2.5 rounded-lg bg-slate-50 dark:bg-[#0b111c] border border-slate-200 dark:border-[#24334b] font-mono-tab text-[11.5px] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-sky-500 resize-none"
               />
+              {dslProblems.length > 0 && (
+                <div data-testid="dsl-problems" className="max-h-24 overflow-y-auto text-[11px] text-red-600 dark:text-red-400">
+                  <div className="font-semibold">Nothing was applied. Correct these lines first:</div>
+                  {dslProblems.map((x) => <div key={x}>{x}</div>)}
+                </div>
+              )}
             </div>
           )}
 
@@ -438,37 +483,8 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
           {/* Traffic and link sizes */}
           {activeTab === 'capacity' && <CapacityPanel graph={graph} inputs={capacity} onChange={onCapacity} onApply={onApplyCapacity} onFocus={onFocusEntities} />}
 
-          {/* 7. 42U Rack Elevation View */}
-          {activeTab === 'rack' && (
-            <div className="p-3 flex gap-6 items-start overflow-x-auto">
-              {['RACK-01', 'RACK-02'].map((rackId) => {
-                const items = graph.nodes.filter((n) => (n.specs.rackId || 'RACK-01') === rackId || (rackId === 'RACK-01' && !n.specs.rackId));
-                return (
-                  <div key={rackId} className="w-72 shrink-0">
-                    <div className="text-[11px] font-semibold font-mono-tab text-slate-700 dark:text-slate-200 mb-1.5">
-                      {rackId} · 42U Elevation
-                    </div>
-                    <div className="border border-slate-300 dark:border-[#354b6e] rounded-lg bg-slate-50 dark:bg-[#0b111c] p-2 space-y-1 max-h-44 overflow-y-auto">
-                      {items.length === 0 ? (
-                        <div className="text-[11px] text-slate-400 py-4 text-center">No equipment assigned</div>
-                      ) : (
-                        items.map((n, i) => (
-                          <div
-                            key={n.id}
-                            className="flex items-center justify-between px-2 py-1 rounded bg-white dark:bg-[#172235] border border-slate-200 dark:border-[#24334b] text-[11px]"
-                          >
-                            <span className="font-mono-tab text-slate-400">U{40 - i * 2}</span>
-                            <span className="font-medium text-slate-800 dark:text-slate-100 truncate mx-2">{n.name}</span>
-                            <span className="font-mono-tab text-sky-600 dark:text-sky-400 shrink-0">{n.specs.rackHeightU || 2}U</span>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          {/* 7. Rack elevation */}
+          {activeTab === 'rack' && <RackView graph={graph} onFocus={onFocusEntities} onArrange={onApplyRacks} />}
 
           {/* 8. Version Milestones & Visual Diff */}
           {activeTab === 'versions' && (
@@ -490,8 +506,21 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
                   Save Milestone
                 </button>
               </div>
+              {diff && (
+                <div data-testid="diff" className="rounded-lg border border-amber-400 dark:border-amber-700 p-2.5 text-[11.5px] space-y-1 max-h-52 overflow-y-auto">
+                  <div className="font-semibold text-slate-800 dark:text-slate-100"><span>Changes since</span> "<span translate="no">{diff.name}</span>": {diff.changes.length}. <span className="font-normal">Positions are not compared.</span></div>
+                  {diff.changes.map((c) => (
+                    <div key={`${c.kind}-${c.id}`} className="flex gap-2">
+                      <span className={`w-16 shrink-0 font-semibold ${c.change === 'added' ? 'text-emerald-600 dark:text-emerald-400' : c.change === 'removed' ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400'}`}>{c.change}</span>
+                      <span className="w-10 shrink-0 text-slate-500">{c.kind}</span>
+                      <button translate="no" onClick={() => onFocusEntities([c.id])} className="shrink-0 font-medium text-slate-800 dark:text-slate-100 hover:underline">{c.name}</button>
+                      <span translate="no" className="font-mono-tab text-slate-600 dark:text-slate-300 min-w-0 break-words">{c.fields.map((f) => `${f.field}: ${f.from || '-'} → ${f.to || '-'}`).join('; ')}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
               {milestones.length === 0 ? (
-                <div className="text-xs text-slate-500 py-4">No milestones saved yet. Save a baseline snapshot to visually compare Added, Removed, and Modified nodes later.</div>
+                <div className="text-xs text-slate-500 py-4">No milestones saved yet. Save a baseline snapshot to compare every node, link, zone and note with it later.</div>
               ) : (
                 <div className="space-y-1.5">
                   {milestones.map((m) => (
@@ -508,6 +537,9 @@ export const BottomTray: React.FC<BottomTrayProps> = ({
                         </button>
                         <button onClick={() => onRestoreMilestone(m)} className="px-2.5 py-1 rounded bg-slate-200 dark:bg-[#1f2d45] text-slate-700 dark:text-slate-200 text-[11px] font-medium hover:bg-sky-600 hover:text-white transition-colors">
                           Restore
+                        </button>
+                        <button onClick={() => onDeleteMilestone(m.id)} title="Delete milestone" aria-label="Delete milestone" className="p-1 text-slate-500 hover:text-red-500">
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>

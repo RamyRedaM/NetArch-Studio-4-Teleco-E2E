@@ -49,11 +49,22 @@ Telecom and IP architects routinely juggle disconnected Visio/Draw.io drawings, 
 | **Standards compliance** | Manual PDF cross-checking | **Live 11-SDO validation engine** with **1-click Auto-Fix** |
 | **HLD ↔ LLD consistency** | Separate files that drift apart | **Single source of truth** with HLD/LLD toggle, 5 perspectives & DC drill-down |
 | **IPAM, VLAN & BOM tracking** | Maintained separately in Excel | **Built-in Auto-IPAM, Auto-VLAN/VRF, Link Matrix, BOM & Sizing, 42U Rack** |
-| **Offline & air-gapped use** | SaaS login or cloud storage | **One `0.97 MB` HTML file** — runs locally from `file://` with full Visio/PDF/PPTX/XML/JSON I/O |
+| **Offline & air-gapped use** | SaaS login or cloud storage | **One `1.00 MB` HTML file** — runs locally from `file://` with full Visio/PDF/PPTX/XML/JSON I/O |
 
 ---
 
 ## What's New (December 2026)
+
+### Quality audit (December 2026)
+
+Every input, button and output was tested, and what was broken was fixed. [Read the full audit](docs/QA-AUDIT.md).
+
+- **Reports print every field.** PDF, PowerPoint, Markdown and HTML gained tables for addressing, hardware, sites and racks, ports, service levels and zones.
+- **Real rack elevations.** Each element stands at its own unit, in its own site and rack. Overlaps are shown in red and can be solved in one click.
+- **Full version compare.** Every changed field of nodes, links, zones and notes is listed with its old and new value.
+- **CSV in both directions.** A node table and a link table with all fields. Import them together to rebuild the design.
+- **Safer text language (DSL).** Mistakes are reported with their line number, and nothing is applied until they are corrected.
+- **More controls** for element type, custom fields, optical budget, colors, notes, zone details, confidentiality, grid and minimap.
 
 ### v2.0: Visio
 
@@ -138,7 +149,7 @@ Telecom and IP architects routinely juggle disconnected Visio/Draw.io drawings, 
 
 ## Simulations & Engineering Checks
 
-Test a design before anything is built. The first four run inside the offline file. The last two export files for open source tools that you run yourself.
+Test a design before anything is built. The first six run inside the offline file. The last two export files for open source tools that you run yourself.
 
 | Simulation | What it answers | Where to find it | Since |
 | :--- | :--- | :--- | :---: |
@@ -146,6 +157,8 @@ Test a design before anything is built. The first four run inside the offline fi
 | [Call flows](#call-flows) | Can this topology carry 5G registration, a PDU session, handover, VoNR or 4G attach? | **Call Flows** tab | v1.3 |
 | [Capacity calculator](#capacity-calculator) | Are the links and UPFs large enough for the traffic? | **Capacity** tab | v1.3 |
 | [Traffic flow animation](#traffic-flow-animation) | Which links carry each plane? | Play button on the canvas toolbar | v1.0 |
+| [Rack elevation](#rack-elevation) | Does the equipment fit in its racks, without overlaps? | **42U Rack** tab | Dec 2026 audit |
+| [Version compare](#version-compare) | What exactly changed since the approved version? | **Versions** tab | Dec 2026 audit |
 | [Optical check with GNPy](#optical-check-and-ip-lab) | Is the OSNR of the DWDM lines good enough? | **Export → GNPy Optical Files** | v1.3 |
 | [IP lab with Containerlab](#optical-check-and-ip-lab) | How does the IP design behave on real router software? | **Export → Containerlab Topology** | v1.2 |
 
@@ -183,7 +196,25 @@ Enter subscribers, data per month, busy hour share and radio settings. The resul
 
 ### Traffic flow animation
 
+![User data path animated from the radio site to the external network](docs/screenshots/23-traffic-flow.png)
+
 Animates the links of one plane: user data, control and SBA, IMS voice, O-RAN, AI-RAN or PTP sync, or all planes together. It is a visual aid for reviews and presentations, not a traffic model.
+
+### Rack elevation
+
+![Two racks in Dubai, with PE-01 and UPF-PSA-01 marked in red because they overlap](docs/screenshots/21-qa-rack-elevation.png)
+
+Shows every rack of the design, by site and data center. Each element stands at its start unit with its real height. Overlaps, and equipment that does not fit in 42U, are marked in red. **Move to Free Units** moves only the equipment that clashes, and you can undo it.
+
+**Limits:** it checks space only. Power, cooling and weight are not modelled. Software functions are drawn dashed and take no space.
+
+### Version compare
+
+![Version compare: two changed nodes and one removed link, with old and new values](docs/screenshots/22-qa-version-compare.png)
+
+Save a milestone, then compare the design with it at any time. Every changed field of a node, link, zone or note is listed with its old and new value, and marked on the canvas. **Restore** brings the saved version back to its own canvas.
+
+**Limits:** positions are not compared, because moving a box does not change the design.
 
 ### Optical check and IP lab
 
@@ -206,7 +237,7 @@ Every edit is continuously validated across **11 standards ecosystems** in the *
 | **O-RAN Alliance** | WG4.CUS, O1/O2, E2/A1 | Open-FH Split 7.2x latency budget (`> 0.25ms` → `Set 0.08ms Budget`), missing fronthaul, E2 and A1 |
 | **AI-RAN Alliance** | AI-for / AI-on / AI-and-RAN | Shared GPU, `dApp-RT`, `AI-ORCH`, and Edge LLM breakout checks |
 | **Cloud-RAN / vRAN / AnyRAN** | C-RAN, RT kernel, O2 Cloud | Accelerator, `PREEMPT_RT`, SR-IOV/DPDK, and multi-cloud adapter alignment |
-| **MEF 3.0** | E-Line / E-LAN / LSO, MEF 70.1 | UNI/ENNI demarcation & CIR/EIR SLA profile checks |
+| **MEF 3.0** | E-Line / E-LAN / LSO, MEF 70.1 | UNI/ENNI demarcation, and a committed rate (CIR) that fits the speed of the link |
 
 ---
 
@@ -313,7 +344,7 @@ Click **Templates** in the top bar to filter and load any blueprint using **Repl
 ### Step 1 — Open Offline & Set Theme / Project Metadata
 1. Download [`NetArch-Studio-Pro-Offline.html`](./NetArch-Studio-Pro-Offline.html) and double-click it to open locally in Chrome, Edge, Firefox, or Safari.
 2. Toggle **Sun / Moon** (top-right) to switch between **CAD Dark Mode** and **Print-Ready Light Mode**.
-3. Click the project title next to **NetArch Studio Pro** (top-left) to set **Title, Subtitle, Customer, Revision, Author, and Date** — automatically stamped onto exported title blocks, PDFs, PPTX slides, and HTML reports.
+3. Click the project title next to **NetArch Studio Pro** (top-left) to set **Title, Subtitle, Project Code, Confidentiality, Customer, Revision, Author, and Date** — automatically stamped onto exported title blocks, PDFs, PPTX slides, and HTML reports.
 
 ### Step 2 — Use the Start Wizard, a Template or a Blank Canvas
 
@@ -385,7 +416,7 @@ Click **Import** (choose **Replace** or **Merge**). All parsing runs **100% loca
 - **XML / Draw.io (`.xml`, `.drawio`)**: Import NetArch XML and `diagrams.net` files, compressed or plain (first page).
 - **Photos (`.png`, `.jpg`, `.jpeg`, `.webp`)** — Use as a **calibrated trace underlay** or run **Canvas2D Auto-Vectorize**.
 - **NetBox (`.csv`, `.json`, `.zip`)**: in NetBox, export **Devices**, **Cables**, **Interfaces** and **IP Addresses** with **Export > All Data (CSV)**, then choose the files together. Devices are required, and the others add links and addresses.
-- **CSV / DSL (`.csv`, `.dsl`)**: Bulk-import a node inventory, a link matrix (`source,target,interface,capacity,mtu`) or a scripted topology.
+- **CSV / DSL (`.csv`, `.dsl`)**: Bulk-import a node inventory, a link matrix (`source,target,interface,capacity,mtu`), both files together, or a scripted topology.
 
 Check element types after importing a third-party drawing: they are recognised from the labels, and unknown labels become a Provider Edge router.
 
@@ -413,7 +444,7 @@ Click **Export** (or **All export options** for 4× PNG / JPEG quality controls)
 | **PowerPoint** (`.pptx`) | Yes | Yes | Native editable shapes and glued connectors for HLD and LLD, plus full tables. Imports shapes, groups and connectors, with a slide picker |
 | **Images** (`.png`, `.jpg`, `.jpeg`, `.webp`) | Yes | Yes | Trace underlay or Auto-Vectorize; 2×/4× PNG/JPEG & clipboard copy |
 | **SVG** (`.svg`) | Yes | Yes | Infinite-resolution vector diagram with title block |
-| **CSV** (`.csv`) | Yes | Yes | Node inventory export (no links). Imports a node inventory or a source/target link matrix |
+| **CSV** (`.csv`) | Yes | Yes | A node table and a link table, each with every field. Imports either one, or both together |
 | **NetBox** (`.zip`, `.csv`, `.json`) | Yes | Yes | Bulk-import CSV files out. NetBox CSV exports or REST API JSON in |
 | **Containerlab** (`.clab.yml`) | — | Yes | Topology with SR Linux routers, Linux hosts and planned addresses |
 | **GNPy** (`.zip`) | — | Yes | Topology and services files for an OSNR check of the optical lines |
@@ -433,6 +464,7 @@ Click **Export** (or **All export options** for 4× PNG / JPEG quality controls)
 | **v1.2** | Real network data | NetBox import and export, Containerlab export, failure simulation, better auto-layout, start wizard, tablet and phone view | 6 of 6 | ✅ Done |
 | **v1.3** | Engineering depth | 3GPP call flows, capacity calculator, optical check with GNPy, more rules, guided tour, Arabic interface | 5 of 5 | ✅ Done |
 | **v2.0** | Reach | Optional AI assistant, Visio import and export, router configuration drafts, Nephio templates | 1 of 4 | 🔨 In progress |
+| **Quality audit** | Reliability | Every input, button and output tested, about 30 defects fixed, 12 new tests. [Report](docs/QA-AUDIT.md) | Extra work, not counted in the 31 items | ✅ Done |
 
 ### Progress by phase
 
@@ -492,6 +524,19 @@ Overall: `██████████████████░░` **28 of 
 - [ ] Nephio deployment templates
 
 </details>
+
+<details open>
+<summary><strong>Quality audit, December 2026</strong> (done, extra to the 31 items)</summary>
+
+- [x] Every field, button, menu and dialog tested in the real interface
+- [x] Every input reaches the reports: 33 fields added to PDF, PowerPoint, Markdown and HTML
+- [x] Broken functions repaired: trace picture, 42U rack, version compare, DSL text, undo after loading a template
+- [x] Long random sessions with undo, redo and reload, in the engine and in the browser
+- [x] The last saved project opens again if the browser loses track of it
+
+</details>
+
+**Next in v2.0:** draft router configurations, Nephio deployment templates and the optional AI assistant.
 
 The same checklist, with notes, is in **[ROADMAP.md](./ROADMAP.md)**, or [suggest a feature](https://github.com/RamyRedaM/NetArch-Studio-4-Teleco-E2E/issues).
 
@@ -592,7 +637,10 @@ npm run preview
 │   │   ├── capacity.ts              # Traffic, radio and link sizing
 │   │   ├── edit.ts                  # Copy & paste, align, bulk edit, zone moves
 │   │   ├── validator.ts             # 11-SDO compliance checker & 1-click Auto-Fix engine
-│   │   └── workflows.ts             # Auto-VLAN/VRF, Geo-HA & DSL sync
+│   │   ├── dsl.ts                   # Text language: design to text and back
+│   │   ├── make.ts                  # New elements and links with library defaults
+│   │   ├── rack.ts                  # Rack elevations and free units
+│   │   └── workflows.ts             # Auto-VLAN/VRF & Geo-HA
 │   ├── i18n/                        # Arabic interface text
 │   └── io/
 │       ├── projectStore.ts          # Project library, auto-save & Save to file

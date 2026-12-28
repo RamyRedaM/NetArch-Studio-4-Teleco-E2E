@@ -382,7 +382,7 @@ export async function openVisio(file: File): Promise<VisioFile> {
       const isGroup = childrenOf(s).length > 0;
       if (mark?.k === 'note' || (!mark && /callout|comment|sticky|^note/i.test(s.name))) {
         const lines = parts.flatMap((x) => x.lines);
-        if (lines.length) items.push({ id: s.id, ...box, lines, hint: { k: 'note', size: mark?.size ?? 12 } });
+        if (lines.length) items.push({ id: s.id, ...box, lines, hint: { k: 'note', size: mark?.size ?? 12, color: mark?.color } });
         return;
       }
       if (mark?.k === 'zone' || namedRows(s, 'User').get('msvStructureType')?.value === 'Container') {

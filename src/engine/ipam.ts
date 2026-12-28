@@ -20,7 +20,7 @@ export function addressesForSlot(slot: number): NodeAddresses {
   };
 }
 
-const bare = (ip: string) => ip.trim().split('/')[0].toLowerCase();
+export const bare = (ip: string) => ip.trim().split('/')[0].toLowerCase();
 
 /** Every address already in use on the given canvases. */
 export function usedAddresses(graphs: CanvasGraph[]): Set<string> {
