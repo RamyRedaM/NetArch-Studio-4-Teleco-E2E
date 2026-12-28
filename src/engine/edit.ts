@@ -1,5 +1,6 @@
 import { CanvasAnnotation, CanvasGraph, NetworkContainer, NetworkLink, NetworkNode, NodeIpConfig, NodeSpecs, SelectionState } from '../types/network';
-import { AddressPool, usedAddresses } from './ipam';
+import { AddressPool, bare, usedAddresses } from './ipam';
+import { newId } from './make';
 
 /** What the clipboard holds: elements, the links between them, and the zone or note if selected. */
 export interface Clip {
@@ -32,11 +33,9 @@ export function nextName(name: string, used: Set<string>): string {
   }
 }
 
-let stamp = 0;
-
 /** Adds a clip with new ids, free names and free addresses, so a copy never clashes with its source. */
 export function pasteClip(graph: CanvasGraph, clip: Clip, offset: number, others: CanvasGraph[] = []): { graph: CanvasGraph; selection: SelectionState } {
-  const suffix = `-c${Date.now()}-${stamp++}`;
+  const suffix = newId('-c');
   const names = new Set(graph.nodes.map((n) => n.name.toLowerCase()));
   const pool = new AddressPool(usedAddresses([graph, ...others]));
   const moved = new Set(clip.containers.map((c) => c.id));
@@ -77,20 +76,32 @@ export function pasteClip(graph: CanvasGraph, clip: Clip, offset: number, others
   };
 }
 
+/** The smallest zone at a point, so that a zone inside another one wins. */
+export function zoneAt(graph: CanvasGraph, x: number, y: number): NetworkContainer | undefined {
+  return graph.containers
+    .filter((c) => x >= c.x && x <= c.x + c.width && y >= c.y && y <= c.y + c.height)
+    .sort((a, b) => a.width * a.height - b.width * b.height)[0];
+}
+
 /** Sets the zone of the given nodes from where they now stand. The smallest zone around a node wins. */
 export function rezone(graph: CanvasGraph, ids: Set<string>): CanvasGraph {
   return {
     ...graph,
     nodes: graph.nodes.map((n) => {
       if (!ids.has(n.id)) return n;
-      const cx = n.x + n.width / 2;
-      const cy = n.y + n.height / 2;
-      const zone = graph.containers
-        .filter((c) => cx >= c.x && cx <= c.x + c.width && cy >= c.y && cy <= c.y + c.height)
-        .sort((a, b) => a.width * a.height - b.width * b.height)[0];
-      return { ...n, zoneId: zone?.id };
+      return { ...n, zoneId: zoneAt(graph, n.x + n.width / 2, n.y + n.height / 2)?.id };
     }),
   };
+}
+
+/** The wanted place, or the next one in the given direction that no other node covers. */
+export function freeSpot(graph: CanvasGraph, x: number, y: number, step: [number, number] = [140, 0]): { x: number; y: number } {
+  const taken = (px: number, py: number) => graph.nodes.some((n) => px < n.x + n.width + 8 && px + 120 > n.x && py < n.y + n.height + 8 && py + 94 > n.y);
+  for (let i = 0; i < 400; i++) {
+    const p = step[0] ? { x: x + (i % 6) * step[0], y: y + Math.floor(i / 6) * 110 } : { x: x + Math.floor(i / 6) * 140, y: y + (i % 6) * step[1] };
+    if (!taken(p.x, p.y)) return p;
+  }
+  return { x, y };
 }
 
 export type ArrangeMode = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom' | 'spread-x' | 'spread-y';
@@ -153,4 +164,108 @@ export function moveZone(graph: CanvasGraph, id: string, x: number, y: number): 
     containers: graph.containers.map((c) => (c.id === id ? { ...c, x, y } : c)),
     nodes: graph.nodes.map((n) => (n.zoneId === id ? { ...n, x: n.x + dx, y: n.y + dy } : n)),
   };
+}
+
+/** Removes the selection. Nodes of a removed zone stay, and belong to the zone around them, if any. */
+export function removeSelection(graph: CanvasGraph, sel: SelectionState): CanvasGraph {
+  const delNodes = new Set(sel.nodeIds);
+  const delLinks = new Set(sel.linkIds);
+  const orphans = new Set(graph.nodes.filter((n) => sel.containerId && n.zoneId === sel.containerId).map((n) => n.id));
+  return rezone(
+    {
+      ...graph,
+      nodes: graph.nodes.filter((n) => !delNodes.has(n.id)),
+      links: graph.links.filter((l) => !delLinks.has(l.id) && !delNodes.has(l.sourceId) && !delNodes.has(l.targetId)),
+      containers: graph.containers.filter((c) => c.id !== sel.containerId),
+      annotations: graph.annotations.filter((a) => a.id !== sel.annotationId),
+    },
+    orphans
+  );
+}
+
+/** Puts a second design to the right of the first. Names and addresses that are already taken get new values. */
+export function mergeGraphs(graph: CanvasGraph, added: CanvasGraph, others: CanvasGraph[] = []): CanvasGraph {
+  const suffix = newId('-m');
+  const right = Math.max(0, ...graph.nodes.map((n) => n.x + n.width), ...graph.containers.map((c) => c.x + c.width));
+  const xs = [...added.nodes, ...added.containers, ...added.annotations].map((o) => o.x);
+  const dx = graph.nodes.length + graph.containers.length ? right + 120 - (xs.length ? Math.min(...xs) : 0) : 0;
+  const names = new Set(graph.nodes.map((n) => n.name.toLowerCase()));
+  const taken = usedAddresses([graph, ...others]);
+  const pool = new AddressPool(new Set([...taken, ...usedAddresses([added])]));
+  const clash = (...ips: string[]) => ips.some((ip) => ip && taken.has(bare(ip)));
+  const zones = new Set(added.containers.map((c) => c.id));
+  return {
+    ...graph,
+    nodes: [
+      ...graph.nodes,
+      ...added.nodes.map((n): NetworkNode => {
+        const name = names.has(n.name.toLowerCase()) ? nextName(n.name, names) : n.name;
+        names.add(name.toLowerCase());
+        const ip = n.ipConfig;
+        const fresh = clash(ip.mgmtIp, ip.mgmtIpv6, ip.loopbackIp, ip.signalingIp, ip.userPlaneIp) ? pool.node() : null;
+        return {
+          ...structuredClone(n),
+          id: n.id + suffix,
+          name,
+          x: n.x + dx,
+          zoneId: n.zoneId && zones.has(n.zoneId) ? n.zoneId + suffix : undefined,
+          drillDownCanvasId: undefined,
+          ipConfig: fresh ? { ...ip, ...fresh, userPlaneIp: ip.userPlaneIp ? fresh.userPlaneIp : '' } : { ...ip },
+        };
+      }),
+    ],
+    links: [
+      ...graph.links,
+      ...added.links.map((l) => ({ ...l, id: l.id + suffix, sourceId: l.sourceId + suffix, targetId: l.targetId + suffix, ...(clash(l.srcIp, l.dstIp) ? pool.link() : {}) })),
+    ],
+    containers: [...graph.containers, ...added.containers.map((c) => ({ ...structuredClone(c), id: c.id + suffix, x: c.x + dx, drillDownCanvasId: undefined }))],
+    annotations: [...graph.annotations, ...added.annotations.map((a) => ({ ...a, id: a.id + suffix, x: a.x + dx }))],
+  };
+}
+
+export interface GraphChange {
+  id: string;
+  kind: 'Node' | 'Link' | 'Zone' | 'Note';
+  name: string;
+  change: 'added' | 'removed' | 'changed';
+  fields: Array<{ field: string; from: string; to: string }>;
+}
+
+/** Position on the canvas is left out: moving a box does not change the design. */
+const PLACE = new Set(['id', 'x', 'y', 'width', 'height', 'sourcePort', 'targetPort']);
+
+function flatten(o: object, path = ''): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const [k, v] of Object.entries(o)) {
+    if (v === undefined || (!path && PLACE.has(k))) continue;
+    if (v && typeof v === 'object') flatten(v, k).forEach((x, y) => out.set(y, x));
+    else out.set(path && /^\d+$/.test(path) ? `${path}.${k}` : k, String(v));
+  }
+  return out;
+}
+
+/** Every difference between two versions of a canvas, field by field. */
+export function compareGraphs(before: CanvasGraph, after: CanvasGraph): GraphChange[] {
+  const out: GraphChange[] = [];
+  const run = <T extends { id: string }>(kind: GraphChange['kind'], a: T[], b: T[], name: (o: T, g: CanvasGraph) => string) => {
+    const old = new Map(a.map((o) => [o.id, o]));
+    const now = new Set(b.map((o) => o.id));
+    for (const o of b) {
+      const was = old.get(o.id);
+      if (!was) {
+        out.push({ id: o.id, kind, name: name(o, after), change: 'added', fields: [] });
+        continue;
+      }
+      const [f, t] = [flatten(was), flatten(o)];
+      const fields = [...new Set([...f.keys(), ...t.keys()])].filter((k) => (f.get(k) ?? '') !== (t.get(k) ?? '')).map((k) => ({ field: k, from: f.get(k) ?? '', to: t.get(k) ?? '' }));
+      if (fields.length) out.push({ id: o.id, kind, name: name(o, after), change: 'changed', fields });
+    }
+    for (const o of a) if (!now.has(o.id)) out.push({ id: o.id, kind, name: name(o, before), change: 'removed', fields: [] });
+  };
+  const nameOf = (g: CanvasGraph, id: string) => g.nodes.find((n) => n.id === id)?.name ?? '?';
+  run('Node', before.nodes, after.nodes, (n) => n.name);
+  run('Link', before.links, after.links, (l, g) => `${nameOf(g, l.sourceId)} - ${l.interfaceName} - ${nameOf(g, l.targetId)}`);
+  run('Zone', before.containers, after.containers, (c) => c.label);
+  run('Note', before.annotations, after.annotations, (a) => a.text.slice(0, 40));
+  return out;
 }

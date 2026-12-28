@@ -54,6 +54,9 @@ import { getElementSvgMarkup } from '../data/svgIcons';
 import { getSuggestedNextHops, PLANE_STYLES } from '../data/interfaces';
 import { chooseOptimalPorts, getPortPoint, RoutedLink, routeAll } from '../engine/router';
 import { Failure, FailureImpact } from '../engine/failure';
+import { NumField } from './InspectorDrawer';
+import { zoneAt } from '../engine/edit';
+import { carriesGtpU } from '../engine/validator';
 import { labelObstacles, placeLabel, Rect, SceneLink } from '../io/scene';
 
 interface CanvasViewportProps {
@@ -80,6 +83,7 @@ interface CanvasViewportProps {
     addedIds: Set<string>;
     modifiedIds: Set<string>;
     removedNodes: NetworkNode[];
+    removedCount: number;
   } | null;
   onSetPerspective: (p: PerspectiveMode) => void;
   onSetToolMode: (t: ToolMode) => void;
@@ -88,6 +92,7 @@ interface CanvasViewportProps {
   onSelect: (sel: SelectionState) => void;
   onMoveNodes: (updates: Array<{ id: string; x: number; y: number; zoneId?: string }>) => void;
   onMoveContainer: (id: string, x: number, y: number) => void;
+  onMoveNote: (id: string, x: number, y: number) => void;
   onDropLibraryElement: (elId: string, worldX: number, worldY: number, zoneId?: string) => void;
   onCreateLink: (srcId: string, srcPort: PortSide, dstId: string, dstPort: PortSide) => void;
   onSpawnNextHop: (srcNode: NetworkNode, elementId: string, side: PortSide) => void;
@@ -157,6 +162,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
   onSelect,
   onMoveNodes,
   onMoveContainer,
+  onMoveNote,
   onDropLibraryElement,
   onCreateLink,
   onSpawnNextHop,
@@ -196,7 +202,9 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
     startMouseY: number;
     origins: Record<string, { x: number; y: number }>;
   } | null>(null);
+  /** A zone, a note or the trace picture that is being moved. */
   const [dragZone, setDragZone] = useState<{
+    kind: 'zone' | 'note' | 'trace';
     id: string;
     sx: number;
     sy: number;
@@ -237,6 +245,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState('');
+  const cancelEdit = useRef(false);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [guides, setGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
   const [dropHint, setDropHint] = useState<{ x: number; y: number; text: string } | null>(null);
@@ -531,17 +540,22 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
     if (fingers.current.size < 2) pinch.current = null;
   };
 
+  /** Zones and notes, and the place of every element, belong to the logical view. */
+  const showLogical = () => perspective !== 'logical' && onSetPerspective('logical');
+
   const handleCanvasPointerDown = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).closest('[data-ui-overlay="true"]')) return;
     setNextHopMenu(null);
     if (toolMode === 'note') {
       const w = toWorld(e.clientX, e.clientY);
+      showLogical();
       onAddNote(snap(w.x), snap(w.y));
       onSetToolMode('select');
       return;
     }
     if (toolMode === 'zone') {
       const w = toWorld(e.clientX, e.clientY);
+      showLogical();
       onAddZone(snap(w.x), snap(w.y));
       onSetToolMode('select');
       return;
@@ -589,8 +603,9 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
     if (dragZone && perspective === 'logical') {
       const dx = (e.clientX - dragZone.sx) / viewport.zoom;
       const dy = (e.clientY - dragZone.sy) / viewport.zoom;
+      if (dragZone.kind === 'trace') return onUpdateTrace({ x: Math.round(dragZone.ox + dx), y: Math.round(dragZone.oy + dy) });
       if (!beginMove(dx, dy)) return;
-      onMoveContainer(dragZone.id, snap(dragZone.ox + dx), snap(dragZone.oy + dy));
+      (dragZone.kind === 'note' ? onMoveNote : onMoveContainer)(dragZone.id, snap(dragZone.ox + dx), snap(dragZone.oy + dy));
       return;
     }
     if (dragNode && perspective === 'logical') {
@@ -618,10 +633,8 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
           }
           setGuides({ x: gx, y: gy });
         }
-        const inside = graph.containers.find(
-          (c) => nx + 56 >= c.x && nx + 56 <= c.x + c.width && ny + 43 >= c.y && ny + 43 <= c.y + c.height
-        );
-        return { id, x: nx, y: ny, zoneId: inside?.id };
+        const n = graph.nodes.find((o) => o.id === id);
+        return { id, x: nx, y: ny, zoneId: zoneAt(graph, nx + (n?.width ?? 112) / 2, ny + (n?.height ?? 86) / 2)?.id };
       });
       onMoveNodes(updates);
     }
@@ -667,9 +680,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
       e.preventDefault();
       e.dataTransfer.dropEffect = 'copy';
       const w = toWorld(e.clientX, e.clientY);
-      const zone = graph.containers.find(
-        (c) => w.x >= c.x && w.x <= c.x + c.width && w.y >= c.y && w.y <= c.y + c.height
-      );
+      const zone = zoneAt(graph, w.x, w.y);
       if (zone && draggingElementDef) {
         const hint = getCompatibilityHint(draggingElementDef, zone.label, zone.containerType);
         setDropHint(hint ? { x: w.x, y: w.y - 38, text: hint } : null);
@@ -684,9 +695,8 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
     if (!elId) return;
     e.preventDefault();
     const w = toWorld(e.clientX, e.clientY);
-    const zone = graph.containers.find(
-      (c) => w.x >= c.x && w.x <= c.x + c.width && w.y >= c.y && w.y <= c.y + c.height
-    );
+    const zone = zoneAt(graph, w.x, w.y);
+    showLogical();
     onDropLibraryElement(elId, snap(w.x - 56), snap(w.y - 43), zone?.id);
     setDropHint(null);
   };
@@ -740,13 +750,15 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
     backgroundPosition: `${viewport.panX}px ${viewport.panY}px`,
   };
 
-  const flowMatches = (plane: string) => {
+  const flowMatches = (l: NetworkLink) => {
+    const plane = l.plane;
     if (flowFilter === 'off') return false;
     if (flowFilter === 'all') return true;
     if (flowFilter === 'user') return plane === 'User' || plane === 'Optical';
     if (flowFilter === 'control') return plane === 'Control' || plane === 'SBA';
     if (flowFilter === 'ims') return plane === 'IMS';
-    if (flowFilter === 'oran') return plane === 'Optical' || plane === 'Control' || plane === 'Mgmt';
+    // The O-RAN interfaces by name: E2, A1, O1, O2 and the Open Fronthaul, plus F1 and E1 between the O-RAN units
+    if (flowFilter === 'oran') return /\b(e2|a1|o1|o2|e1|f1(-[cu])?)\b|open[- ]?fh|fronthaul|ecpri/i.test(l.interfaceName);
     if (flowFilter === 'ai') return plane === 'AI-Plane';
     if (flowFilter === 'sync') return plane === 'Sync';
     return false;
@@ -840,7 +852,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
                 onClick={onClearDiff}
                 className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-amber-600 text-white text-[11px] font-medium shadow-sm"
               >
-                Version Diff Active (+{diffOverlay.addedIds.size} / ~{diffOverlay.modifiedIds.size} / −{diffOverlay.removedNodes.length})
+                Version Diff Active (+{diffOverlay.addedIds.size} / ~{diffOverlay.modifiedIds.size} / −{diffOverlay.removedCount})
                 <X className="w-3 h-3" />
               </button>
             )}
@@ -852,7 +864,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
       {traceUnderlay.imageDataUrl && (
         <div
           data-ui-overlay="true"
-          className="no-print absolute top-3 right-3 z-20 flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white/95 dark:bg-[#111927]/95 border border-slate-200 dark:border-[#24334b] shadow-sm text-[11px]"
+          className="no-print absolute top-14 xl:top-3 right-3 z-20 flex flex-wrap justify-end items-center gap-2 max-w-[min(420px,calc(100%-1.5rem))] px-2.5 py-1.5 rounded-lg bg-white/95 dark:bg-[#111927]/95 border border-slate-200 dark:border-[#24334b] shadow-sm text-[11px]"
         >
           <ImageIcon className="w-3.5 h-3.5 text-sky-500" />
           <span className="max-w-[110px] truncate text-slate-700 dark:text-slate-200">{traceUnderlay.fileName}</span>
@@ -869,12 +881,21 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
           <button onClick={() => onUpdateTrace({ visible: !traceUnderlay.visible })} className="p-0.5 text-slate-500 hover:text-sky-500" title="Toggle trace visibility (U)">
             {traceUnderlay.visible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
           </button>
-          <button onClick={() => onUpdateTrace({ locked: !traceUnderlay.locked })} className="p-0.5 text-slate-500 hover:text-sky-500" title="Lock/Unlock trace">
+          <button onClick={() => onUpdateTrace({ locked: !traceUnderlay.locked })} className="p-0.5 text-slate-500 hover:text-sky-500" title={traceUnderlay.locked ? 'Unlock the picture to move, resize or turn it' : 'Lock the picture in place'}>
             {traceUnderlay.locked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
           </button>
           <button onClick={() => onUpdateTrace({ imageDataUrl: null, fileName: '' })} className="p-0.5 text-slate-500 hover:text-red-500" title="Remove trace image">
             <X className="w-3.5 h-3.5" />
           </button>
+          {!traceUnderlay.locked && (
+            <div className="w-full grid grid-cols-3 gap-2">
+              <div className="col-span-3 text-slate-600 dark:text-slate-300">Drag the picture to move it.</div>
+              {/* The picture keeps its shape */}
+              <NumField label="Width" min={100} max={6000} step={10} value={Math.round(traceUnderlay.width)} onChange={(v) => onUpdateTrace({ width: v, height: (v * traceUnderlay.height) / traceUnderlay.width })} />
+              <NumField label="Turn (°)" min={-180} max={180} value={traceUnderlay.rotation} onChange={(v) => onUpdateTrace({ rotation: v })} />
+              <NumField label="Contrast (%)" min={20} max={300} step={10} value={traceUnderlay.contrast} onChange={(v) => onUpdateTrace({ contrast: v })} />
+            </div>
+          )}
         </div>
       )}
 
@@ -944,11 +965,21 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
               left: traceUnderlay.x,
               top: traceUnderlay.y,
               width: traceUnderlay.width,
+              maxWidth: 'none', // the base styles limit pictures to their parent, which has no width here
               height: traceUnderlay.height,
               opacity: traceUnderlay.opacity,
               transform: `rotate(${traceUnderlay.rotation}deg)`,
               filter: `contrast(${traceUnderlay.contrast}%)`,
-              pointerEvents: 'none',
+              pointerEvents: traceUnderlay.locked ? 'none' : 'auto',
+              cursor: 'move',
+              // Above the design while it is being placed, so it can be grabbed anywhere
+              zIndex: traceUnderlay.locked ? undefined : 25,
+            }}
+            data-testid="trace"
+            onPointerDown={(e) => {
+              if (traceUnderlay.locked || actsOnCanvas(e)) return;
+              e.stopPropagation();
+              setDragZone({ kind: 'trace', id: 'trace', sx: e.clientX, sy: e.clientY, ox: traceUnderlay.x, oy: traceUnderlay.y });
             }}
           />
         )}
@@ -972,7 +1003,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
               if (failing) return onFail('zone', c.id);
               onSelect({ nodeIds: [], linkIds: [], containerId: c.id, annotationId: null });
               if (perspective === 'logical') {
-                setDragZone({ id: c.id, sx: e.clientX, sy: e.clientY, ox: c.x, oy: c.y });
+                setDragZone({ kind: 'zone', id: c.id, sx: e.clientX, sy: e.clientY, ox: c.x, oy: c.y });
               }
             }}
             onDoubleClick={(e) => {
@@ -980,7 +1011,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
               if (c.drillDownCanvasId && !failing) onDrillDown(c);
             }}
             className={`absolute rounded-xl border border-dashed transition-colors ${
-              selection.containerId === c.id ? 'ring-2 ring-sky-500/70' : ''
+              selection.containerId === c.id ? 'ring-2 ring-sky-500/70' : diffOverlay?.addedIds.has(c.id) ? 'ring-2 ring-emerald-500/60' : diffOverlay?.modifiedIds.has(c.id) ? 'ring-2 ring-amber-500/60' : ''
             } ${c.drillDownCanvasId ? 'cursor-pointer' : 'cursor-move'}`}
           >
             <div className="px-3 pt-2 flex items-center justify-between gap-2">
@@ -1039,12 +1070,13 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
             const hasMtuWarn =
               conditionalFormatting.highlightMtu &&
               l.mtu < 1550 &&
-              (l.protocol.toLowerCase().includes('gtp') || l.interfaceName.toLowerCase().includes('n3'));
+              carriesGtpU(l);
             const highUtil = conditionalFormatting.highlightUtilization && l.utilizationPct >= 80;
             const down = failing && state.dead.has(l.id);
-            const color = down ? '#94a3b8' : hasErr || highUtil ? '#ef4444' : hasMtuWarn ? '#f59e0b' : l.customColor || pStyle.color;
+            const changed = diffOverlay?.addedIds.has(l.id) ? '#10b981' : diffOverlay?.modifiedIds.has(l.id) ? '#f59e0b' : null;
+            const color = down ? '#94a3b8' : changed ? changed : hasErr || highUtil ? '#ef4444' : hasMtuWarn ? '#f59e0b' : l.customColor || pStyle.color;
             const dim = focusSet && !focusSet.links.has(l.id);
-            const activeFlow = flowMatches(l.plane);
+            const activeFlow = flowMatches(l);
             const markerKey = `url(#arr-${l.plane.replace(/\W/g, '')})`;
             const mid = r.points[Math.floor(r.points.length / 2)];
             const prev = r.points[Math.floor(r.points.length / 2) - 1];
@@ -1193,15 +1225,14 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
                   value={editValue}
                   onChange={(e) => setEditValue(e.target.value)}
                   onBlur={() => {
-                    if (editValue.trim()) onRenameNode(n.id, editValue.trim());
+                    if (!cancelEdit.current && editValue.trim()) onRenameNode(n.id, editValue.trim());
+                    cancelEdit.current = false;
                     setEditingNodeId(null);
                   }}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      if (editValue.trim()) onRenameNode(n.id, editValue.trim());
-                      setEditingNodeId(null);
-                    }
-                    if (e.key === 'Escape') setEditingNodeId(null);
+                    // Leaving the field saves it, so Enter and Escape only leave
+                    if (e.key === 'Escape') cancelEdit.current = true;
+                    if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur();
                   }}
                   onPointerDown={(e) => e.stopPropagation()}
                   className="w-full px-1 text-[10.5px] font-semibold text-center rounded bg-slate-100 dark:bg-[#0b111c] text-slate-900 dark:text-white border border-sky-500 focus:outline-none"
@@ -1324,15 +1355,15 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
             onPointerDown={(e) => e.stopPropagation()}
             className="no-print absolute flex items-center gap-0.5 px-1.5 py-1 rounded-lg bg-white dark:bg-[#172235] border border-slate-200 dark:border-[#354b6e] shadow-lg z-40 whitespace-nowrap"
           >
-            <MiniBtn label={selectedNode.deployment} title="Cycle deployment (PNF/VNF/CNF/Cloud)" onClick={() => {
-              const order: NetworkNode['deployment'][] = ['PNF', 'VNF', 'CNF', 'Cloud'];
+            <MiniBtn label={selectedNode.deployment} title="Cycle deployment (PNF/VNF/CNF/Cloud/SaaS)" onClick={() => {
+              const order: NetworkNode['deployment'][] = ['PNF', 'VNF', 'CNF', 'Cloud', 'SaaS'];
               const next = order[(order.indexOf(selectedNode.deployment) + 1) % order.length];
               onUpdateNodeQuick(selectedNode.id, { deployment: next });
             }} />
-            <MiniBtn label={selectedNode.specs.redundancy === 'Single' ? 'Single' : '1+1'} title="Toggle Single / 1+1 Redundancy" onClick={() => {
-              onUpdateNodeQuick(selectedNode.id, {
-                specs: { ...selectedNode.specs, redundancy: selectedNode.specs.redundancy === 'Single' ? '1+1' : 'Single' },
-              });
+            <MiniBtn label={selectedNode.specs.redundancy} title="Cycle redundancy" onClick={() => {
+              const order: NetworkNode['specs']['redundancy'][] = ['Single', '1+1', 'N+1', 'Geo-HA', 'Active-Active'];
+              const next = order[(order.indexOf(selectedNode.specs.redundancy) + 1) % order.length];
+              onUpdateNodeQuick(selectedNode.id, { specs: { ...selectedNode.specs, redundancy: next } });
             }} />
             <MiniIconBtn title="Isolate connected path" onClick={() => onToggleIsolate(isolatedNodeId === selectedNode.id ? null : selectedNode.id)}>
               <Focus className="w-3.5 h-3.5" />
@@ -1363,7 +1394,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
               className="no-print absolute flex items-center gap-0.5 px-1.5 py-1 rounded-lg bg-white dark:bg-[#172235] border border-slate-200 dark:border-[#354b6e] shadow-lg z-40 whitespace-nowrap"
             >
               <MiniBtn label={selectedLink.capacity} title="Cycle capacity" onClick={() => {
-                const caps = ['1 Gbps', '10 Gbps', '25G', '100 Gbps', '400 Gbps'];
+                const caps = ['1 Gbps', '10 Gbps', '25 Gbps', '100 Gbps', '400 Gbps'];
                 onUpdateLinkQuick(selectedLink.id, { capacity: caps[(caps.indexOf(selectedLink.capacity) + 1) % caps.length] });
               }} />
               <MiniBtn label={selectedLink.routing} title="Cycle routing style" onClick={() => {
@@ -1384,40 +1415,51 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
         })()}
 
         {/* Canvas Text Annotations */}
-        {graph.annotations.map((ann) => (
+        {perspective === 'logical' && graph.annotations.map((ann) => (
           <div
             key={ann.id}
-            style={{ left: ann.x, top: ann.y, fontSize: ann.fontSize }}
+            data-note={ann.id}
+            style={{ left: ann.x, top: ann.y, fontSize: ann.fontSize, color: ann.color }}
             onPointerDown={(e) => {
+              if (editingNoteId === ann.id) return e.stopPropagation();
+              if (actsOnCanvas(e)) return;
               e.stopPropagation();
               onSelect({ nodeIds: [], linkIds: [], containerId: null, annotationId: ann.id });
+              setDragZone({ kind: 'note', id: ann.id, sx: e.clientX, sy: e.clientY, ox: ann.x, oy: ann.y });
             }}
             onDoubleClick={(e) => {
               e.stopPropagation();
               setEditingNoteId(ann.id);
               setEditValue(ann.text);
             }}
-            className="absolute px-2.5 py-1 rounded-md bg-white/90 dark:bg-[#111927]/90 border border-slate-200 dark:border-[#24334b] text-slate-700 dark:text-slate-300 font-medium cursor-pointer whitespace-pre shadow-xs"
+            className={`absolute px-2.5 py-1 rounded-md bg-white/90 dark:bg-[#111927]/90 border text-slate-700 dark:text-slate-300 font-medium cursor-move whitespace-pre shadow-xs ${
+              selection.annotationId === ann.id ? 'border-sky-500 ring-2 ring-sky-500/35' : diffOverlay?.addedIds.has(ann.id) ? 'border-emerald-500' : diffOverlay?.modifiedIds.has(ann.id) ? 'border-amber-500' : 'border-slate-200 dark:border-[#24334b]'
+            }`}
           >
             {editingNoteId === ann.id ? (
-              <div className="flex items-center gap-1">
-                <input
+              <div className="flex items-start gap-1">
+                <textarea
                   autoFocus
+                  rows={Math.max(2, editValue.split('\n').length)}
+                  cols={34}
                   value={editValue}
                   onChange={(e) => setEditValue(e.target.value)}
                   onBlur={() => {
-                    onUpdateNote(ann.id, editValue);
+                    if (!cancelEdit.current) onUpdateNote(ann.id, editValue);
+                    cancelEdit.current = false;
                     setEditingNoteId(null);
                   }}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      onUpdateNote(ann.id, editValue);
-                      setEditingNoteId(null);
+                    if (e.key === 'Escape') cancelEdit.current = true;
+                    if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey)) {
+                      e.preventDefault();
+                      e.currentTarget.blur();
                     }
                   }}
-                  className="bg-transparent border-b border-sky-500 focus:outline-none text-xs"
+                  className="bg-transparent border-b border-sky-500 focus:outline-none text-xs resize-none"
                 />
-                <button onClick={() => onDeleteNote(ann.id)} className="text-red-400"><Trash2 className="w-3 h-3" /></button>
+                {/* The press would first take the focus, which closes the editor before the click arrives */}
+                <button onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); cancelEdit.current = true; onDeleteNote(ann.id); setEditingNoteId(null); cancelEdit.current = false; }} title="Delete note" aria-label="Delete note" className="text-red-500"><Trash2 className="w-3.5 h-3.5" /></button>
               </div>
             ) : (
               ann.text
@@ -1517,6 +1559,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
             <Layers className="w-3 h-3 text-sky-500" />
             {metadata.customer} · Rev {metadata.revision}
           </div>
+          <div translate="no" className="text-slate-600 dark:text-slate-300 truncate max-w-[240px]">{[metadata.projectCode, metadata.confidentiality].filter(Boolean).join(' · ')}</div>
           <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 max-w-[240px]">
             {(['Control', 'User', 'SBA', 'IMS', 'AI-Plane', 'Sync', 'Optical'] as const).map((p) => (
               <span key={p} className="flex items-center gap-1 text-slate-600 dark:text-slate-300">

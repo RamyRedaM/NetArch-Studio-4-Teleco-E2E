@@ -525,7 +525,7 @@ class Sink {
     this.tags.push(h);
     this.fresh = true;
     if (h.K === 'note') {
-      this.boxes.push({ id: `note${this.boxes.length}`, x: 0, y: 0, w: 0, h: 0, lines: [], hint: { k: 'note', name: h.Name, size: h.Size } });
+      this.boxes.push({ id: `note${this.boxes.length}`, x: 0, y: 0, w: 0, h: 0, lines: [], hint: { k: 'note', name: h.Name, size: h.Size, color: h.Color } });
     }
   }
   end() {

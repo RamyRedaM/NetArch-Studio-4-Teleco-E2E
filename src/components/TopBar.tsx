@@ -25,6 +25,7 @@ import {
   GitBranch,
   History,
   SlidersHorizontal,
+  Grid3x3,
   Container,
   MoreVertical,
   Server,
@@ -38,11 +39,14 @@ import {
 import {
   ConditionalFormatting,
   ProjectMetadata,
+  ProjectState,
   ThemeMode,
   ViewMode,
 } from '../types/network';
 
 import type { ExportFormat } from '../io/exporters';
+
+type ViewSettings = Pick<ProjectState, 'gridSize' | 'snapToGrid' | 'showTitleBlock' | 'showMinimap'>;
 
 interface TopBarProps {
   metadata: ProjectMetadata;
@@ -66,6 +70,8 @@ interface TopBarProps {
   onGeoHa: () => void;
   onAutoLayout: () => void;
   onSaveMilestone: () => void;
+  view: ViewSettings;
+  onView: (patch: Partial<ViewSettings>) => void;
   onToggleCondFormat: (key: keyof ConditionalFormatting) => void;
   onQuickExport: (fmt: ExportFormat) => void;
   onOpenWizard: () => void;
@@ -98,6 +104,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onGeoHa,
   onAutoLayout,
   onSaveMilestone,
+  view,
+  onView,
   onToggleCondFormat,
   onQuickExport,
   onOpenWizard,
@@ -171,6 +179,28 @@ export const TopBar: React.FC<TopBarProps> = ({
                 className="w-full px-2.5 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0b111c] border border-slate-200 dark:border-[#24334b] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
               />
             </label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block space-y-1">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">Project Code</span>
+                <input
+                  value={metadata.projectCode}
+                  onChange={(e) => onUpdateMetadata({ projectCode: e.target.value })}
+                  className="w-full px-2.5 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0b111c] border border-slate-200 dark:border-[#24334b] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">Confidentiality</span>
+                <select
+                  value={metadata.confidentiality}
+                  onChange={(e) => onUpdateMetadata({ confidentiality: e.target.value as ProjectMetadata['confidentiality'] })}
+                  className="w-full px-2.5 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0b111c] border border-slate-200 dark:border-[#24334b] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                >
+                  {['Public', 'Internal', 'Confidential', 'Restricted'].map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <label className="block space-y-1">
                 <span className="text-[11px] text-slate-500 dark:text-slate-400">Customer</span>
@@ -299,7 +329,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 ['highlightSpof', 'Highlight SPOF (Single)'],
                 ['highlightMtu', 'Highlight MTU < 1550B'],
                 ['highlightLifecycle', 'Lifecycle Badges (New/Swap)'],
-                ['highlightUtilization', 'High Utilization (>80%)'],
+                ['highlightUtilization', 'High Utilization (80% or more)'],
               ] as Array<[keyof ConditionalFormatting, string]>).map(([k, lbl]) => (
                 <button
                   key={k}
@@ -312,6 +342,27 @@ export const TopBar: React.FC<TopBarProps> = ({
                   </span>
                 </button>
               ))}
+              <div className="px-3 pt-2 pb-1 flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                <Grid3x3 className="w-3 h-3" /> Canvas View
+              </div>
+              {([
+                ['snapToGrid', 'Snap to Grid'],
+                ['showMinimap', 'Minimap'],
+                ['showTitleBlock', 'Title Block (also in images)'],
+              ] as Array<['snapToGrid' | 'showMinimap' | 'showTitleBlock', string]>).map(([k, lbl]) => (
+                <button key={k} onClick={() => onView({ [k]: !view[k] })} className="w-full px-3 py-1.5 flex items-center justify-between text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1f2d45]">
+                  <span>{lbl}</span>
+                  <span className={`font-mono-tab text-[11px] ${view[k] ? 'text-sky-600 dark:text-sky-400 font-semibold' : 'text-slate-400'}`}>{view[k] ? 'On' : 'Off'}</span>
+                </button>
+              ))}
+              <label className="px-3 py-1.5 flex items-center justify-between text-xs text-slate-700 dark:text-slate-200">
+                <span>Grid Size</span>
+                <select value={view.gridSize} onChange={(e) => onView({ gridSize: Number(e.target.value) })} className="px-1.5 py-0.5 rounded bg-slate-50 dark:bg-[#0b111c] border border-slate-200 dark:border-[#24334b] font-mono-tab text-[11px]">
+                  {[...new Set([10, 20, 40, view.gridSize])].sort((a, b) => a - b).map((g) => (
+                    <option key={g} value={g}>{g}</option>
+                  ))}
+                </select>
+              </label>
             </div>
           )}
         </div>
@@ -357,7 +408,8 @@ export const TopBar: React.FC<TopBarProps> = ({
               <MenuBtn icon={<FileImage className="w-3.5 h-3.5 text-pink-500" />} label="High-DPI PNG (2×)" sub="Sharp slide-ready raster" onClick={() => { onQuickExport('png'); setOpenMenu(null); }} />
               <MenuBtn icon={<Copy className="w-3.5 h-3.5" />} label="Copy PNG to Clipboard" sub="Ctrl+Shift+C instant paste" onClick={() => { onQuickExport('clipboard'); setOpenMenu(null); }} />
               <MenuBtn icon={<FileImage className="w-3.5 h-3.5 text-teal-500" />} label="Vector SVG (.svg)" sub="Infinite resolution vector" onClick={() => { onQuickExport('svg'); setOpenMenu(null); }} />
-              <MenuBtn icon={<FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />} label="BOM & IP Plan (.csv)" sub="One table for Excel" onClick={() => { onQuickExport('csv'); setOpenMenu(null); }} />
+              <MenuBtn icon={<FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />} label="BOM & IP Plan (.csv)" sub="Every node field, one table for Excel" onClick={() => { onQuickExport('csv'); setOpenMenu(null); }} />
+              <MenuBtn icon={<FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />} label="Link Matrix (.csv)" sub="Every link field, one table for Excel" onClick={() => { onQuickExport('csv-links'); setOpenMenu(null); }} />
               <MenuBtn icon={<Server className="w-3.5 h-3.5 text-sky-600" />} label="NetBox Import Files (.zip)" sub="Sites, racks, devices, cables, IPs" onClick={() => { onQuickExport('netbox'); setOpenMenu(null); }} />
               <MenuBtn icon={<Container className="w-3.5 h-3.5 text-violet-500" />} label="Containerlab (.clab.yml)" sub="Run the IP design as a lab" onClick={() => { onQuickExport('containerlab'); setOpenMenu(null); }} />
               <MenuBtn icon={<Waves className="w-3.5 h-3.5 text-orange-500" />} label="GNPy Optical Files (.zip)" sub="Check OSNR of the DWDM lines" onClick={() => { onQuickExport('gnpy'); setOpenMenu(null); }} />

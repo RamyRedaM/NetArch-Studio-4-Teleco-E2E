@@ -49,11 +49,22 @@ Telecom and IP architects routinely juggle disconnected Visio/Draw.io drawings, 
 | **Standards compliance** | Manual PDF cross-checking | **Live 11-SDO validation engine** with **1-click Auto-Fix** |
 | **HLD ↔ LLD consistency** | Separate files that drift apart | **Single source of truth** with HLD/LLD toggle, 5 perspectives & DC drill-down |
 | **IPAM, VLAN & BOM tracking** | Maintained separately in Excel | **Built-in Auto-IPAM, Auto-VLAN/VRF, Link Matrix, BOM & Sizing, 42U Rack** |
-| **Offline & air-gapped use** | SaaS login or cloud storage | **One `0.97 MB` HTML file** — runs locally from `file://` with full Visio/PDF/PPTX/XML/JSON I/O |
+| **Offline & air-gapped use** | SaaS login or cloud storage | **One `1.00 MB` HTML file** — runs locally from `file://` with full Visio/PDF/PPTX/XML/JSON I/O |
 
 ---
 
 ## What's New (December 2026)
+
+### Quality audit (December 2026)
+
+Every input, button and output was tested, and what was broken was fixed. [Read the full audit](docs/QA-AUDIT.md).
+
+- **Reports print every field.** PDF, PowerPoint, Markdown and HTML gained tables for addressing, hardware, sites and racks, ports, service levels and zones.
+- **Real rack elevations.** Each element stands at its own unit, in its own site and rack. Overlaps are shown in red and can be solved in one click.
+- **Full version compare.** Every changed field of nodes, links, zones and notes is listed with its old and new value.
+- **CSV in both directions.** A node table and a link table with all fields. Import them together to rebuild the design.
+- **Safer text language (DSL).** Mistakes are reported with their line number, and nothing is applied until they are corrected.
+- **More controls** for element type, custom fields, optical budget, colors, notes, zone details, confidentiality, grid and minimap.
 
 ### v2.0: Visio
 
@@ -313,7 +324,7 @@ Click **Templates** in the top bar to filter and load any blueprint using **Repl
 ### Step 1 — Open Offline & Set Theme / Project Metadata
 1. Download [`NetArch-Studio-Pro-Offline.html`](./NetArch-Studio-Pro-Offline.html) and double-click it to open locally in Chrome, Edge, Firefox, or Safari.
 2. Toggle **Sun / Moon** (top-right) to switch between **CAD Dark Mode** and **Print-Ready Light Mode**.
-3. Click the project title next to **NetArch Studio Pro** (top-left) to set **Title, Subtitle, Customer, Revision, Author, and Date** — automatically stamped onto exported title blocks, PDFs, PPTX slides, and HTML reports.
+3. Click the project title next to **NetArch Studio Pro** (top-left) to set **Title, Subtitle, Project Code, Confidentiality, Customer, Revision, Author, and Date** — automatically stamped onto exported title blocks, PDFs, PPTX slides, and HTML reports.
 
 ### Step 2 — Use the Start Wizard, a Template or a Blank Canvas
 
@@ -385,7 +396,7 @@ Click **Import** (choose **Replace** or **Merge**). All parsing runs **100% loca
 - **XML / Draw.io (`.xml`, `.drawio`)**: Import NetArch XML and `diagrams.net` files, compressed or plain (first page).
 - **Photos (`.png`, `.jpg`, `.jpeg`, `.webp`)** — Use as a **calibrated trace underlay** or run **Canvas2D Auto-Vectorize**.
 - **NetBox (`.csv`, `.json`, `.zip`)**: in NetBox, export **Devices**, **Cables**, **Interfaces** and **IP Addresses** with **Export > All Data (CSV)**, then choose the files together. Devices are required, and the others add links and addresses.
-- **CSV / DSL (`.csv`, `.dsl`)**: Bulk-import a node inventory, a link matrix (`source,target,interface,capacity,mtu`) or a scripted topology.
+- **CSV / DSL (`.csv`, `.dsl`)**: Bulk-import a node inventory, a link matrix (`source,target,interface,capacity,mtu`), both files together, or a scripted topology.
 
 Check element types after importing a third-party drawing: they are recognised from the labels, and unknown labels become a Provider Edge router.
 
@@ -413,7 +424,7 @@ Click **Export** (or **All export options** for 4× PNG / JPEG quality controls)
 | **PowerPoint** (`.pptx`) | Yes | Yes | Native editable shapes and glued connectors for HLD and LLD, plus full tables. Imports shapes, groups and connectors, with a slide picker |
 | **Images** (`.png`, `.jpg`, `.jpeg`, `.webp`) | Yes | Yes | Trace underlay or Auto-Vectorize; 2×/4× PNG/JPEG & clipboard copy |
 | **SVG** (`.svg`) | Yes | Yes | Infinite-resolution vector diagram with title block |
-| **CSV** (`.csv`) | Yes | Yes | Node inventory export (no links). Imports a node inventory or a source/target link matrix |
+| **CSV** (`.csv`) | Yes | Yes | A node table and a link table, each with every field. Imports either one, or both together |
 | **NetBox** (`.zip`, `.csv`, `.json`) | Yes | Yes | Bulk-import CSV files out. NetBox CSV exports or REST API JSON in |
 | **Containerlab** (`.clab.yml`) | — | Yes | Topology with SR Linux routers, Linux hosts and planned addresses |
 | **GNPy** (`.zip`) | — | Yes | Topology and services files for an OSNR check of the optical lines |
@@ -592,7 +603,10 @@ npm run preview
 │   │   ├── capacity.ts              # Traffic, radio and link sizing
 │   │   ├── edit.ts                  # Copy & paste, align, bulk edit, zone moves
 │   │   ├── validator.ts             # 11-SDO compliance checker & 1-click Auto-Fix engine
-│   │   └── workflows.ts             # Auto-VLAN/VRF, Geo-HA & DSL sync
+│   │   ├── dsl.ts                   # Text language: design to text and back
+│   │   ├── make.ts                  # New elements and links with library defaults
+│   │   ├── rack.ts                  # Rack elevations and free units
+│   │   └── workflows.ts             # Auto-VLAN/VRF & Geo-HA
 │   ├── i18n/                        # Arabic interface text
 │   └── io/
 │       ├── projectStore.ts          # Project library, auto-save & Save to file

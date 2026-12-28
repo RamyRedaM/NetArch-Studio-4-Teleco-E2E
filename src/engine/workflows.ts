@@ -1,3 +1,5 @@
+import { nextName } from './edit';
+import { newId } from './make';
 import { AddressPool, usedAddresses } from './ipam';
 import { CanvasGraph, NetworkNode, NetworkLink } from '../types/network';
 import { ELEMENT_MAP } from '../data/library';
@@ -27,14 +29,12 @@ export function runAutoVlanVrf(graph: CanvasGraph): CanvasGraph {
       ipConfig: { ...n.ipConfig, vrf: spec.vrf, vlans: String(spec.vlanBase) },
     };
   });
+  // Each plane has 99 numbers of its own. After that come free numbers from 1001 up, so no plane runs into another one.
+  let extra = 1000;
   const links = graph.links.map((l) => {
     const spec = vrfByPlane[l.plane] ?? vrfByPlane.User;
-    counters[l.plane] = (counters[l.plane] ?? 0) + 1;
-    return {
-      ...l,
-      vrf: spec.vrf,
-      vlanId: String(spec.vlanBase + counters[l.plane]),
-    };
+    const i = (counters[l.plane] = (counters[l.plane] ?? 0) + 1);
+    return { ...l, vrf: spec.vrf, vlanId: String(i < 100 ? spec.vlanBase + i : (extra = (extra % 4094) + 1)) };
   });
   return { ...graph, nodes, links };
 }
@@ -52,18 +52,22 @@ export function runGeoHaDuplicate(graph: CanvasGraph, selectedNodeIds: string[],
 
   const newNodes: NetworkNode[] = [];
   const newLinks: NetworkLink[] = [];
-  const ts = Date.now();
-  targets.forEach((n, i) => {
-    const cloneId = `${n.id}-ha-${ts}-${i}`;
+  const names = new Set(graph.nodes.map((n) => n.name.toLowerCase()));
+  targets.forEach((n) => {
+    const cloneId = newId(`${n.id}-ha`);
+    const plain = `${n.name.replace(/-HA(-\d+)?$/, '')}-HA`;
+    const name = names.has(plain.toLowerCase()) ? nextName(plain, names) : plain;
+    names.add(name.toLowerCase());
     const addresses = pool.node();
     newNodes.push({
       ...n,
       id: cloneId,
-      name: `${n.name}-HA`,
+      name,
       x: n.x + 160,
       y: n.y + 40,
       status: 'New',
-      specs: { ...n.specs, redundancy: 'Geo-HA', dc: 'Core-DC-02' },
+      specs: { ...n.specs, redundancy: 'Geo-HA', dc: n.specs.dc === 'Core-DC-02' ? 'Core-DC-01' : 'Core-DC-02' },
+      drillDownCanvasId: undefined,
       ipConfig: {
         ...n.ipConfig,
         ...addresses,
@@ -72,7 +76,7 @@ export function runGeoHaDuplicate(graph: CanvasGraph, selectedNodeIds: string[],
     });
     const preset = inferInterface(n, n);
     newLinks.push({
-      id: `lnk-ha-${ts}-${i}`,
+      id: newId('lnk-ha'),
       sourceId: n.id,
       sourcePort: 'E',
       targetId: cloneId,
@@ -113,233 +117,4 @@ export function runGeoHaDuplicate(graph: CanvasGraph, selectedNodeIds: string[],
     nodes: [...updatedExisting, ...newNodes],
     links: [...graph.links, ...newLinks],
   };
-}
-
-/**
- * Generates clean bi-directional Architecture DSL from the active graph.
- */
-export function graphToDsl(graph: CanvasGraph): string {
-  const lines: string[] = [
-    `# NetArch DSL — ${graph.name}`,
-    `# Edit nodes or links below and click "Apply to Canvas"`,
-    '',
-  ];
-  const nodeById = new Map(graph.nodes.map((n) => [n.id, n]));
-  const grouped = new Map<string, NetworkNode[]>();
-  const ungrouped: NetworkNode[] = [];
-
-  for (const n of graph.nodes) {
-    if (n.zoneId) {
-      grouped.set(n.zoneId, [...(grouped.get(n.zoneId) ?? []), n]);
-    } else {
-      ungrouped.push(n);
-    }
-  }
-
-  for (const c of graph.containers) {
-    const members = grouped.get(c.id) ?? [];
-    lines.push(`zone "${c.label}" {`);
-    for (const m of members) {
-      lines.push(`  ${m.name} [${m.type}, ip=${m.ipConfig.mgmtIp}, ${m.deployment}]`);
-    }
-    lines.push('}');
-  }
-  if (ungrouped.length > 0) {
-    lines.push('');
-    for (const m of ungrouped) {
-      lines.push(`${m.name} [${m.type}, ip=${m.ipConfig.mgmtIp}, ${m.deployment}]`);
-    }
-  }
-
-  lines.push('', '# Interfaces & Links');
-  for (const l of graph.links) {
-    const s = nodeById.get(l.sourceId);
-    const d = nodeById.get(l.targetId);
-    if (!s || !d) continue;
-    lines.push(`${s.name} --(${l.interfaceName}, ${l.capacity}, ${l.plane}, mtu=${l.mtu})--> ${d.name}`);
-  }
-  return lines.join('\n');
-}
-
-/**
- * Parses NetArch DSL text back into an updated CanvasGraph while preserving existing node positions.
- */
-export function applyDslToGraph(dsl: string, current: CanvasGraph): CanvasGraph {
-  const existingByName = new Map(current.nodes.map((n) => [n.name.toLowerCase(), n]));
-  const nextNodes: NetworkNode[] = [];
-  const nextContainers = [...current.containers];
-  const nextLinks: NetworkLink[] = [];
-  let activeZoneId: string | undefined;
-  let colX = 120;
-  let rowY = 120;
-
-  const lines = dsl.split(/\r?\n/);
-  for (const raw of lines) {
-    const line = raw.trim();
-    if (!line || line.startsWith('#')) continue;
-    const zMatch = line.match(/^zone\s+"([^"]+)"\s*\{/i);
-    if (zMatch) {
-      const label = zMatch[1];
-      let found = nextContainers.find((c) => c.label.toLowerCase() === label.toLowerCase());
-      if (!found) {
-        found = {
-          id: `dsl-z-${Date.now()}-${nextContainers.length}`,
-          label,
-          containerType: 'Domain Swimlane',
-          x: colX,
-          y: 70,
-          width: 240,
-          height: 360,
-          color: '#38bdf8',
-          metadata: {},
-        };
-        nextContainers.push(found);
-      }
-      activeZoneId = found.id;
-      continue;
-    }
-    if (line === '}') {
-      activeZoneId = undefined;
-      continue;
-    }
-
-    const linkMatch = line.match(/^(.+?)\s+--\(([^)]*)\)-->\s+(.+)$/);
-    if (linkMatch) {
-      const sName = linkMatch[1].trim();
-      const meta = linkMatch[2].split(',').map((x) => x.trim());
-      const dName = linkMatch[3].trim();
-      const sNode = nextNodes.find((n) => n.name.toLowerCase() === sName.toLowerCase());
-      const dNode = nextNodes.find((n) => n.name.toLowerCase() === dName.toLowerCase());
-      if (sNode && dNode) {
-        const iface = meta[0] || inferInterface(sNode, dNode).name;
-        const cap = meta[1] || '100 Gbps';
-        const plane = (meta[2] as NetworkLink['plane']) || inferInterface(sNode, dNode).plane;
-        const mtuPart = meta.find((m) => m.startsWith('mtu='));
-        const mtu = mtuPart ? Number(mtuPart.slice(4)) || 1500 : 1500;
-        const existingLink = current.links.find(
-          (l) => l.sourceId === sNode.id && l.targetId === dNode.id && l.interfaceName === iface
-        );
-        nextLinks.push(
-          existingLink
-            ? { ...existingLink, capacity: cap, plane, mtu }
-            : {
-                id: `dsl-l-${Date.now()}-${nextLinks.length}`,
-                sourceId: sNode.id,
-                sourcePort: 'E',
-                targetId: dNode.id,
-                targetPort: 'W',
-                interfaceName: iface,
-                plane,
-                protocol: inferInterface(sNode, dNode).protocol,
-                capacity: cap,
-                utilizationPct: 35,
-                media: 'SMF-28',
-                latencyMs: inferInterface(sNode, dNode).defaultLatencyMs,
-                opticalBudgetDb: 10,
-                distanceKm: 5,
-                mtu,
-                qos: 'AF31',
-                mefServiceType: 'E-Line',
-                mefCirMbps: 10000,
-                mefEirMbps: 10000,
-                redundancy: '1+1',
-                srcPortName: 'et-0/0/1',
-                srcIp: '172.16.1.0/31',
-                dstPortName: 'et-0/0/2',
-                dstIp: '172.16.1.1/31',
-                vlanId: '100',
-                vrf: dNode.ipConfig.vrf,
-                routing: 'orthogonal',
-                arrow: 'both',
-                dashed: plane === 'Control' || plane === 'Mgmt' || plane === 'IMS',
-                notes: '',
-              }
-        );
-      }
-      continue;
-    }
-
-    const nodeMatch = line.match(/^([^\[]+)\[([^\]]*)\]/);
-    if (nodeMatch) {
-      const name = nodeMatch[1].trim();
-      const parts = nodeMatch[2].split(',').map((x) => x.trim());
-      const type = parts[0] && ELEMENT_MAP[parts[0]] ? parts[0] : 'pe-router';
-      const ipPart = parts.find((p) => p.startsWith('ip='));
-      const depPart = parts.find((p) => ['PNF', 'VNF', 'CNF', 'Cloud', 'SaaS'].includes(p));
-      const existing = existingByName.get(name.toLowerCase());
-      if (existing) {
-        nextNodes.push({
-          ...existing,
-          type,
-          zoneId: activeZoneId ?? existing.zoneId,
-          deployment: (depPart as NetworkNode['deployment']) ?? existing.deployment,
-          ipConfig: {
-            ...existing.ipConfig,
-            mgmtIp: ipPart ? ipPart.slice(3) : existing.ipConfig.mgmtIp,
-          },
-        });
-      } else {
-        const def = ELEMENT_MAP[type];
-        nextNodes.push({
-          id: `dsl-n-${Date.now()}-${nextNodes.length}`,
-          type,
-          category: def.category,
-          name,
-          vendor: 'Vendor-Neutral',
-          model: def.shortCode,
-          deployment: (depPart as NetworkNode['deployment']) ?? def.defaultDeployment,
-          cloudPlatform: def.defaultDeployment === 'CNF' ? 'Kubernetes Telco CaaS' : 'Hardware Chassis',
-          standardRef: def.standardRef,
-          x: colX,
-          y: rowY,
-          width: 112,
-          height: 86,
-          zoneId: activeZoneId,
-          status: 'New',
-          ipConfig: {
-            mgmtIp: ipPart ? ipPart.slice(3) : `10.10.0.${nextNodes.length + 10}/24`,
-            mgmtIpv6: `fd00:10::${nextNodes.length + 10}/64`,
-            loopbackIp: `10.255.0.${nextNodes.length + 10}/32`,
-            signalingIp: '',
-            userPlaneIp: '',
-            asn: '64512',
-            vrf: 'VRF_RAN_UP',
-            vlans: '100',
-            sliceSnssai: 'SST=1/SD=000001',
-          },
-          specs: {
-            capacity: def.defaultSpecs?.capacity ?? '100 Gbps',
-            subscribers: '500k',
-            redundancy: '1+1',
-            vcpu: def.defaultSpecs?.vcpu ?? 16,
-            ramGb: def.defaultSpecs?.ramGb ?? 64,
-            storageTb: 4,
-            gpuSpec: def.defaultSpecs?.gpuSpec ?? '',
-            l1Accel: def.defaultSpecs?.l1Accel ?? '',
-            rtKernel: def.defaultSpecs?.rtKernel ?? false,
-            sriovDpdk: def.defaultSpecs?.sriovDpdk ?? false,
-            ptpSyncClass: 'G.8275.1',
-            nic: '2x 100G',
-            swVersion: 'Rel-18',
-            site: 'Region-1',
-            dc: 'Core-DC-01',
-            rackId: 'RACK-01',
-            rackRu: 4,
-            rackHeightU: 2,
-            unitCostUsd: def.defaultSpecs?.unitCostUsd ?? 15000,
-          },
-          notes: '',
-          customFields: [],
-        });
-        rowY += 130;
-        if (rowY > 520) {
-          rowY = 120;
-          colX += 190;
-        }
-      }
-    }
-  }
-
-  if (nextNodes.length === 0) return current;
-  return { ...current, containers: nextContainers, nodes: nextNodes, links: nextLinks };
 }

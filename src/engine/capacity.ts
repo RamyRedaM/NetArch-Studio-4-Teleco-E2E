@@ -7,8 +7,6 @@ export interface CapacityInputs {
   gbPerMonth: number;
   /** Share of a day's traffic in the busiest hour. */
   busyHourPct: number;
-  downlinkPct: number;
-  sites: number;
   cellsPerSite: number;
   bandwidthMhz: number;
   /** Downlink layers per cell. */
@@ -28,8 +26,6 @@ export const DEFAULT_CAPACITY: CapacityInputs = {
   subscribers: 100000,
   gbPerMonth: 25,
   busyHourPct: 7,
-  downlinkPct: 88,
-  sites: 100,
   cellsPerSite: 3,
   bandwidthMhz: 100,
   layers: 4,

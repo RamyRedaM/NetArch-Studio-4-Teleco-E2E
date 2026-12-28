@@ -38,7 +38,7 @@ import type { ExportFormat } from '../io/exporters';
 import { t } from '../i18n';
 import { looksLikeNetbox, netboxToGraph } from '../io/netbox';
 import { readZip } from '../io/zipUtils';
-import { applyDslToGraph } from '../engine/workflows';
+import { parseDsl } from '../engine/dsl';
 
 export const TemplatesModal: React.FC<{
   templates: ArchitectureTemplate[];
@@ -123,10 +123,11 @@ export const TemplatesModal: React.FC<{
 
 export const ImportModal: React.FC<{
   currentGraph: CanvasGraph;
+  otherGraphs: CanvasGraph[];
   onClose: () => void;
   onImportGraph: (g: CanvasGraph, mode: 'replace' | 'merge', msg: string, project?: ProjectRestore) => void;
   onLoadTraceImage: (dataUrl: string, fileName: string) => void;
-}> = ({ currentGraph, onClose, onImportGraph, onLoadTraceImage }) => {
+}> = ({ currentGraph, otherGraphs, onClose, onImportGraph, onLoadTraceImage }) => {
   const fileRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<string>('');
   const [error, setError] = useState<string>('');
@@ -172,8 +173,16 @@ export const ImportModal: React.FC<{
     setStatus(`Reading ${files.length} files...`);
     if (fileRef.current) fileRef.current.value = '';
     try {
-      if (!files.every((f) => /\.(csv|json|txt)$/i.test(f.name))) throw new Error('Several files at once are only for NetBox data (CSV or JSON). Import other files one by one.');
-      await importNetbox(await Promise.all(files.map(async (f) => ({ name: f.name, text: await f.text() }))));
+      if (!files.every((f) => /\.(csv|json|txt)$/i.test(f.name))) throw new Error('Several files at once are only for CSV tables and NetBox data. Import other files one by one.');
+      const read = await Promise.all(files.map(async (f) => ({ name: f.name, text: await f.text() })));
+      // A node table and a link table make one design
+      if (read.every((f) => /\.csv$/i.test(f.name) && !looksLikeNetbox(readCsv(f.text)[0] ?? []))) {
+        const graph = parseCsvToGraph(read);
+        onImportGraph(graph, mergeMode, `Imported ${graph.nodes.length} nodes & ${graph.links.length} links from CSV`);
+        onClose();
+        return;
+      }
+      await importNetbox(read);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'These files could not be read.');
       setStatus('');
@@ -193,7 +202,12 @@ export const ImportModal: React.FC<{
     try {
       if (ext === 'json') {
         const text = await file.text();
-        const api = JSON.parse(text.replace(/^\ufeff/, '') || 'null') as { results?: unknown[] } | null;
+        let api: { results?: unknown[] } | null;
+        try {
+          api = JSON.parse(text.replace(/^\ufeff/, '') || 'null') as { results?: unknown[] } | null;
+        } catch {
+          throw new Error('This file is not valid JSON.');
+        }
         if (Array.isArray(api?.results)) return await importNetbox([{ name: file.name, text }]);
         const { graph, project } = parseJsonProject(text);
         onImportGraph(graph, mergeMode, `Imported ${graph.nodes.length} nodes & ${graph.links.length} links from ${file.name}`, project);
@@ -206,14 +220,16 @@ export const ImportModal: React.FC<{
       } else if (ext === 'csv') {
         const text = await file.text();
         if (looksLikeNetbox(readCsv(text)[0] ?? [])) return await importNetbox([{ name: file.name, text }]);
-        const graph = parseCsvToGraph(text, file.name);
+        const graph = parseCsvToGraph([{ name: file.name, text }]);
         onImportGraph(graph, mergeMode, `Imported ${graph.nodes.length} nodes & ${graph.links.length} links from CSV`);
         onClose();
       } else if (ext === 'dsl' || ext === 'txt') {
         const text = await file.text();
-        const graph = applyDslToGraph(text, currentGraph);
-        if (graph === currentGraph) throw new Error('No nodes were found in this file. Expected lines such as: AMF-01 [amf, ip=10.0.0.1/24, CNF]');
-        onImportGraph(graph, 'replace', `Applied DSL from ${file.name}`);
+        // Replace keeps what the text names; Merge adds the text as a second design
+        const base = mergeMode === 'merge' ? { ...currentGraph, nodes: [], links: [], containers: [], annotations: [] } : currentGraph;
+        const { graph, problems } = parseDsl(text, base, mergeMode === 'merge' ? [currentGraph, ...otherGraphs] : otherGraphs);
+        if (problems.length) throw new Error(problems.slice(0, 6).join('\n') + (problems.length > 6 ? `\n+${problems.length - 6}` : ''));
+        onImportGraph(graph, mergeMode, `Applied DSL from ${file.name}`);
         onClose();
       } else if (ext === 'zip') {
         const dec = new TextDecoder();
@@ -411,7 +427,7 @@ export const ImportModal: React.FC<{
         )}
 
         {status && <div className="text-xs text-sky-600 dark:text-sky-400">{status}</div>}
-        {error && <div className="text-xs text-red-500">{error}</div>}
+        {error && <div className="text-xs text-red-500 whitespace-pre-line">{error}</div>}
       </div>
     </ModalShell>
   );
@@ -434,7 +450,8 @@ export const ExportModal: React.FC<{
     { fmt: 'jpeg', title: 'JPEG Photo (.jpg)', sub: 'Light-background compact photo', icon: <ImageIcon className="w-5 h-5 text-amber-500" /> },
     { fmt: 'clipboard', title: 'Copy PNG to Clipboard', sub: 'Instant paste (Ctrl+Shift+C)', icon: <Copy className="w-5 h-5 text-slate-400" /> },
     { fmt: 'svg', title: 'Vector SVG (.svg)', sub: 'Clean scalable engineering vector', icon: <FileImage className="w-5 h-5 text-teal-500" /> },
-    { fmt: 'csv', title: 'CSV IP Plan & BOM', sub: 'One table for Excel', icon: <FileSpreadsheet className="w-5 h-5 text-emerald-400" /> },
+    { fmt: 'csv', title: 'CSV IP Plan & BOM', sub: 'Every node field, one table for Excel', icon: <FileSpreadsheet className="w-5 h-5 text-emerald-400" /> },
+    { fmt: 'csv-links', title: 'CSV Link Matrix', sub: 'Every link field, one table for Excel', icon: <FileSpreadsheet className="w-5 h-5 text-emerald-600" /> },
     { fmt: 'netbox', title: 'NetBox Import Files (.zip)', sub: 'Sites, racks, devices, cables, IPs and VLANs', icon: <Server className="w-5 h-5 text-sky-600" /> },
     { fmt: 'containerlab', title: 'Containerlab Topology (.clab.yml)', sub: 'Run the IP design as a lab on SR Linux', icon: <Container className="w-5 h-5 text-violet-500" /> },
     { fmt: 'gnpy', title: 'GNPy Optical Files (.zip)', sub: 'Check OSNR of the DWDM lines with GNPy', icon: <Waves className="w-5 h-5 text-orange-500" /> },
@@ -507,6 +524,14 @@ export const CommandPalette: React.FC<{
         autoFocus
         value={q}
         onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return;
+          // Enter runs the first match
+          if (matchingEls[0]) onInsertElement(matchingEls[0]);
+          else if (quickActions[0]) onAction(quickActions[0].id);
+          else return;
+          onClose();
+        }}
         placeholder="Type element (AMF, gNB, O-DU, P-CSCF, PTP) or command..."
         className="w-full px-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-[#0b111c] border border-slate-200 dark:border-[#24334b] focus:outline-none focus:border-sky-500 mb-3"
       />

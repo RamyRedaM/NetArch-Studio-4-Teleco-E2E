@@ -163,3 +163,6 @@ export function arrowEnds(l: SceneLink): { start: Point[]; end: Point[] } {
     end: l.link.arrow !== 'none' ? arrowHead(p[p.length - 1], e) : [],
   };
 }
+
+/** The colour the user gave a note, if it is a valid one. */
+export const noteColor = (a: { color?: string }) => (/^#[0-9a-f]{6}$/i.test(a.color ?? '') ? a.color : undefined);

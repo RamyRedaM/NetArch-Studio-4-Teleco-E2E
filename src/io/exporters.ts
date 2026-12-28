@@ -12,11 +12,12 @@ import { buildContainerlab } from './containerlab';
 import { buildGnpy } from './gnpy';
 import { buildNetboxFiles } from './netbox';
 import { buildPdf, IconRenderer } from './pdfWriter';
+import { linksCsv, nodesCsv, reportTables } from './tables';
 import { writeZip } from './zipUtils';
 import { buildPptx, escXml } from './pptxWriter';
 import { buildVsdx } from './visioWriter';
 
-export type ExportFormat = 'pdf' | 'pptx' | 'vsdx' | 'json' | 'xml' | 'drawio' | 'png' | 'png4x' | 'jpeg' | 'svg' | 'csv' | 'md' | 'html' | 'clipboard' | 'netbox' | 'containerlab' | 'gnpy';
+export type ExportFormat = 'pdf' | 'pptx' | 'vsdx' | 'json' | 'xml' | 'drawio' | 'png' | 'png4x' | 'jpeg' | 'svg' | 'csv' | 'csv-links' | 'md' | 'html' | 'clipboard' | 'netbox' | 'containerlab' | 'gnpy';
 
 function triggerDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -59,7 +60,7 @@ export function buildDiagramSvg(
   const edge = isDark ? '#24334b' : '#cbd5e1';
   const sc = buildScene(graph, mode);
   const viewW = Math.max(sc.width, 820);
-  const viewH = sc.height + 54;
+  const viewH = sc.height + (state.showTitleBlock ? 58 : 0);
   const vx = sc.minX - (viewW - sc.width) / 2;
 
   const zones = graph.containers.map((c) => {
@@ -93,14 +94,15 @@ export function buildDiagramSvg(
     const rows = a.text.split('\n').map((t, i) => `<tspan x="${a.x}" y="${a.y + i * a.fontSize * 1.3}">${escXml(t)}</tspan>`);
     return `<text font-family="${SANS}" font-size="${a.fontSize}" fill="${HEX.test(a.color ?? '') ? a.color : muted}">${rows.join('')}</text>`;
   });
-  const ty = sc.minY + viewH - 46;
-  const titleBlock = `<g><rect x="${vx + 16}" y="${ty}" width="${viewW - 32}" height="34" rx="6" fill="${isDark ? '#111927' : '#f1f5f9'}" stroke="${edge}"/>
-    <text x="${vx + 28}" y="${ty + 21}" font-family="${SANS}" font-size="11.5" font-weight="700" fill="${txt}">${escXml(state.metadata.title)} · ${mode} (${escXml(graph.name)})</text>
-    <text x="${vx + viewW - 28}" y="${ty + 21}" text-anchor="end" font-family="${MONO}" font-size="10" fill="${muted}">${escXml(state.metadata.customer)} · Rev ${escXml(state.metadata.revision)} · ${escXml(state.metadata.date)}</text></g>`;
+  const ty = sc.minY + viewH - 48;
+  const meta = [state.metadata.projectCode, state.metadata.customer, `Rev ${state.metadata.revision}`, state.metadata.date, state.metadata.confidentiality].filter(Boolean).join(' · ');
+  const titleBlock = `<g><rect x="${vx + 16}" y="${ty}" width="${viewW - 32}" height="38" rx="6" fill="${isDark ? '#111927' : '#f1f5f9'}" stroke="${edge}"/>
+    <text x="${vx + 28}" y="${ty + 16}" font-family="${SANS}" font-size="11.5" font-weight="700" fill="${txt}">${escXml(state.metadata.title)} · ${mode} (${escXml(graph.name)})</text>
+    <text x="${vx + 28}" y="${ty + 30}" font-family="${MONO}" font-size="10" fill="${muted}">${escXml(meta)}</text></g>`;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${sc.minY} ${viewW} ${viewH}" width="${Math.round(viewW)}" height="${Math.round(viewH)}">
     <rect x="${vx}" y="${sc.minY}" width="${viewW}" height="${viewH}" fill="${bg}"/>
-    ${[...zones, ...links, ...nodes, ...labels, ...notes, titleBlock].join('\n    ')}
+    ${[...zones, ...links, ...nodes, ...labels, ...notes, state.showTitleBlock ? titleBlock : ''].join('\n    ')}
   </svg>`;
 }
 
@@ -216,7 +218,7 @@ export function buildDrawioXml(graph: CanvasGraph): string {
   });
   graph.annotations.forEach((a) => {
     cells.push(
-      `<object label="${label(...a.text.split('\n'))}" netarchKind="note" fontSize="${a.fontSize}" id="${escXml(a.id)}"><mxCell style="text;html=1;align=left;verticalAlign=top;fontSize=${a.fontSize};" vertex="1" parent="1">${geo(a.x, a.y - 12, Math.max(80, a.text.length * a.fontSize * 0.6), a.fontSize * 1.6)}</mxCell></object>`
+      `<object label="${label(...a.text.split('\n'))}" netarchKind="note" fontSize="${a.fontSize}" color="${escXml(a.color ?? '')}" id="${escXml(a.id)}"><mxCell style="text;html=1;align=left;verticalAlign=top;fontSize=${a.fontSize};${HEX.test(a.color ?? '') ? `fontColor=${a.color};` : ''}" vertex="1" parent="1">${geo(a.x, a.y - 12, Math.max(80, a.text.length * a.fontSize * 0.6), a.fontSize * 1.6)}</mxCell></object>`
     );
   });
   return `<?xml version="1.0" encoding="UTF-8"?>\n<mxfile host="NetArchStudioPro"><diagram id="netarch" name="${escXml(graph.name)}"><mxGraphModel grid="1" page="0"><root>${cells.join('')}</root></mxGraphModel></diagram></mxfile>`;
@@ -253,16 +255,11 @@ export async function copyPngToClipboard(graph: CanvasGraph, state: ProjectState
   await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
 }
 
-export function exportCsv(graph: CanvasGraph, state: ProjectState) {
-  const header = 'Hostname,Type,Category,Standard,Deployment,Vendor,Mgmt IP,Loopback IP,VRF,VLAN,Slice,Capacity,Redundancy,vCPU,RAM GB,Cost USD';
-  const rows = graph.nodes.map((n) =>
-    [n.name, n.type, n.category, n.standardRef, n.deployment, n.vendor, n.ipConfig.mgmtIp, n.ipConfig.loopbackIp, n.ipConfig.vrf, n.ipConfig.vlans, n.ipConfig.sliceSnssai, n.specs.capacity, n.specs.redundancy, n.specs.vcpu, n.specs.ramGb, n.specs.unitCostUsd]
-      .map((v) => String(v ?? ''))
-      // Stops Excel from running a hostname such as "=cmd" as a formula
-      .map((v) => `"${(/^[=+@]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`)
-      .join(',')
-  );
-  triggerDownload(new Blob(['\ufeff' + [header, ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8' }), `${slug(state.metadata.title)}-ip-bom.csv`);
+export function exportCsv(graph: CanvasGraph, state: ProjectState, what: 'nodes' | 'links' = 'nodes') {
+  const links = what === 'links';
+  if (links && !graph.links.length) throw new Error('There are no links to export.');
+  const text = links ? linksCsv(graph) : nodesCsv(graph);
+  triggerDownload(new Blob([text], { type: 'text/csv;charset=utf-8' }), `${slug(state.metadata.title)}-${links ? 'links' : 'ip-bom'}.csv`);
 }
 
 export function exportNetbox(graph: CanvasGraph, state: ProjectState): string {
@@ -289,27 +286,18 @@ export function exportGnpy(graph: CanvasGraph, state: ProjectState): string {
 }
 
 export function exportMarkdownLld(graph: CanvasGraph, state: ProjectState, findings: ValidationFinding[]) {
-  const byId = new Map(graph.nodes.map((n) => [n.id, n.name]));
   const totalCost = graph.nodes.reduce((s, n) => s + (n.specs.unitCostUsd || 0), 0);
   const c = (v: unknown) => String(v ?? '').replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ');
   const md = [
     `# ${state.metadata.title} — HLD / LLD Architecture Report`,
     '',
+    `- **Project:** ${state.metadata.projectCode} · ${state.metadata.subtitle} · ${state.metadata.confidentiality}`,
     `- **Customer:** ${state.metadata.customer}`,
     `- **Author:** ${state.metadata.author} · **Revision:** ${state.metadata.revision} · **Date:** ${state.metadata.date}`,
     `- **Nodes:** ${graph.nodes.length} · **Links:** ${graph.links.length} · **Est. BOM:** $${totalCost.toLocaleString()}`,
     `- **Standards Findings:** ${findings.filter((f) => f.severity === 'error').length} Errors, ${findings.filter((f) => f.severity === 'warning').length} Warnings`,
     '',
-    '## IP Address Plan & Compute Inventory',
-    '| Hostname | Type | Standard | Deployment | Mgmt IP | Loopback | VRF | Redundancy |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- |',
-    ...graph.nodes.map((n) => `| ${[n.name, n.type, n.standardRef, n.deployment, n.ipConfig.mgmtIp, n.ipConfig.loopbackIp, n.ipConfig.vrf, n.specs.redundancy].map(c).join(' | ')} |`),
-    '',
-    '## Interface & Connectivity Matrix',
-    '| Source | Interface | Target | Plane | Protocol | Capacity | MTU | Latency (ms) |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- |',
-    ...graph.links.map((l) => `| ${[byId.get(l.sourceId), l.interfaceName, byId.get(l.targetId), l.plane, l.protocol, l.capacity, l.mtu, l.latencyMs].map(c).join(' | ')} |`),
-    '',
+    ...reportTables(graph).flatMap((t) => [`## ${t.title}`, `| ${t.cols.map((x) => x.h).join(' | ')} |`, `| ${t.cols.map(() => '---').join(' | ')} |`, ...t.rows.map((r) => `| ${r.map(c).join(' | ')} |`), '']),
     '## Standards Compliance Audit',
     ...(findings.length === 0
       ? ['All 3GPP, ITU, ETSI, IEEE, IETF, O-RAN, AI-RAN, Cloud-RAN, vRAN, AnyRAN, and MEF checks passed with 0 errors.']
@@ -350,8 +338,6 @@ export function exportStandaloneHtml(
 ) {
   const svgHld = buildDiagramSvg(graph, state, 'HLD', 'dark');
   const svgLld = buildDiagramSvg(graph, state, 'LLD', 'dark');
-  const byId = new Map(graph.nodes.map((n) => [n.id, n.name]));
-  const totalCost = graph.nodes.reduce((s, n) => s + (n.specs.unitCostUsd || 0), 0);
 
   const html = `<!doctype html>
 <html lang="en">
@@ -374,7 +360,7 @@ export function exportStandaloneHtml(
 </head>
 <body>
 <header>
-  <div><strong>${escXml(state.metadata.title)}</strong> · <span style="color:#94a3b8;font-size:12px">${escXml(state.metadata.customer)} · Rev ${escXml(state.metadata.revision)} · ${escXml(state.metadata.date)}</span></div>
+  <div><strong>${escXml(state.metadata.title)}</strong> · <span style="color:#94a3b8;font-size:12px">${escXml(state.metadata.customer)} · Rev ${escXml(state.metadata.revision)} · ${escXml(state.metadata.date)} · ${escXml(state.metadata.projectCode)} · ${escXml(state.metadata.confidentiality)}</span></div>
   <div style="display:flex;gap:8px">
     <button id="bHld" class="active" onclick="show('hld')">HLD View</button>
     <button id="bLld" onclick="show('lld')">LLD View</button>
@@ -384,14 +370,10 @@ export function exportStandaloneHtml(
 <main>
   <div id="hld" class="frame">${svgHld}</div>
   <div id="lld" class="frame" style="display:none">${svgLld}</div>
-  <h2 style="margin-top:28px;font-size:16px">IP Plan & Inventory (${graph.nodes.length} Nodes · Est. BOM $${totalCost.toLocaleString()})</h2>
-  <div class="frame"><table><thead><tr><th>Hostname</th><th>Type</th><th>Standard</th><th>Deployment</th><th>Mgmt IP</th><th>VRF</th><th>Redundancy</th></tr></thead><tbody>
-  ${graph.nodes.map((n) => `<tr><td>${escXml(n.name)}</td><td class="mono">${escXml(n.type)}</td><td>${escXml(n.standardRef)}</td><td>${escXml(n.deployment)}</td><td class="mono">${escXml(n.ipConfig.mgmtIp)}</td><td class="mono">${escXml(n.ipConfig.vrf)}</td><td>${escXml(n.specs.redundancy)}</td></tr>`).join('')}
-  </tbody></table></div>
-  <h2 style="margin-top:28px;font-size:16px">Interface Matrix (${graph.links.length} Links)</h2>
-  <div class="frame"><table><thead><tr><th>Source</th><th>Interface</th><th>Target</th><th>Plane</th><th>Protocol</th><th>Capacity</th><th>MTU</th><th>Latency (ms)</th></tr></thead><tbody>
-  ${graph.links.map((l) => `<tr><td>${escXml(byId.get(l.sourceId))}</td><td class="mono">${escXml(l.interfaceName)}</td><td>${escXml(byId.get(l.targetId))}</td><td>${escXml(l.plane)}</td><td>${escXml(l.protocol)}</td><td class="mono">${escXml(l.capacity)}</td><td class="mono">${l.mtu}</td><td class="mono">${l.latencyMs}</td></tr>`).join('')}
-  </tbody></table></div>
+  ${reportTables(graph)
+    .map((t) => `<h2 style="margin-top:28px;font-size:16px">${escXml(t.title)}</h2>
+  <div class="frame"><table><thead><tr>${t.cols.map((c) => `<th>${escXml(c.h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr>${r.map((v) => `<td>${escXml(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`)
+    .join('\n  ')}
   <h2 style="margin-top:28px;font-size:16px">Standards Compliance Audit (${findings.length} Findings)</h2>
   <div class="frame">${findings.length === 0 ? '<p style="color:#10b981;margin:0">0 Errors across 3GPP, ITU, ETSI, IEEE, IETF, O-RAN, AI-RAN, Cloud-RAN, vRAN, AnyRAN, and MEF 3.0.</p>' : `<ul>${findings.map((f) => `<li><strong>[${f.severity.toUpperCase()}] ${escXml(f.sdo)} (${escXml(f.specRef)}):</strong> ${escXml(f.message)}</li>`).join('')}</ul>`}</div>
 </main>
@@ -402,5 +384,5 @@ export function exportStandaloneHtml(
 }
 
 function slug(s: string): string {
-  return (s || 'netarch-project').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'netarch-project';
+  return (s || 'netarch-project').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 48) || 'netarch-project';
 }

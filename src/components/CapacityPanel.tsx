@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { applyCapacity, calculate, CapacityInputs, checkLinks, DEFAULT_CAPACITY, linkFor, RESOURCE_BLOCKS } from '../engine/capacity';
 import { CanvasGraph } from '../types/network';
+import { NumberInput } from './NumberInput';
 
 interface Props {
   graph: CanvasGraph;
@@ -28,17 +29,13 @@ export const CapacityPanel: React.FC<Props> = ({ graph, inputs: i, onChange, onA
     <label key={k} className="flex items-center justify-between gap-2">
       <span className="text-slate-600 dark:text-slate-300">{label}</span>
       <span className="flex items-center gap-1 shrink-0">
-        <input
-          type="number"
+        <NumberInput
           name={k}
           min={min}
           max={max}
           step={step}
           value={i[k]}
-          onChange={(e) => {
-            const v = Number(e.target.value);
-            if (Number.isFinite(v)) onChange({ ...i, [k]: Math.min(max, Math.max(min, v)) });
-          }}
+          onChange={(v) => onChange({ ...i, [k]: v })}
           className="w-24 px-1.5 py-0.5 text-end font-mono-tab rounded bg-slate-50 dark:bg-[#0b111c] border border-slate-200 dark:border-[#24334b] focus:outline-none focus:border-violet-500"
         />
         <span className="w-9 text-[11px] text-slate-500 dark:text-slate-400">{unit}</span>

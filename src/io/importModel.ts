@@ -271,7 +271,6 @@ export function completeZone(raw: Record<string, unknown>, i: number): NetworkCo
   overlay(z, { ...raw, id: z.id });
   if (!/^#[0-9a-f]{6}$/i.test(z.color)) z.color = '#38bdf8';
   if (typeof raw.drillDownCanvasId === 'string' && raw.drillDownCanvasId) z.drillDownCanvasId = raw.drillDownCanvasId;
-  if (raw.collapsed === true || raw.collapsed === 'true') z.collapsed = true;
   if (raw.metadata && typeof raw.metadata === 'object') {
     for (const k of ['region', 'vrf', 'snssai', 'cloudVendor', 'complianceProfile'] as const) {
       const v = (raw.metadata as Record<string, unknown>)[k];

@@ -18,7 +18,6 @@ import {
 } from './types/network';
 import { createTemplates } from './data/templates';
 import { ELEMENT_MAP } from './data/library';
-import { inferInterface } from './data/interfaces';
 import { validateGraph, applyValidationFix } from './engine/validator';
 import {
   runAutoVlanVrf,
@@ -44,11 +43,13 @@ import {
 import { parseJsonProject, ProjectRestore } from './io/importers';
 import { autoLayout } from './engine/layout';
 import { AddressPool, runAutoIpam, usedAddresses } from './engine/ipam';
-import { arrange, ArrangeMode, bulkEdit, BulkPatch, Clip, copySelection, moveZone, pasteClip, rezone } from './engine/edit';
+import { arrange, ArrangeMode, bulkEdit, BulkPatch, Clip, compareGraphs, copySelection, freeSpot, GraphChange, mergeGraphs, moveZone, pasteClip, removeSelection, rezone } from './engine/edit';
+import { makeLink, makeNode, newId } from './engine/make';
 import {
   canSaveInPlace,
   deleteProject,
   isCancel,
+  lastProject,
   loadProject,
   newProjectId,
   pickProjectFile,
@@ -73,6 +74,7 @@ import { TopBar } from './components/TopBar';
 import { LibraryDock } from './components/LibraryDock';
 import { CanvasViewport } from './components/CanvasViewport';
 import { InspectorDrawer } from './components/InspectorDrawer';
+import { freeRackUnit } from './engine/rack';
 import { BottomTray, TrayTab } from './components/BottomTray';
 import {
   CommandPalette,
@@ -138,10 +140,23 @@ function createInitialState(): ProjectState {
   };
 }
 
-type HistoryEntry = { canvasId: string; graph: CanvasGraph };
+/** An edit of one canvas, or, when a whole design was replaced, everything that was replaced. */
+type HistoryEntry = { canvasId: string; graph: CanvasGraph; project?: Snapshot };
+type Snapshot = Pick<ProjectState, 'rootGraph' | 'subCanvases' | 'metadata' | 'activeCanvasId' | 'breadcrumbStack' | 'traceUnderlay' | 'milestones' | 'capacity'>;
+const snapshot = (s: ProjectState): Snapshot => ({ rootGraph: s.rootGraph, subCanvases: s.subCanvases, metadata: s.metadata, activeCanvasId: s.activeCanvasId, breadcrumbStack: s.breadcrumbStack, traceUnderlay: s.traceUnderlay, milestones: s.milestones, capacity: s.capacity });
+/** Opens a canvas, with the path that leads back to the main one. */
+const showCanvas = (s: ProjectState, id: string): ProjectState => {
+  if (s.activeCanvasId === id || !canvasOf(s, id)) return s;
+  const at = s.breadcrumbStack.findIndex((b) => b.id === id);
+  const root = s.breadcrumbStack[0] ?? { id: 'root', label: s.rootGraph.name };
+  return { ...s, activeCanvasId: id, breadcrumbStack: at >= 0 ? s.breadcrumbStack.slice(0, at + 1) : [root, { id, label: canvasOf(s, id).name }] };
+};
 type SaveStatus = 'saved' | 'saving' | 'failed';
 
 const canvasOf = (s: ProjectState, id: string) => (id === 'root' ? s.rootGraph : s.subCanvases[id]);
+/** The canvas a milestone was taken from. Files from older versions only hold the canvas id inside the graph. */
+const homeOf = (s: ProjectState, m: VersionMilestone) => [m.canvasId, m.graph.id].find((id) => id && canvasOf(s, id)) ?? 'root';
+const canvasId = (s: ProjectState) => (s.subCanvases[s.activeCanvasId] ? s.activeCanvasId : 'root');
 const withCanvas = (s: ProjectState, id: string, graph: CanvasGraph): ProjectState =>
   id === 'root' ? { ...s, rootGraph: graph } : { ...s, subCanvases: { ...s.subCanvases, [id]: graph } };
 
@@ -184,11 +199,8 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
 
-  const [diffOverlay, setDiffOverlay] = useState<{
-    addedIds: Set<string>;
-    modifiedIds: Set<string>;
-    removedNodes: NetworkNode[];
-  } | null>(null);
+  /** The saved version that the design is being compared with. */
+  const [compared, setCompared] = useState<VersionMilestone | null>(null);
 
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
@@ -278,9 +290,12 @@ export default function App() {
   // The mirror is missing or older when a project is too large for it: load the full copy
   useEffect(() => {
     let live = true;
-    loadProject(mirror.id)
+    // Without the mirror nothing says which project was open, so continue with the latest instead of a new one
+    (mirror.known || mirror.state ? loadProject(mirror.id) : lastProject())
       .then((rec) => {
-        if (live && rec && rec.savedAt > mirror.savedAt) setState(rec.state);
+        if (!live || !rec || rec.savedAt <= mirror.savedAt) return;
+        setState(rec.state);
+        setProjectId(rec.id);
       })
       .catch(() => undefined)
       .finally(() => live && setReady(true));
@@ -333,14 +348,20 @@ export default function App() {
     return state.subCanvases[state.activeCanvasId] ?? state.rootGraph;
   }, [state.activeCanvasId, state.rootGraph, state.subCanvases]);
 
+  // Typing in one field is one undo step, however many letters it takes
+  const typing = useRef<{ el: Element | null; entity: string }>({ el: null, entity: '' });
   const commitGraph = useCallback(
-    (updater: (g: CanvasGraph) => CanvasGraph, pushUndo = true) => {
+    (updater: (g: CanvasGraph) => CanvasGraph, pushUndo = true, entity = '') => {
+      const el = document.activeElement;
+      const typed = !!entity && (el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && el.type !== 'checkbox'));
+      const goesOn = typed && typing.current.el === el && typing.current.entity === entity;
+      typing.current = typed ? { el, entity } : { el: null, entity: '' };
       setState((prev) => {
         const id = prev.subCanvases[prev.activeCanvasId] ? prev.activeCanvasId : 'root';
         const cur = canvasOf(prev, id);
         const next = updater(cur);
         if (next === cur) return prev;
-        if (pushUndo) {
+        if (pushUndo && !goesOn) {
           setHistory((h) => ({
             // The identity check keeps one entry when React replays an update
             past: h.past[h.past.length - 1]?.graph === cur ? h.past : [...h.past.slice(-49), { canvasId: id, graph: cur }],
@@ -352,6 +373,12 @@ export default function App() {
     },
     []
   );
+  // Leaving the field ends the step
+  useEffect(() => {
+    const end = () => (typing.current = { el: null, entity: '' });
+    window.addEventListener('focusout', end);
+    return () => window.removeEventListener('focusout', end);
+  }, []);
 
   /** The project's other canvases, whose addresses must not be reused. */
   const otherGraphs = useMemo(
@@ -368,6 +395,7 @@ export default function App() {
   }, []);
 
   const stepHistory = useCallback((back: boolean) => {
+    typing.current = { el: null, entity: '' };
     setHistory((h) => {
       const from = back ? h.past : h.future;
       const entry = back ? from[from.length - 1] : from[0];
@@ -375,14 +403,15 @@ export default function App() {
       const { state: s } = latest.current;
       const now = canvasOf(s, entry.canvasId);
       if (!now) return { past: [], future: [] };
-      const undone = { canvasId: entry.canvasId, graph: now };
-      setState((prev) => withCanvas(prev, entry.canvasId, entry.graph));
+      const undone: HistoryEntry = { canvasId: entry.canvasId, graph: now, ...(entry.project ? { project: snapshot(s) } : {}) };
+      setState((prev) => (entry.project ? { ...prev, ...entry.project } : showCanvas(withCanvas(prev, entry.canvasId, entry.graph), entry.canvasId)));
+      if (entry.project) fit();
       return back
         ? { past: h.past.slice(0, -1), future: [undone, ...h.future.slice(0, 49)] }
         : { past: [...h.past.slice(-49), undone], future: h.future.slice(1) };
     });
     setSelection(NOTHING);
-  }, []);
+  }, [fit]);
 
   const impact = useMemo(() => simulateFailure(activeGraph, failure), [activeGraph, failure]);
   // The simulation belongs to one canvas and one visit
@@ -401,6 +430,16 @@ export default function App() {
       return ids.length ? { ...f, nodes: flip(f.nodes, ids) } : f;
     });
 
+  // Follows the design, so the list is never older than the canvas
+  const comparedCanvas = compared && canvasOf(state, homeOf(state, compared));
+  const diffOverlay = useMemo(() => {
+    if (!compared || !comparedCanvas) return null;
+    const changes = compareGraphs(compared.graph, comparedCanvas);
+    const ids = (kind: GraphChange['change']) => new Set(changes.filter((c) => c.change === kind).map((c) => c.id));
+    const [addedIds, modifiedIds, removedIds] = [ids('added'), ids('changed'), ids('removed')];
+    return { addedIds, modifiedIds, removedCount: removedIds.size, removedNodes: compared.graph.nodes.filter((n) => removedIds.has(n.id)), name: compared.name, changes };
+  }, [compared, comparedCanvas]);
+
   const findings = useMemo(() => validateGraph(activeGraph), [activeGraph]);
   const errorCount = findings.filter((f) => f.severity === 'error').length;
   const warningCount = findings.filter((f) => f.severity === 'warning').length;
@@ -413,6 +452,7 @@ export default function App() {
     selection.linkIds.length === 1
       ? activeGraph.links.find((l) => l.id === selection.linkIds[0]) ?? null
       : null;
+  const selectedNote = selection.annotationId ? activeGraph.annotations.find((a) => a.id === selection.annotationId) ?? null : null;
   const selectedContainer = selection.containerId
     ? activeGraph.containers.find((c) => c.id === selection.containerId) ?? null
     : null;
@@ -432,7 +472,7 @@ export default function App() {
       const def = ELEMENT_MAP[elId];
       if (!def) return null;
       if (def.isContainer) {
-        const cid = `z-${Date.now()}`;
+        const cid = newId('z');
         commitGraph((g) => ({
           ...g,
           containers: [
@@ -453,61 +493,14 @@ export default function App() {
         setSelection({ nodeIds: [], linkIds: [], containerId: cid, annotationId: null });
         return cid;
       }
-      const nid = `n-${Date.now()}-${Math.floor(Math.random() * 999)}`;
-      const idx = activeGraph.nodes.length + 10;
-      const newNode: NetworkNode = {
-        id: nid,
-        type: def.id,
-        category: def.category,
-        name: makeNextName(def.shortCode),
-        vendor: 'Vendor-Neutral',
-        model: def.shortCode,
-        deployment: def.defaultDeployment,
-        cloudPlatform: def.defaultDeployment === 'CNF' ? 'Kubernetes Telco CaaS' : 'Hardware Chassis',
-        standardRef: def.standardRef,
-        x,
-        y,
-        width: 112,
-        height: 86,
-        zoneId,
-        status: 'New',
-        ipConfig: {
-          ...pool().node(),
-          userPlaneIp: '',
-          asn: '64512',
-          vrf: def.defaultPlane === 'SBA' ? 'VRF_5GC_SBA' : def.defaultPlane === 'IMS' ? 'VRF_IMS_VOICE' : 'VRF_RAN_UP',
-          vlans: def.defaultPlane === 'SBA' ? '210' : '110',
-          sliceSnssai: 'SST=1/SD=000001',
-        },
-        specs: {
-          capacity: def.defaultSpecs?.capacity ?? '100 Gbps',
-          subscribers: '500k',
-          redundancy: def.defaultSpecs?.redundancy ?? '1+1',
-          vcpu: def.defaultSpecs?.vcpu ?? (def.defaultDeployment === 'CNF' ? 16 : 0),
-          ramGb: def.defaultSpecs?.ramGb ?? (def.defaultDeployment === 'CNF' ? 64 : 0),
-          storageTb: def.defaultSpecs?.storageTb ?? 4,
-          gpuSpec: def.defaultSpecs?.gpuSpec ?? '',
-          l1Accel: def.defaultSpecs?.l1Accel ?? '',
-          rtKernel: def.defaultSpecs?.rtKernel ?? false,
-          sriovDpdk: def.defaultSpecs?.sriovDpdk ?? false,
-          ptpSyncClass: def.defaultSpecs?.ptpSyncClass ?? 'G.8275.1',
-          nic: '2x 100G QSFP28',
-          swVersion: 'Rel-18.2',
-          site: 'Region-1',
-          dc: 'Core-DC-01',
-          rackId: 'RACK-01',
-          rackRu: ((idx * 2) % 34) + 2,
-          rackHeightU: def.defaultSpecs?.rackHeightU ?? 2,
-          unitCostUsd: def.defaultSpecs?.unitCostUsd ?? 15000,
-        },
-        notes: '',
-        customFields: [],
-      };
-      commitGraph((g) => ({ ...g, nodes: [...g.nodes, newNode] }));
-      setSelection({ nodeIds: [nid], linkIds: [], containerId: null, annotationId: null });
-      return nid;
+      const spot = zoneId ? { x, y } : freeSpot(activeGraph, x, y);
+      const node = makeNode(def.id, makeNextName(def.shortCode), spot.x, spot.y, pool().node(), { zoneId });
+      node.specs.rackRu = freeRackUnit(activeGraph, node);
+      commitGraph((g) => (zoneId ? { ...g, nodes: [...g.nodes, node] } : rezone({ ...g, nodes: [...g.nodes, node] }, new Set([node.id]))));
+      setSelection({ nodeIds: [node.id], linkIds: [], containerId: null, annotationId: null });
+      return node.id;
     },
-    [activeGraph.nodes.length, commitGraph, makeNextName, pool]
+    [activeGraph, commitGraph, makeNextName, pool]
   );
 
   const createLink = useCallback(
@@ -516,42 +509,10 @@ export default function App() {
       const src = activeGraph.nodes.find((n) => n.id === srcId);
       const dst = activeGraph.nodes.find((n) => n.id === dstId);
       if (!src || !dst) return;
-      const preset = inferInterface(src, dst);
-      const lid = `l-${Date.now()}-${Math.floor(Math.random() * 999)}`;
-      const link: NetworkLink = {
-        id: lid,
-        sourceId: srcId,
-        sourcePort: srcPort,
-        targetId: dstId,
-        targetPort: dstPort,
-        interfaceName: preset.name,
-        plane: preset.plane,
-        protocol: preset.protocol,
-        capacity: preset.defaultCapacity,
-        utilizationPct: 35,
-        media: 'SMF-28 Fiber',
-        latencyMs: preset.defaultLatencyMs,
-        opticalBudgetDb: 12,
-        distanceKm: 5,
-        mtu: preset.defaultMtu,
-        qos: preset.qos,
-        mefServiceType: 'E-Line',
-        mefCirMbps: 10000,
-        mefEirMbps: 10000,
-        redundancy: '1+1 LACP',
-        srcPortName: 'et-0/0/1',
-        ...pool().link(),
-        dstPortName: 'et-0/0/2',
-        vlanId: '100',
-        vrf: dst.ipConfig.vrf,
-        routing: 'orthogonal',
-        arrow: 'both',
-        dashed: preset.dashed,
-        notes: '',
-      };
+      const link = makeLink(src, dst, [srcPort, dstPort], pool().link());
       commitGraph((g) => ({ ...g, links: [...g.links, link] }));
-      setSelection({ nodeIds: [], linkIds: [lid], containerId: null, annotationId: null });
-      notify(`Connected ${src.name} → ${dst.name} (${preset.name} · ${preset.protocol})`);
+      setSelection({ nodeIds: [], linkIds: [link.id], containerId: null, annotationId: null });
+      notify(`Connected ${src.name} → ${dst.name} (${link.interfaceName} · ${link.protocol})`);
     },
     [activeGraph.nodes, commitGraph, notify, pool]
   );
@@ -563,109 +524,24 @@ export default function App() {
       const opp: PortSide = side === 'E' ? 'W' : side === 'W' ? 'E' : side === 'S' ? 'N' : 'S';
       const def = ELEMENT_MAP[elementId];
       if (!def) return;
-      const nid = `n-${Date.now()}-${Math.floor(Math.random() * 999)}`;
-      const newNode: NetworkNode = {
-        id: nid,
-        type: def.id,
-        category: def.category,
-        name: makeNextName(def.shortCode),
-        vendor: 'Vendor-Neutral',
-        model: def.shortCode,
-        deployment: def.defaultDeployment,
-        cloudPlatform: def.defaultDeployment === 'CNF' ? 'Kubernetes Telco CaaS' : 'Hardware Chassis',
-        standardRef: def.standardRef,
-        x: srcNode.x + dx,
-        y: srcNode.y + dy,
-        width: 112,
-        height: 86,
-        zoneId: srcNode.zoneId,
-        status: 'New',
-        ipConfig: {
-          ...pool().node(),
-          userPlaneIp: '',
-          asn: '64512',
-          vrf: srcNode.ipConfig.vrf,
-          vlans: srcNode.ipConfig.vlans,
-          sliceSnssai: srcNode.ipConfig.sliceSnssai,
-        },
-        specs: {
-          capacity: def.defaultSpecs?.capacity ?? '100 Gbps',
-          subscribers: '500k',
-          redundancy: def.defaultSpecs?.redundancy ?? '1+1',
-          vcpu: def.defaultSpecs?.vcpu ?? 16,
-          ramGb: def.defaultSpecs?.ramGb ?? 64,
-          storageTb: 4,
-          gpuSpec: def.defaultSpecs?.gpuSpec ?? '',
-          l1Accel: def.defaultSpecs?.l1Accel ?? '',
-          rtKernel: def.defaultSpecs?.rtKernel ?? false,
-          sriovDpdk: def.defaultSpecs?.sriovDpdk ?? false,
-          ptpSyncClass: 'G.8275.1',
-          nic: '2x 100G',
-          swVersion: 'Rel-18.2',
-          site: srcNode.specs.site,
-          dc: srcNode.specs.dc,
-          rackId: 'RACK-01',
-          rackRu: 6,
-          rackHeightU: 2,
-          unitCostUsd: def.defaultSpecs?.unitCostUsd ?? 15000,
-        },
-        notes: '',
-        customFields: [],
-      };
-      const preset = inferInterface(srcNode, newNode);
-      const link: NetworkLink = {
-        id: `l-${Date.now()}-nh`,
-        sourceId: srcNode.id,
-        sourcePort: side,
-        targetId: nid,
-        targetPort: opp,
-        interfaceName: preset.name,
-        plane: preset.plane,
-        protocol: preset.protocol,
-        capacity: preset.defaultCapacity,
-        utilizationPct: 30,
-        media: 'SMF-28',
-        latencyMs: preset.defaultLatencyMs,
-        opticalBudgetDb: 10,
-        distanceKm: 4,
-        mtu: preset.defaultMtu,
-        qos: preset.qos,
-        mefServiceType: 'E-Line',
-        mefCirMbps: 10000,
-        mefEirMbps: 10000,
-        redundancy: '1+1',
-        srcPortName: 'et-0/0/1',
-        ...pool().link(),
-        dstPortName: 'et-0/0/2',
-        vlanId: '100',
-        vrf: newNode.ipConfig.vrf,
-        routing: 'orthogonal',
-        arrow: 'both',
-        dashed: preset.dashed,
-        notes: '',
-      };
-      commitGraph((g) => ({ ...g, nodes: [...g.nodes, newNode], links: [...g.links, link] }));
-      setSelection({ nodeIds: [nid], linkIds: [], containerId: null, annotationId: null });
-      notify(`Spawned ${newNode.name} via ${preset.name}`);
+      const spot = freeSpot(activeGraph, srcNode.x + dx, srcNode.y + dy, dx ? [0, 140] : [200, 0]);
+      const free = pool();
+      const node = makeNode(def.id, makeNextName(def.shortCode), spot.x, spot.y, free.node(), {
+        ipConfig: { vrf: srcNode.ipConfig.vrf, vlans: srcNode.ipConfig.vlans, sliceSnssai: srcNode.ipConfig.sliceSnssai } as NetworkNode['ipConfig'],
+        specs: { site: srcNode.specs.site, dc: srcNode.specs.dc, rackId: srcNode.specs.rackId } as NetworkNode['specs'],
+      });
+      node.specs.rackRu = freeRackUnit(activeGraph, node);
+      const link = makeLink(srcNode, node, [side, opp], free.link());
+      commitGraph((g) => rezone({ ...g, nodes: [...g.nodes, node], links: [...g.links, link] }, new Set([node.id])));
+      setSelection({ nodeIds: [node.id], linkIds: [], containerId: null, annotationId: null });
+      notify(`Spawned ${node.name} via ${link.interfaceName}`);
     },
-    [commitGraph, makeNextName, notify, pool]
+    [activeGraph, commitGraph, makeNextName, notify, pool]
   );
 
   const handleDeleteSelection = useCallback(() => {
     if (selection.nodeIds.length === 0 && selection.linkIds.length === 0 && !selection.containerId && !selection.annotationId) return;
-    commitGraph((g) => {
-      const delNodes = new Set(selection.nodeIds);
-      const delLinks = new Set(selection.linkIds);
-      return {
-        ...g,
-        nodes: g.nodes.filter((n) => !delNodes.has(n.id)),
-        links: g.links.filter(
-          (l) => !delLinks.has(l.id) && !delNodes.has(l.sourceId) && !delNodes.has(l.targetId)
-        ),
-        containers: selection.containerId ? g.containers.filter((c) => c.id !== selection.containerId) : g.containers,
-        annotations: selection.annotationId ? g.annotations.filter((a) => a.id !== selection.annotationId) : g.annotations,
-      };
-    });
+    commitGraph((g) => removeSelection(g, selection));
     setSelection({ nodeIds: [], linkIds: [], containerId: null, annotationId: null });
   }, [commitGraph, selection]);
 
@@ -710,7 +586,7 @@ export default function App() {
     setProjectId(rec.id);
     setHistory({ past: [], future: [] });
     setSelection(NOTHING);
-    setDiffOverlay(null);
+    setCompared(null);
     fit();
     setIsolatedNodeId(null);
     setInspectorOpen(false);
@@ -807,6 +683,7 @@ export default function App() {
         else if (fmt === 'drawio') exportXml(activeGraph, state, 'drawio');
         else if (fmt === 'svg') exportSvg(activeGraph, state);
         else if (fmt === 'csv') exportCsv(activeGraph, state);
+        else if (fmt === 'csv-links') exportCsv(activeGraph, state, 'links');
         else if (fmt === 'md') exportMarkdownLld(activeGraph, state, findings);
         else if (fmt === 'html') exportStandaloneHtml(activeGraph, state, findings);
         else if (fmt === 'png') await exportRaster(activeGraph, state, 'png', 2);
@@ -912,7 +789,7 @@ export default function App() {
   }, [activeGraph, commitGraph, handleCopy, handleDeleteSelection, handleDuplicateSelection, handleExport, handlePaste, modal, openFromFile, saveToFile, selection.nodeIds, state.gridSize, state.perspective, state.traceUnderlay.imageDataUrl, stepHistory]);
 
   const handleLoadTemplate = (tpl: ArchitectureTemplate, mode: 'replace' | 'merge') => {
-    setDiffOverlay(null);
+    setCompared(null);
     if (mode === 'replace') {
       replaceRoot(tpl.graph, (prev) => ({
         metadata: { ...prev.metadata, title: tpl.name },
@@ -920,26 +797,18 @@ export default function App() {
       }));
       notify(`Loaded template: ${tpl.name}`);
     } else {
-      const offsetX = activeGraph.nodes.reduce((m, n) => Math.max(m, n.x + n.width), 0) + 120;
-      const suffix = `-m${Date.now()}`;
-      commitGraph((g) => ({
-        ...g,
-        containers: [...g.containers, ...tpl.graph.containers.map((c) => ({ ...c, id: c.id + suffix, x: c.x + offsetX }))],
-        nodes: [...g.nodes, ...tpl.graph.nodes.map((n) => ({ ...n, id: n.id + suffix, x: n.x + offsetX, zoneId: n.zoneId ? n.zoneId + suffix : undefined }))],
-        links: [...g.links, ...tpl.graph.links.map((l) => ({ ...l, id: l.id + suffix, sourceId: l.sourceId + suffix, targetId: l.targetId + suffix }))],
-      }));
+      commitGraph((g) => mergeGraphs(g, tpl.graph, otherGraphs));
+      fit();
       notify(`Merged template: ${tpl.name}`);
     }
   };
 
   /** Replaces the main canvas, whichever canvas is open now, and keeps the change undoable. */
   const replaceRoot = (graph: CanvasGraph, patch: (prev: ProjectState) => Partial<ProjectState>) => {
-    setDiffOverlay(null);
+    setCompared(null);
     fit();
-    setHistory((h) => ({
-      past: [...h.past.filter((x) => x.canvasId === 'root').slice(-49), { canvasId: 'root', graph: state.rootGraph }],
-      future: [],
-    }));
+    setIsolatedNodeId(null);
+    setHistory((h) => ({ past: [...h.past.slice(-49), { canvasId: 'root', graph: state.rootGraph, project: snapshot(state) }], future: [] }));
     setState((prev) => ({
       ...prev,
       rootGraph: { ...graph, id: 'root' },
@@ -961,71 +830,79 @@ export default function App() {
         conditionalFormatting: { ...prev.conditionalFormatting, ...conditionalFormatting },
       }));
     } else {
-      const right = Math.max(0, ...activeGraph.nodes.map((n) => n.x + n.width), ...activeGraph.containers.map((c) => c.x + c.width));
-      const left = Math.min(...g.nodes.map((n) => n.x), ...g.containers.map((c) => c.x));
-      const dx = right + 100 - (Number.isFinite(left) ? left : 0);
-      const suf = `-i${Date.now()}`;
-      commitGraph((cur) => ({
-        ...cur,
-        nodes: [...cur.nodes, ...g.nodes.map((n) => ({ ...n, id: n.id + suf, x: n.x + dx, zoneId: n.zoneId ? n.zoneId + suf : undefined, drillDownCanvasId: undefined }))],
-        links: [...cur.links, ...g.links.map((l) => ({ ...l, id: l.id + suf, sourceId: l.sourceId + suf, targetId: l.targetId + suf }))],
-        containers: [...cur.containers, ...g.containers.map((c) => ({ ...c, id: c.id + suf, x: c.x + dx, drillDownCanvasId: undefined }))],
-        annotations: [...cur.annotations, ...g.annotations.map((a) => ({ ...a, id: a.id + suf, x: a.x + dx }))],
-      }));
+      commitGraph((cur) => mergeGraphs(cur, g, otherGraphs));
+      fit();
     }
     notify(msg);
   };
 
   const handleSaveMilestone = (name: string) => {
     const m: VersionMilestone = {
-      id: `ms-${Date.now()}`,
+      id: newId('ms'),
       name,
       timestamp: new Date().toLocaleString(),
       author: state.metadata.author,
       summary: `${activeGraph.nodes.length} nodes / ${activeGraph.links.length} links`,
-      graph: JSON.parse(JSON.stringify(activeGraph)),
+      graph: structuredClone(activeGraph),
+      canvasId: canvasId(state),
     };
     setState((prev) => ({ ...prev, milestones: [m, ...prev.milestones] }));
     notify(`Saved milestone "${name}"`);
   };
 
   const handleCompareMilestone = (m: VersionMilestone) => {
-    const baseById = new Map(m.graph.nodes.map((n) => [n.id, n]));
-    const curIds = new Set(activeGraph.nodes.map((n) => n.id));
-    const addedIds = new Set<string>();
-    const modifiedIds = new Set<string>();
-    activeGraph.nodes.forEach((n) => {
-      const prev = baseById.get(n.id);
-      if (!prev) addedIds.add(n.id);
-      else if (prev.name !== n.name || prev.ipConfig.mgmtIp !== n.ipConfig.mgmtIp || prev.specs.redundancy !== n.specs.redundancy || prev.deployment !== n.deployment) {
-        modifiedIds.add(n.id);
-      }
-    });
-    const removedNodes = m.graph.nodes.filter((n) => !curIds.has(n.id));
-    setDiffOverlay({ addedIds, modifiedIds, removedNodes });
-    notify(`Diff vs "${m.name}": +${addedIds.size} added, ~${modifiedIds.size} modified, −${removedNodes.length} removed`);
+    const home = homeOf(state, m);
+    const changes = compareGraphs(m.graph, canvasOf(state, home));
+    setState((s) => showCanvas(s, home));
+    setCompared(m);
+    const count = (kind: GraphChange['change']) => changes.filter((c) => c.change === kind).length;
+    notify(changes.length ? `Diff vs "${m.name}": +${count('added')} added, ~${count('changed')} modified, −${count('removed')} removed` : `No differences from "${m.name}".`);
   };
+
+  const handleRestoreMilestone = (m: VersionMilestone) => {
+    const home = homeOf(state, m);
+    const graph = { ...structuredClone(m.graph), id: canvasOf(state, home).id };
+    setHistory((h) => ({ past: [...h.past.slice(-49), { canvasId: home, graph: canvasOf(state, home) }], future: [] }));
+    setState((s) => showCanvas(withCanvas(s, home, graph), home));
+    setSelection(NOTHING);
+    setCompared(null);
+    fit();
+    notify(`Restored milestone "${m.name}"`);
+  };
+
+  /** Runs a whole-canvas action and says so only when it changed something. */
+  const runOnCanvas = (action: (g: CanvasGraph) => CanvasGraph, done: string, nothing = 'There are no nodes on this canvas yet.') => {
+    const next = activeGraph.nodes.length ? action(activeGraph) : activeGraph;
+    if (next === activeGraph) return notify(nothing);
+    commitGraph(() => next);
+    notify(done);
+  };
+  const autoArrange = () => {
+    runOnCanvas(autoLayout, 'Arranged zones, nodes and links.');
+    fit();
+  };
+  const autoAddress = () => runOnCanvas((g) => runAutoIpam(g, otherGraphs), 'Assigned unique IPv4/IPv6 addresses and /31 links across the project.');
+  const fixOne = (g: CanvasGraph, fixType: string) => applyValidationFix(g, fixType, (x) => runAutoIpam(x, otherGraphs), otherGraphs);
 
   const showPath = useCallback((nodeIds: string[], linkIds: string[]) => setSelection({ ...NOTHING, nodeIds, linkIds }), []);
 
   const handleApplyFix = (fixType: string) => {
-    commitGraph((g) => applyValidationFix(g, fixType, (x) => runAutoIpam(x, otherGraphs)));
+    commitGraph((g) => fixOne(g, fixType));
     notify('Applied standards auto-fix.');
   };
 
   const handleFixAll = () => {
-    commitGraph((g) => {
-      let cur = g;
-      const fixable = validateGraph(cur).filter((f) => f.fixType);
-      const seen = new Set<string>();
-      for (const f of fixable) {
-        if (!f.fixType || seen.has(f.fixType)) continue;
-        seen.add(f.fixType);
-        cur = applyValidationFix(cur, f.fixType, (x) => runAutoIpam(x, otherGraphs));
-      }
-      return cur;
-    });
-    notify('Applied all safe 11-SDO auto-fixes.');
+    let cur = activeGraph;
+    // One fix can uncover the next, for example a new link that needs a larger MTU
+    for (let round = 0; round < 6; round++) {
+      const fixes = [...new Set(validateGraph(cur).flatMap((f) => (f.fixType ? [f.fixType] : [])))];
+      if (!fixes.length) break;
+      // Each fix must still be needed when its turn comes
+      for (const f of fixes) if (validateGraph(cur).some((x) => x.fixType === f)) cur = fixOne(cur, f);
+    }
+    commitGraph(() => cur);
+    const left = validateGraph(cur).length;
+    notify(left ? `Applied the automatic fixes. ${left} finding(s) need your decision.` : 'Applied the automatic fixes. No findings are left.');
   };
 
   const handleDrillDown = (container: NetworkContainer) => {
@@ -1078,23 +955,12 @@ export default function App() {
           setTrayTab('validation');
           setTrayOpen(true);
         }}
-        onAutoIpam={() => {
-          commitGraph((g) => runAutoIpam(g, otherGraphs));
-          notify('Assigned unique IPv4/IPv6 addresses and /31 links across the project.');
-        }}
-        onAutoVlanVrf={() => {
-          commitGraph(runAutoVlanVrf);
-          notify('Provisioned standard telecom VRFs & 802.1Q VLAN blocks.');
-        }}
-        onGeoHa={() => {
-          commitGraph((g) => runGeoHaDuplicate(g, selection.nodeIds, otherGraphs));
-          notify('Cloned Geo-HA 1+1 redundant pair(s).');
-        }}
-        onAutoLayout={() => {
-          commitGraph(autoLayout);
-          fit();
-          notify('Arranged zones, nodes and links.');
-        }}
+        onAutoIpam={autoAddress}
+        onAutoVlanVrf={() => runOnCanvas(runAutoVlanVrf, 'Provisioned standard telecom VRFs & 802.1Q VLAN blocks.')}
+        onGeoHa={() => runOnCanvas((g) => runGeoHaDuplicate(g, selection.nodeIds, otherGraphs), 'Cloned Geo-HA 1+1 redundant pair(s).', 'Select the nodes to duplicate first.')}
+        onAutoLayout={autoArrange}
+        view={{ gridSize: state.gridSize, snapToGrid: state.snapToGrid, showTitleBlock: state.showTitleBlock, showMinimap: state.showMinimap }}
+        onView={(patch) => setState((s) => ({ ...s, ...patch }))}
         onSaveMilestone={() => handleSaveMilestone(`v${state.metadata.revision} Snapshot`)}
         onToggleCondFormat={(k: keyof ConditionalFormatting) =>
           setState((s) => ({
@@ -1143,15 +1009,8 @@ export default function App() {
             notify(`Inserted ${el.label}`);
           }}
           onInsertScratchpad={(sp) => {
-            const nid = `sp-n-${Date.now()}`;
-            const node: NetworkNode = {
-              ...sp.templateNode,
-              id: nid,
-              x: 200,
-              y: 180,
-            };
-            commitGraph((g) => ({ ...g, nodes: [...g.nodes, node] }));
-            setSelection({ nodeIds: [nid], linkIds: [], containerId: null, annotationId: null });
+            const spot = freeSpot(activeGraph, 200, 180);
+            paste({ nodes: [{ ...sp.templateNode, id: newId('sp'), ...spot }], links: [], containers: [], annotations: [] }, 0);
           }}
           onStartDragElement={(el) => setDraggingEl(el)}
         />
@@ -1176,14 +1035,14 @@ export default function App() {
           findings={findings}
           isolatedNodeId={isolatedNodeId}
           draggingElementDef={draggingEl}
-          diffOverlay={diffOverlay}
+          diffOverlay={comparedCanvas === activeGraph ? diffOverlay : null}
           onSetPerspective={(p) => setState((s) => ({ ...s, perspective: p }))}
           onSetToolMode={setToolMode}
           onSetVisualStyle={(v) => setState((s) => ({ ...s, visualStyle: v }))}
           onSetFlowFilter={setFlowFilter}
           onSelect={(sel) => {
             setSelection(sel);
-            if (sel.nodeIds.length === 0 && sel.linkIds.length === 0 && !sel.containerId) {
+            if (sel.nodeIds.length === 0 && sel.linkIds.length === 0 && !sel.containerId && !sel.annotationId) {
               setInspectorOpen(false);
             }
           }}
@@ -1204,6 +1063,7 @@ export default function App() {
           onMoveContainer={(id, x, y) => {
             commitGraph((g) => moveZone(g, id, x, y), false);
           }}
+          onMoveNote={(id, x, y) => commitGraph((g) => ({ ...g, annotations: g.annotations.map((a) => (a.id === id ? { ...a, x, y } : a)) }), false)}
           onDropLibraryElement={(elId, wx, wy, zoneId) => {
             addElementAt(elId, wx, wy, zoneId);
             setDraggingEl(null);
@@ -1211,7 +1071,7 @@ export default function App() {
           onCreateLink={createLink}
           onSpawnNextHop={handleSpawnNextHop}
           onRenameNode={(id, name) =>
-            commitGraph((g) => ({
+            commitGraph((g) => g.nodes.find((n) => n.id === id)?.name === name ? g : ({
               ...g,
               nodes: g.nodes.map((n) => (n.id === id ? { ...n, name } : n)),
             }))
@@ -1233,7 +1093,7 @@ export default function App() {
           onSaveToScratchpad={(node) => {
             const { id: _id, x: _x, y: _y, zoneId: _z, ...rest } = node;
             setScratchpad((prev) => [
-              { id: `sp-${Date.now()}`, label: node.name, type: node.type, templateNode: rest },
+              { id: newId('sp'), label: node.name, type: node.type, templateNode: rest },
               ...prev.slice(0, 11),
             ]);
             notify(`Saved "${node.name}" to Scratchpad.`);
@@ -1242,11 +1102,7 @@ export default function App() {
           onOpenInspector={() => setInspectorOpen(true)}
           onDrillDown={handleDrillDown}
           onNavigateBreadcrumb={handleNavigateBreadcrumb}
-          onAutoLayout={() => {
-            commitGraph(autoLayout);
-            fit();
-            notify('Arranged zones, nodes and links.');
-          }}
+          onAutoLayout={autoArrange}
           onUpdateTrace={(patch) =>
             setState((s) => ({ ...s, traceUnderlay: { ...s.traceUnderlay, ...patch } }))
           }
@@ -1255,12 +1111,12 @@ export default function App() {
               ...g,
               annotations: [
                 ...g.annotations,
-                { id: `ann-${Date.now()}`, x, y, text: 'Architecture note (double-click to edit)', fontSize: 12 },
+                { id: newId('ann'), x, y, text: 'Architecture note (double-click to edit)', fontSize: 12 },
               ],
             }))
           }
           onUpdateNote={(id, text) =>
-            commitGraph((g) => ({
+            commitGraph((g) => g.annotations.find((a) => a.id === id)?.text === text ? g : ({
               ...g,
               annotations: g.annotations.map((a) => (a.id === id ? { ...a, text } : a)),
             }))
@@ -1274,7 +1130,7 @@ export default function App() {
           onOpenTemplates={() => setModal('templates')}
           onOpenImport={() => setModal('import')}
           onAddZone={(x, y) => addElementAt('zone-domain', x, y)}
-          onClearDiff={() => setDiffOverlay(null)}
+          onClearDiff={() => setCompared(null)}
           failure={failure}
           impact={impact}
           onFail={toggleFailure}
@@ -1304,24 +1160,26 @@ export default function App() {
           selectedNode={selectedNode}
           selectedLink={selectedLink}
           selectedContainer={selectedContainer}
+          selectedNote={selectedNote}
+          onUpdateNote={(id, patch) => commitGraph((g) => ({ ...g, annotations: g.annotations.map((a) => (a.id === id ? { ...a, ...patch } : a)) }), true, id)}
           findings={findings}
           onUpdateNode={(id, patch) =>
             commitGraph((g) => ({
               ...g,
               nodes: g.nodes.map((n) => (n.id === id ? { ...n, ...patch } : n)),
-            }))
+            }), true, id)
           }
           onUpdateLink={(id, patch) =>
             commitGraph((g) => ({
               ...g,
               links: g.links.map((l) => (l.id === id ? { ...l, ...patch } : l)),
-            }))
+            }), true, id)
           }
           onUpdateContainer={(id, patch) =>
             commitGraph((g) => ({
               ...g,
               containers: g.containers.map((c) => (c.id === id ? { ...c, ...patch } : c)),
-            }))
+            }), true, id)
           }
           onDeleteSelection={handleDeleteSelection}
           onApplyFix={handleApplyFix}
@@ -1357,13 +1215,13 @@ export default function App() {
           commitGraph((g) => ({
             ...g,
             nodes: g.nodes.map((n) => (n.id === id ? { ...n, ...patch } : n)),
-          }))
+          }), true, id)
         }
         onUpdateLink={(id, patch) =>
           commitGraph((g) => ({
             ...g,
             links: g.links.map((l) => (l.id === id ? { ...l, ...patch } : l)),
-          }))
+          }), true, id)
         }
         onApplyDsl={(next) => {
           commitGraph(() => next);
@@ -1371,10 +1229,16 @@ export default function App() {
         }}
         onSaveMilestone={handleSaveMilestone}
         onCompareMilestone={handleCompareMilestone}
-        onRestoreMilestone={(m) => {
-          commitGraph(() => JSON.parse(JSON.stringify(m.graph)));
-          setDiffOverlay(null);
-          notify(`Restored milestone "${m.name}"`);
+        onRestoreMilestone={handleRestoreMilestone}
+        onDeleteMilestone={(id) => {
+          if (compared?.id === id) setCompared(null);
+          setState((s) => ({ ...s, milestones: s.milestones.filter((m) => m.id !== id) }));
+        }}
+        diff={diffOverlay}
+        others={otherGraphs}
+        onApplyRacks={(g) => {
+          commitGraph(() => g);
+          notify('Moved clashing equipment to free rack units.');
         }}
       />
 
@@ -1398,18 +1262,15 @@ export default function App() {
       {modal === 'import' && (
         <ImportModal
           currentGraph={activeGraph}
+          otherGraphs={otherGraphs}
           onClose={() => setModal(null)}
           onImportGraph={handleImportGraph}
           onLoadTraceImage={(dataUrl, fileName) => {
-            setState((prev) => ({
-              ...prev,
-              traceUnderlay: {
-                ...prev.traceUnderlay,
-                visible: true,
-                imageDataUrl: dataUrl,
-                fileName,
-              },
-            }));
+            const show = (ratio: number) => setState((s) => ({ ...s, traceUnderlay: { ...s.traceUnderlay, visible: true, locked: true, rotation: 0, width: 960, height: Math.round(960 * ratio), imageDataUrl: dataUrl, fileName } }));
+            const img = new Image();
+            img.onload = () => show(img.naturalWidth ? img.naturalHeight / img.naturalWidth : 0.5625);
+            img.onerror = () => show(0.5625);
+            img.src = dataUrl;
             notify(`Loaded "${fileName}" into Trace Underlay Layer.`);
           }}
         />
@@ -1433,14 +1294,11 @@ export default function App() {
             if (a === 'callflow' || a === 'capacity') { setTrayTab(a); setTrayOpen(true); }
             if (a === 'export-containerlab') handleExport('containerlab');
             if (a === 'validate') { setTrayTab('validation'); setTrayOpen(true); }
-            if (a === 'ipam') commitGraph((g) => runAutoIpam(g, otherGraphs));
+            if (a === 'ipam') autoAddress();
             if (a === 'projects') setTimeout(() => setModal('projects'));
             if (a === 'save-file') saveToFile();
             if (a === 'open-file') openFromFile();
-            if (a === 'layout') {
-              commitGraph(autoLayout);
-              fit();
-            }
+            if (a === 'layout') autoArrange();
             if (a === 'export-pptx') handleExport('pptx');
             if (a === 'export-vsdx') handleExport('vsdx');
             if (a === 'export-pdf') handleExport('pdf');
