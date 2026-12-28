@@ -16,7 +16,9 @@ import {
   Container,
   Server,
   Waves,
+  Workflow,
 } from 'lucide-react';
+import { openVisio, VisioFile, VisioPage } from '../io/visioReader';
 import { ArchitectureTemplate, CanvasGraph, ElementDefinition } from '../types/network';
 import { ELEMENT_LIBRARY } from '../data/library';
 import {
@@ -133,6 +135,7 @@ export const ImportModal: React.FC<{
   // Pending PPTX slide selection state
   const [pptxPending, setPptxPending] = useState<PptxInfo | null>(null);
   const [pdfPending, setPdfPending] = useState<PdfPageResult[] | null>(null);
+  const [visioPending, setVisioPending] = useState<VisioFile | null>(null);
 
   // Pending Photo choice state
   const [photoPending, setPhotoPending] = useState<{ dataUrl: string; fileName: string } | null>(null);
@@ -140,6 +143,12 @@ export const ImportModal: React.FC<{
   const importPdfPage = (p: PdfPageResult, fileName: string) => {
     if (p.graph) onImportGraph(p.graph, mergeMode, `Imported ${p.graph.nodes.length} nodes & ${p.graph.links.length} links from PDF page ${p.index}`);
     else if (p.image) onLoadTraceImage(p.image, fileName);
+    onClose();
+  };
+
+  const importVisioPage = (v: VisioFile, p: VisioPage) => {
+    const g = v.read(p);
+    onImportGraph(g, mergeMode, `Imported ${g.nodes.length} nodes & ${g.links.length} links from ${p.name}`);
     onClose();
   };
 
@@ -175,6 +184,7 @@ export const ImportModal: React.FC<{
     setError('');
     setPptxPending(null);
     setPdfPending(null);
+    setVisioPending(null);
     setPhotoPending(null);
     if (fileRef.current) fileRef.current.value = ''; // lets the same file be chosen again
     setStatus(`Reading ${file.name}...`);
@@ -218,6 +228,13 @@ export const ImportModal: React.FC<{
           setPptxPending(info);
           setStatus(`Found ${info.slides.length} slides. Pick a slide to import.`);
         }
+      } else if (['vsdx', 'vsdm', 'vstx', 'vstm', 'vsd'].includes(ext)) {
+        const v = await openVisio(file);
+        if (v.pages.length === 1) importVisioPage(v, v.pages[0]);
+        else {
+          setVisioPending(v);
+          setStatus(`Found ${v.pages.length} pages. Pick a page to import.`);
+        }
       } else if (ext === 'pdf') {
         const pages = (await parsePdfOffline(file)).filter((p) => p.graph || p.image);
         if (!pages.length) throw new Error('No diagram shapes or pictures were found in this PDF.');
@@ -234,7 +251,7 @@ export const ImportModal: React.FC<{
         };
         reader.readAsDataURL(file);
       } else {
-        setError(`Unsupported file extension ".${ext}". Supported: PPTX, PDF, JSON, XML, Draw.io, CSV, DSL, PNG, JPG, WebP, SVG.`);
+        setError(`Unsupported file extension ".${ext}". Supported: Visio, PPTX, PDF, JSON, XML, Draw.io, CSV, DSL, PNG, JPG, WebP, SVG.`);
         setStatus('');
       }
     } catch (err) {
@@ -244,7 +261,7 @@ export const ImportModal: React.FC<{
   };
 
   return (
-    <ModalShell title="Offline Multi-Format Import (PDF · PPTX · XML · JSON · Photos)" onClose={onClose}>
+    <ModalShell title="Offline Multi-Format Import (Visio · PPTX · PDF · XML · JSON · Photos)" onClose={onClose}>
       <div className="space-y-4">
         <div className="flex items-center justify-between text-xs">
           <span className="text-slate-500 dark:text-slate-400">All parsing runs 100% locally in your browser.</span>
@@ -267,7 +284,7 @@ export const ImportModal: React.FC<{
           <Upload className="w-7 h-7 text-sky-500 mx-auto mb-2" />
           <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">Drop a file or click to browse</div>
           <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono-tab">
-            .pptx · .pdf · .json · .xml · .drawio · .csv · .dsl · .png · .jpg · .jpeg · .webp
+            .vsdx · .pptx · .pdf · .json · .xml · .drawio · .csv · .dsl · .png · .jpg · .jpeg · .webp
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">From NetBox: choose the exported Devices, Cables, Interfaces and IP Addresses files together, or one ZIP.</div>
           <input
@@ -275,7 +292,7 @@ export const ImportModal: React.FC<{
             type="file"
             className="hidden"
             multiple
-            accept=".zip,.pptx,.pdf,.json,.xml,.drawio,.csv,.dsl,.txt,.png,.jpg,.jpeg,.webp,.svg"
+            accept=".zip,.vsdx,.vsdm,.vstx,.vsd,.pptx,.pdf,.json,.xml,.drawio,.csv,.dsl,.txt,.png,.jpg,.jpeg,.webp,.svg"
             onChange={(e) => {
               handleFiles(Array.from(e.target.files ?? []));
             }}
@@ -304,6 +321,32 @@ export const ImportModal: React.FC<{
                 >
                   <span className="font-medium truncate">Slide {sl.index}: {sl.title}</span>
                   <span className="font-mono-tab text-[11px] text-slate-500">{sl.shapeCount} shapes</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Visio Page Picker */}
+        {visioPending && (
+          <div className="space-y-2 border-t border-slate-200 dark:border-[#24334b] pt-3">
+            <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">Select Visio Page to Import</div>
+            <div className="space-y-1.5 max-h-48 overflow-y-auto">
+              {visioPending.pages.map((p, i) => (
+                <button
+                  key={p.path}
+                  onClick={() => {
+                    try {
+                      setError('');
+                      importVisioPage(visioPending, p);
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : 'This page could not be read.');
+                    }
+                  }}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#24334b] hover:border-sky-500 flex items-center justify-between text-xs text-start"
+                >
+                  <span className="font-medium truncate">Page {i + 1}: {p.name}</span>
+                  <span className="font-mono-tab text-[11px] text-slate-500 shrink-0 ms-3">{p.shapeCount} shapes</span>
                 </button>
               ))}
             </div>
@@ -381,6 +424,7 @@ export const ExportModal: React.FC<{
   const cards: Array<{ fmt: Parameters<typeof onExport>[0]; title: string; sub: string; icon: React.ReactNode }> = [
     { fmt: 'pptx', title: 'PowerPoint (.pptx)', sub: 'Cover + HLD + LLD + editable table', icon: <Presentation className="w-5 h-5 text-orange-500" /> },
     { fmt: 'pdf', title: 'Multi-Page PDF (.pdf)', sub: 'A4 Landscape HLD, LLD & Standards Audit', icon: <FileText className="w-5 h-5 text-red-500" /> },
+    { fmt: 'vsdx', title: 'Visio Drawing (.vsdx)', sub: 'HLD + LLD pages, glued links, layers, Shape Data', icon: <Workflow className="w-5 h-5 text-blue-600" /> },
     { fmt: 'xml', title: 'NetArch XML (.xml)', sub: 'Lossless telecom topology XML', icon: <FileCode2 className="w-5 h-5 text-sky-500" /> },
     { fmt: 'drawio', title: 'Draw.io XML (.drawio.xml)', sub: 'Round-trip diagrams.net format', icon: <FileCode2 className="w-5 h-5 text-indigo-400" /> },
     { fmt: 'json', title: 'Project Archive (.json)', sub: 'Full state, sub-canvases & milestones', icon: <FileJson className="w-5 h-5 text-emerald-500" /> },
@@ -438,6 +482,7 @@ export const CommandPalette: React.FC<{
     { id: 'ipam', label: 'Run Auto-IPAM CIDR Planner' },
     { id: 'layout', label: 'Auto-Layout: tidy zones, nodes and links' },
     { id: 'export-pptx', label: 'Export PowerPoint (.pptx)' },
+    { id: 'export-vsdx', label: 'Export Visio Drawing (.vsdx)' },
     { id: 'export-pdf', label: 'Export Multi-Page PDF (.pdf)' },
     { id: 'export-xml', label: 'Export XML (.netarch.xml)' },
     { id: 'export-netbox', label: 'Export NetBox Import Files (.zip)' },

@@ -14,8 +14,9 @@ import { buildNetboxFiles } from './netbox';
 import { buildPdf, IconRenderer } from './pdfWriter';
 import { writeZip } from './zipUtils';
 import { buildPptx, escXml } from './pptxWriter';
+import { buildVsdx } from './visioWriter';
 
-export type ExportFormat = 'pdf' | 'pptx' | 'json' | 'xml' | 'drawio' | 'png' | 'png4x' | 'jpeg' | 'svg' | 'csv' | 'md' | 'html' | 'clipboard' | 'netbox' | 'containerlab' | 'gnpy';
+export type ExportFormat = 'pdf' | 'pptx' | 'vsdx' | 'json' | 'xml' | 'drawio' | 'png' | 'png4x' | 'jpeg' | 'svg' | 'csv' | 'md' | 'html' | 'clipboard' | 'netbox' | 'containerlab' | 'gnpy';
 
 function triggerDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -330,6 +331,12 @@ export async function exportPptx(graph: CanvasGraph, state: ProjectState, findin
     new Blob([bytes.slice()], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }),
     `${slug(state.metadata.title)}.pptx`
   );
+}
+
+/** Editable Visio drawing: an HLD and an LLD page with glued connectors, layers and Shape Data. */
+export async function exportVsdx(graph: CanvasGraph, state: ProjectState) {
+  const bytes = await buildVsdx(graph, state, iconRenderer(state));
+  triggerDownload(new Blob([bytes.slice()], { type: 'application/vnd.ms-visio.drawing.main+xml' }), `${slug(state.metadata.title)}.vsdx`);
 }
 
 /**

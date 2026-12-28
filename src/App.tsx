@@ -35,6 +35,7 @@ import {
   exportNetbox,
   exportPdf,
   exportPptx,
+  exportVsdx,
   exportRaster,
   exportStandaloneHtml,
   exportSvg,
@@ -813,6 +814,7 @@ export default function App() {
         else if (fmt === 'jpeg') await exportRaster(activeGraph, state, 'jpeg', 2);
         else if (fmt === 'pdf') await exportPdf(activeGraph, state, findings);
         else if (fmt === 'pptx') await exportPptx(activeGraph, state, findings);
+        else if (fmt === 'vsdx') await exportVsdx(activeGraph, state);
         else if (fmt === 'netbox') return notify(exportNetbox(activeGraph, state));
         else if (fmt === 'gnpy') return notify(exportGnpy(activeGraph, state));
         else if (fmt === 'containerlab') return notify(exportContainerlab(activeGraph, state));
@@ -1440,6 +1442,7 @@ export default function App() {
               fit();
             }
             if (a === 'export-pptx') handleExport('pptx');
+            if (a === 'export-vsdx') handleExport('vsdx');
             if (a === 'export-pdf') handleExport('pdf');
             if (a === 'export-xml') handleExport('xml');
             if (a === 'export-json') handleExport('json');
