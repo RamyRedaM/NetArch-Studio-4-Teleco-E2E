@@ -1,13 +1,7 @@
-# Builds the app, then serves it as a static page. No design data leaves the browser.
-FROM --platform=$BUILDPLATFORM node:22-alpine AS build
-WORKDIR /app
-COPY package.json ./
-RUN npm install --no-audit --no-fund
-COPY . .
-RUN npm run build:offline && mkdir site \
-  && cp NetArch-Studio-Pro-Offline.html site/index.html \
-  && cp favicon.ico site/ && cp -r LICENSE licenses site/
-
+# Serves the built and tested app as a static page. No design data leaves the browser.
+# After a source change, run "npm run build:offline" first.
 FROM nginxinc/nginx-unprivileged:stable-alpine
-COPY --from=build /app/site /usr/share/nginx/html
+COPY NetArch-Studio-Pro-Offline.html /usr/share/nginx/html/index.html
+COPY favicon.ico LICENSE /usr/share/nginx/html/
+COPY licenses /usr/share/nginx/html/licenses
 EXPOSE 8080
