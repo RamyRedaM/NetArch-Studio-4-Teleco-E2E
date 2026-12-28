@@ -1,5 +1,7 @@
 <div align="center">
 
+<a href="https://netarch-studio-e2e.ai.studio/"><img src="docs/logo/netarch-studio-banner.webp" alt="NetArch Studio logo" width="100%" /></a>
+
 # NetArch Studio 4 Teleco & E2E Designs
 
 **Online Telecom, IP, Optical & Cloud HLD/LLD Architecture Studio**  
