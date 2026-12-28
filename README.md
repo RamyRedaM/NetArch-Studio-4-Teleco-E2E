@@ -709,4 +709,4 @@ Contributions are welcome — especially new **standards validation rules**, **e
 
 This project is open source and licensed under the **[MIT License](./LICENSE)**. The built-in IBM Plex fonts are licensed under the **[SIL Open Font License 1.1](./licenses/IBM-Plex-OFL-1.1.txt)**.
 
-<sub>Copyright © 2026 NetArch Studio Pro Contributors</sub>
+<sub>Copyright © 2026 Ramy Reda and NetArch Studio contributors</sub>

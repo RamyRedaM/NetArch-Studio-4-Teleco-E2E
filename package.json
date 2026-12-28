@@ -2,6 +2,14 @@
   "name": "netarch-studio",
   "private": true,
   "version": "2.0.0",
+  "description": "Online telecom, IP, optical and cloud HLD/LLD design studio",
+  "license": "MIT",
+  "author": "Ramy Reda",
+  "homepage": "https://netarch-studio-e2e.ai.studio/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RamyRedaM/NetArch-Studio-4-Teleco-E2E.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
