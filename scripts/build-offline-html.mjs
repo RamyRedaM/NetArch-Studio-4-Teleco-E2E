@@ -50,5 +50,5 @@ html = html.replace('</body>', () => `${inlineScripts.join('\n')}\n</body>`);
 fs.writeFileSync(outPath, html, 'utf8');
 const stats = fs.statSync(outPath);
 console.log(
-  `Built standalone offline HTML: ${path.basename(outPath)} (${(stats.size / (1024 * 1024)).toFixed(2)} MB)`
+  `Built standalone HTML: ${path.basename(outPath)} (${(stats.size / (1024 * 1024)).toFixed(2)} MB)`
 );

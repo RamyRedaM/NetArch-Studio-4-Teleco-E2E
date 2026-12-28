@@ -155,7 +155,7 @@
   }
 }
 
-/* Print-ready stylesheet for offline PDF fallback printing */
+/* Print-ready stylesheet for PDF fallback printing */
 @media print {
   .no-print {
     display: none !important;

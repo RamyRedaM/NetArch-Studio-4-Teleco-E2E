@@ -1,6 +1,6 @@
 # Roadmap
 
-NetArch Studio grows in four phases. Each phase is released only when its features are tested, and the tool stays a single offline HTML file with no account and no server.
+NetArch Studio grows in four phases. Each phase is released only when its features are tested, and the tool runs in your browser at [netarch-studio-e2e.ai.studio](https://netarch-studio-e2e.ai.studio), with no account.
 
 | Phase | Theme | Items done | Status |
 | :--- | :--- | :---: | :--- |
@@ -91,7 +91,7 @@ Done. This is extra work, not one of the 31 roadmap items.
 
 ## Not planned
 
-Live network discovery and real-time co-editing need a server. They would end the single offline file, which is the main strength of the tool.
+Live network discovery and real-time co-editing need a server that holds or reaches your network data. Today designs stay in your browser, which is the main strength of the tool.
 
 ## Suggest something
 

@@ -2,7 +2,7 @@
 
 # NetArch Studio 4 Teleco & E2E Designs
 
-**Offline-first Telecom, IP, Optical & Cloud HLD/LLD Architecture Studio**  
+**Online Telecom, IP, Optical & Cloud HLD/LLD Architecture Studio**  
 Design, validate, automate, and export end-to-end **2G–6G, Open RAN, AI-RAN, vRAN, IP/MPLS, SRv6, IMS, and MEF 3.0** architectures directly in your browser — **zero installation, zero cloud lock-in, zero external dependencies.**
 
 ### [Open NetArch Studio: netarch-studio-e2e.ai.studio](https://netarch-studio-e2e.ai.studio)
@@ -15,7 +15,7 @@ Design, validate, automate, and export end-to-end **2G–6G, Open RAN, AI-RAN, v
 [![Element Library](https://img.shields.io/badge/SVG%20Elements-168-6366f1.svg)](#highlights)
 [![E2E Templates](https://img.shields.io/badge/E2E%20Templates-18-0ea5e9.svg)](#all-18-built-in-e2e-architecture-templates)
 [![Standards](https://img.shields.io/badge/Standards-11%20SDO%20Rule%20Sets-a855f7.svg)](#standards-compliance-coverage)
-[![Stack](https://img.shields.io/badge/Built%20With-React%2019%20%C2%B7%20TypeScript%20%C2%B7%20Vite-334155.svg)](#local-development--building-the-offline-html)
+[![Stack](https://img.shields.io/badge/Built%20With-React%2019%20%C2%B7%20TypeScript%20%C2%B7%20Vite-334155.svg)](#local-development--build)
 
 <br />
 
@@ -25,9 +25,9 @@ Design, validate, automate, and export end-to-end **2G–6G, Open RAN, AI-RAN, v
 [Scenarios](#telco--e2e-ip-scenarios-light-mode-screenshots) ·
 [Templates](#all-18-built-in-e2e-architecture-templates) ·
 [Step-by-Step Guide](#step-by-step-user-guide) ·
-[Import & Export](#offline-import--export-matrix) ·
+[Import & Export](#import--export-matrix) ·
 [Roadmap](#roadmap) ·
-[Build Offline HTML](#local-development--building-the-offline-html) ·
+[Local Build](#local-development--build) ·
 [License](#license)
 
 <br />
@@ -40,7 +40,7 @@ Design, validate, automate, and export end-to-end **2G–6G, Open RAN, AI-RAN, v
 
 ## Why NetArch Studio Pro?
 
-Telecom and IP architects routinely juggle disconnected Visio/Draw.io drawings, Excel IPAM sheets, PowerPoint decks, and manual standards checklists. **NetArch Studio Pro** unifies them into a single, air-gap-safe offline engineering workspace:
+Telecom and IP architects routinely juggle disconnected Visio/Draw.io drawings, Excel IPAM sheets, PowerPoint decks, and manual standards checklists. **NetArch Studio Pro** unifies them into a single online engineering workspace that keeps your designs in your browser:
 
 | Pain Point | Generic Diagramming Tools | NetArch Studio Pro |
 | :--- | :--- | :--- |
@@ -49,7 +49,7 @@ Telecom and IP architects routinely juggle disconnected Visio/Draw.io drawings, 
 | **Standards compliance** | Manual PDF cross-checking | **Live 11-SDO validation engine** with **1-click Auto-Fix** |
 | **HLD ↔ LLD consistency** | Separate files that drift apart | **Single source of truth** with HLD/LLD toggle, 5 perspectives & DC drill-down |
 | **IPAM, VLAN & BOM tracking** | Maintained separately in Excel | **Built-in Auto-IPAM, Auto-VLAN/VRF, Link Matrix, BOM & Sizing, 42U Rack** |
-| **Offline & air-gapped use** | SaaS login or cloud storage | **One `1.01 MB` HTML file** — runs locally from `file://` with full Visio/PDF/PPTX/XML/JSON I/O |
+| **Access & privacy** | SaaS login or cloud storage | **[Open the URL](https://netarch-studio-e2e.ai.studio) and design** — no account, designs stay in your browser, with full Visio/PDF/PPTX/XML/JSON I/O |
 
 ---
 
@@ -141,7 +141,7 @@ Every input, button and output was tested, and what was broken was fixed. [Read 
 - **Import never invents topology.** A box becomes a node and a line becomes a link only if they are in the file.
 - **More faithful round trips.** JSON restores the whole project, NetArch XML keeps all node, link, zone and note fields, Draw.io accepts compressed files, and CSV handles quoted fields.
 - **Sharper validation.** Only user-plane tunnels (such as N3, N9, S1-U) are checked for GTP-U MTU. Control links (S11, S5/S8-C, N26) and HTTP/2 links (N33) are no longer flagged.
-- **Clean install.** `npm install` works without extra flags, and `npm run build:offline` builds the single-file app in one step.
+- **Clean install.** `npm install` works without extra flags, and `npm run build:offline` builds the whole app into one HTML file.
 
 ---
 
@@ -159,7 +159,7 @@ Every input, button and output was tested, and what was broken was fixed. [Read 
 
 ## Simulations & Engineering Checks
 
-Test a design before anything is built. The first six run inside the offline file. The last two export files for open source tools that you run yourself.
+Test a design before anything is built. The first six run inside the tool. The last two export files for open source tools that you run yourself.
 
 | Simulation | What it answers | Where to find it | Since |
 | :--- | :--- | :--- | :---: |
@@ -303,7 +303,7 @@ Enterprise **3GPP NPN** serving `Factory AGV`, `RedCap` sensors, `IBS/DAS`, `5G 
 
 ### 9. VoNR E2E + N26 EPS Fallback & Export Menu
 
-Voice over New Radio (**VoNR**) with `N26` fallback to `MME-FB`, `PCF`, `NRF`, `UDM/HSS`, IMS Core (`P-CSCF`, `S-CSCF`, `TAS`, `ENUM/LI`), and `I-SBC` peer interconnect — shown with the offline export menu.
+Voice over New Radio (**VoNR**) with `N26` fallback to `MME-FB`, `PCF`, `NRF`, `UDM/HSS`, IMS Core (`P-CSCF`, `S-CSCF`, `TAS`, `ENUM/LI`), and `I-SBC` peer interconnect — shown with the export menu.
 
 ![VoNR E2E + N26 EPS Fallback and Export Menu](docs/screenshots/10-vonr-export-menu.png)
 
@@ -414,10 +414,10 @@ Use the collapsible bottom tray: **Standards Validation**, **IP Plan & IPAM**, *
 - **Capacity:** the starting values are examples, not a forecast. Replace them with your own traffic figures. The radio part assumes 30 kHz spacing, 256QAM and 75% downlink TDD.
 - **Call Flows:** choose a procedure and click a message to see its path. A message passes when the drawn links connect its two ends, so this checks the topology, not timers or message contents. **Drawn links** lists every link in drawing order.
 
-### Step 10 — Import Existing Diagrams & Photos Offline
+### Step 10 — Import Existing Diagrams & Photos
 Click **Import** (choose **Replace** or **Merge**). All parsing runs **100% locally in your browser**:
 
-![Offline Multi-Format Import Modal](docs/screenshots/09-import-modal.png)
+![Multi-Format Import Modal](docs/screenshots/09-import-modal.png)
 
 - **Visio (`.vsdx`)**: Choose a page. Save old `.vsd` files as `.vsdx` first. If elements end up close together, run **Auto-Layout**. Unlabelled links get a default interface name, so check them.
 - **PowerPoint (`.pptx`)**: Choose a slide. Labelled shapes become nodes, large shapes around them become zones, and connectors become links. Save old `.ppt` files as `.pptx` first.
@@ -431,7 +431,7 @@ Click **Import** (choose **Replace** or **Merge**). All parsing runs **100% loca
 Check element types after importing a third-party drawing: they are recognised from the labels, and unknown labels become a Provider Edge router.
 
 ### Step 11 — Export Final Deliverables
-Click **Export** (or **All export options** for 4× PNG / JPEG quality controls) to generate **Visio**, **PPTX**, **multi-page PDF**, **NetArch XML**, **Draw.io XML**, **JSON**, **SVG**, **PNG/JPEG** (`Ctrl+Shift+C` clipboard), **CSV**, **Markdown LLD**, or a **Standalone Offline HTML** report.
+Click **Export** (or **All export options** for 4× PNG / JPEG quality controls) to generate **Visio**, **PPTX**, **multi-page PDF**, **NetArch XML**, **Draw.io XML**, **JSON**, **SVG**, **PNG/JPEG** (`Ctrl+Shift+C` clipboard), **CSV**, **Markdown LLD**, or a **Standalone HTML Report**.
 
 - **Visio:** an HLD page and an LLD page. Open **View → Task Panes → Shape Data** in Visio to see and edit the engineering fields.
 - **PPTX:** cover, editable HLD, editable LLD, inventory, link matrix and standards audit.
@@ -443,7 +443,7 @@ Click **Export** (or **All export options** for 4× PNG / JPEG quality controls)
 
 ---
 
-## Offline Import & Export Matrix
+## Import & Export Matrix
 
 | Format | Import | Export | Fidelity & Notes |
 | :--- | :---: | :---: | :--- |
@@ -460,7 +460,7 @@ Click **Export** (or **All export options** for 4× PNG / JPEG quality controls)
 | **GNPy** (`.zip`) | — | Yes | Topology and services files for an OSNR check of the optical lines |
 | **DSL** (`.dsl`) | Yes | Yes | Bidirectional text-to-diagram sync in the **DSL Sync** tab |
 | **Markdown** (`.md`) | — | Yes | Structured LLD documentation for Git / Confluence |
-| **Standalone HTML** (`.html`) | — | Yes | Single-file offline interactive deliverable |
+| **Standalone HTML** (`.html`) | — | Yes | Interactive report in one file, opens in any browser |
 
 ---
 
@@ -585,7 +585,7 @@ The same checklist, with notes, is in **[ROADMAP.md](./ROADMAP.md)**, or [sugges
 
 ---
 
-## Local Development & Building the Offline HTML
+## Local Development & Build
 
 Requires **Node.js 20.19+ or 22.12+**.
 
@@ -605,7 +605,7 @@ npm test
 # 4. Build production bundle (dist/)
 npm run build
 
-# 5. Build and bundle everything into the single-file standalone offline HTML
+# 5. Build and bundle everything into one HTML file
 npm run build:offline
 # → Outputs: NetArch-Studio-Pro-Offline.html (~1.01 MB)
 
@@ -618,14 +618,14 @@ npm run preview
 ## Project Structure
 
 ```text
-├── NetArch-Studio-Pro-Offline.html  # Standalone single-file offline HTML app (1.01 MB)
+├── NetArch-Studio-Pro-Offline.html  # The whole app in one HTML file (1.01 MB)
 ├── ROADMAP.md                       # Phases and feature checklist
 ├── tests/                           # Engine tests (npm test)
 ├── LICENSE                          # MIT License
 ├── licenses/                        # Licence of the built-in IBM Plex fonts
 ├── docs/screenshots/                # Light Mode screenshots featured in this README
 ├── scripts/
-│   └── build-offline-html.mjs       # Inlines Vite JS/CSS bundle into one offline HTML file
+│   └── build-offline-html.mjs       # Inlines Vite JS/CSS bundle into one HTML file
 ├── src/
 │   ├── components/
 │   │   ├── TopBar.tsx               # Header, HLD/LLD toggle, Templates, Import, Automate, Validate, Export, Theme
@@ -644,7 +644,7 @@ npm run preview
 │   │   └── Modals.tsx               # Templates Gallery, Import, Export, Command Palette & Shortcuts
 │   ├── data/
 │   │   ├── library.ts               # 168 telecom/IP/cloud/AI/RAN element definitions
-│   │   ├── svgIcons.ts              # Offline inline SVG generator (2D & 2.5D isometric)
+│   │   ├── svgIcons.ts              # Inline SVG generator (2D & 2.5D isometric)
 │   │   ├── interfaces.ts            # Plane styles, 95+ interface presets & compatibility rules
 │   │   └── templates.ts             # 18 end-to-end architecture blueprints + Core DC drill-down
 │   ├── engine/
@@ -689,7 +689,7 @@ npm run preview
 ## Security & Privacy
 
 - **100% Client-Side Execution:** Every import, validation check, layout pass, and export (Visio, PDF, PPTX, XML, JSON, HTML, PNG/SVG) runs locally in browser memory.
-- **No Telemetry or External Calls:** The standalone `NetArch-Studio-Pro-Offline.html` file operates completely air-gapped via `file://`.
+- **No Telemetry or Backend Calls:** The tool's code sends no design data anywhere. The page itself is hosted on Google AI Studio. If your policy does not allow hosted tools, run your own copy with the [local build](#local-development--build).
 - **No Accounts or API Keys Required:** Projects persist locally in your browser's storage and can be archived anytime via `.netarch.json`.
 
 ---

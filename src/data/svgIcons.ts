@@ -1,7 +1,7 @@
 /**
  * Inline SVG element icons (viewBox="0 0 64 64"): navy tiles with white symbols,
  * and dashed outlines for zones. Supports 2D flat and 2.5D isometric styling.
- * Pure vector markup — zero external dependencies, 100% offline.
+ * Pure vector markup — zero external dependencies.
  */
 
 /**
