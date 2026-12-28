@@ -5,13 +5,13 @@
 **Offline-first Telecom, IP, Optical & Cloud HLD/LLD Architecture Studio**  
 Design, validate, automate, and export end-to-end **2G–6G, Open RAN, AI-RAN, vRAN, IP/MPLS, SRv6, IMS, and MEF 3.0** architectures directly in your browser — **zero installation, zero cloud lock-in, zero external dependencies.**
 
-### [Download File (`NetArch-Studio-Telco-E2E-Offline.html`)](./NetArch-Studio-Pro-Offline.html)
-<sub>On GitHub, click <strong>Download raw file</strong> (or press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>S</kbd>), then double-click the HTML file to run offline in any modern browser.</sub>
+### [Open NetArch Studio: netarch-studio-e2e.ai.studio](https://netarch-studio-e2e.ai.studio)
+<sub>Click the link to start designing in your browser. There is nothing to download or install.</sub>
 
 <br />
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-0284c7.svg)](./LICENSE)
-[![Offline First](https://img.shields.io/badge/Offline-Single--File%20HTML-059669.svg)](./NetArch-Studio-Pro-Offline.html)
+[![Open the tool](https://img.shields.io/badge/Open-netarch--studio--e2e.ai.studio-059669.svg)](https://netarch-studio-e2e.ai.studio)
 [![Element Library](https://img.shields.io/badge/SVG%20Elements-168-6366f1.svg)](#highlights)
 [![E2E Templates](https://img.shields.io/badge/E2E%20Templates-18-0ea5e9.svg)](#all-18-built-in-e2e-architecture-templates)
 [![Standards](https://img.shields.io/badge/Standards-11%20SDO%20Rule%20Sets-a855f7.svg)](#standards-compliance-coverage)
@@ -352,7 +352,7 @@ Click **Templates** in the top bar to filter and load any blueprint using **Repl
 ## Step-by-Step User Guide
 
 ### Step 1 — Open Offline & Set Theme / Project Metadata
-1. Download [`NetArch-Studio-Pro-Offline.html`](./NetArch-Studio-Pro-Offline.html) and double-click it to open locally in Chrome, Edge, Firefox, or Safari.
+1. Open **[netarch-studio-e2e.ai.studio](https://netarch-studio-e2e.ai.studio)** in your browser.
 2. Toggle **Sun / Moon** (top-right) to switch between **CAD Dark Mode** and **Print-Ready Light Mode**.
 3. Click the project title next to **NetArch Studio Pro** (top-left) to set **Title, Subtitle, Project Code, Confidentiality, Customer, Revision, Author, and Date** — automatically stamped onto exported title blocks, PDFs, PPTX slides, and HTML reports.
 
@@ -607,7 +607,7 @@ npm run build
 
 # 5. Build and bundle everything into the single-file standalone offline HTML
 npm run build:offline
-# → Outputs: NetArch-Studio-Pro-Offline.html (~0.97 MB)
+# → Outputs: NetArch-Studio-Pro-Offline.html (~1.01 MB)
 
 # 6. Preview production build locally
 npm run preview
@@ -618,7 +618,7 @@ npm run preview
 ## Project Structure
 
 ```text
-├── NetArch-Studio-Pro-Offline.html  # Standalone single-file offline HTML app (0.97 MB)
+├── NetArch-Studio-Pro-Offline.html  # Standalone single-file offline HTML app (1.01 MB)
 ├── ROADMAP.md                       # Phases and feature checklist
 ├── tests/                           # Engine tests (npm test)
 ├── LICENSE                          # MIT License
