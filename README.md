@@ -57,6 +57,8 @@ Telecom and IP architects routinely juggle disconnected Visio/Draw.io drawings, 
 
 ### Move lines by hand (December 2026)
 
+![N3, N2 and N6 moved by hand, with the Reset line button in the toolbar of the selected link](docs/screenshots/24-drag-links.png)
+
 - **Drag any line, or its label.** Upright parts move left and right, level parts move up and down, and the line stays connected to both boxes.
 - **It stays where you put it.** The line follows when you move the boxes, survives saving, and is kept in PDF, PowerPoint, Visio, Draw.io, XML and JSON.
 - **Reset line** in the small toolbar puts it back, `Ctrl + Z` undoes the move, and **Auto-Layout** routes all lines again.
@@ -473,6 +475,7 @@ Click **Export** (or **All export options** for 4× PNG / JPEG quality controls)
 | **v1.3** | Engineering depth | 3GPP call flows, capacity calculator, optical check with GNPy, more rules, guided tour, Arabic interface | 5 of 5 | ✅ Done |
 | **v2.0** | Reach | Optional AI assistant, Visio import and export, router configuration drafts, Nephio templates | 1 of 4 | 🔨 In progress |
 | **Quality audit** | Reliability | Every input, button and output tested, about 30 defects fixed, 12 new tests. [Report](docs/QA-AUDIT.md) | Extra work, not counted in the 31 items | ✅ Done |
+| **Draggable links** | Drawing | Move any line up, down, left and right with the mouse, kept in every drawing export. [See it](#move-lines-by-hand-december-2026) | Extra work, not counted in the 31 items | ✅ Done |
 
 ### Progress by phase
 
@@ -541,6 +544,16 @@ Overall: `██████████████████░░` **28 of 
 - [x] Broken functions repaired: trace picture, 42U rack, version compare, DSL text, undo after loading a template
 - [x] Long random sessions with undo, redo and reload, in the engine and in the browser
 - [x] The last saved project opens again if the browser loses track of it
+
+</details>
+
+<details open>
+<summary><strong>Draggable links, December 2026</strong> (done, extra to the 31 items)</summary>
+
+- [x] Drag a line or its label up, down, left and right, for all four line styles
+- [x] The line stays connected and follows its boxes
+- [x] Kept in PDF, PowerPoint, Visio, Draw.io, XML and JSON, and read back from them
+- [x] Reset line button and one-step undo
 
 </details>
 
