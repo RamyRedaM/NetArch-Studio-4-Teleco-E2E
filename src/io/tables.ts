@@ -1,4 +1,5 @@
 import { CanvasGraph, NetworkContainer, NetworkLink, NetworkNode } from '../types/network';
+import { neutralizeCsvCell } from './security';
 
 /** One table of a report. PDF, PowerPoint, Markdown and HTML all print the same ones. */
 export interface ReportTable {
@@ -133,11 +134,8 @@ export const LINK_CSV: Array<[string, keyof NetworkLink]> = [
   ['Redundancy', 'redundancy'], ['MEF Type', 'mefServiceType'], ['CIR Mbps', 'mefCirMbps'], ['EIR Mbps', 'mefEirMbps'], ['Notes', 'notes'],
 ];
 
-/** A leading = + or @ would run as a formula in a spreadsheet, so it gets an apostrophe, which the import removes. */
-const cell = (v: unknown) => {
-  const s = String(v ?? '');
-  return `"${(/^[=+@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
-};
+/** A leading = + @ tab CR or formula-like - would run as a formula in a spreadsheet, so it gets an apostrophe. */
+const cell = (v: unknown) => `"${neutralizeCsvCell(v).replace(/"/g, '""')}"`;
 const sheet = (rows: unknown[][]) => '\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n');
 
 export function nodesCsv(graph: CanvasGraph): string {

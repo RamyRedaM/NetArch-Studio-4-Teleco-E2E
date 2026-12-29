@@ -8,6 +8,8 @@ on:
     paths:
       - NetArch-Studio-Pro-Offline.html
       - Dockerfile
+      - nginx.conf
+      - security-headers.conf
       - .github/workflows/publish-package.yml
   workflow_dispatch:
 

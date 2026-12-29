@@ -8,6 +8,7 @@ import { PdfFile } from './pdfReader';
 import { ShapeBox, ShapeLine, shapesToGraph, ShapeText } from './shapeGraph';
 import { LINK_CSV, NODE_CSV } from './tables';
 import { readZip } from './zipUtils';
+import { assertSafeXml, safeHexColor, safeImageDataUrl, stripCsvFormulaGuard } from './security';
 
 const IPV4 = /\b(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?\b/;
 
@@ -34,6 +35,7 @@ const attr = (el: Element | undefined, n: string, d = 0) => {
   return Number.isFinite(v) ? v : d;
 };
 function parseXml(text: string, what: string): Document {
+  assertSafeXml(text, what);
   const doc = new DOMParser().parseFromString(text, 'application/xml');
   if (doc.getElementsByTagName('parsererror').length) throw new Error(`${what} contains invalid XML.`);
   return doc;
@@ -113,7 +115,8 @@ export function parsePptxSlideToGraph(
     const d = kid(nv, 'cNvPr')?.getAttribute('descr') ?? '';
     if (!d.startsWith('NetArch:')) return undefined;
     try {
-      return JSON.parse(d.slice(8)) as Record<string, unknown>;
+      const parsed = JSON.parse(d.slice(8));
+      return isRaw(parsed) ? parsed : undefined;
     } catch {
       return undefined; // someone edited the alt text: read it as an ordinary shape
     }
@@ -269,7 +272,10 @@ export function completeGraph(raw: Raw, id = 'root', fallbackName = 'Imported ar
   const annotations = list(raw.annotations).map((r, i) => {
     const a: CanvasAnnotation = { id: `ann-${i}`, x: 80, y: 40, text: '', fontSize: 12 };
     overlay(a, r);
-    if (typeof r.color === 'string') a.color = r.color;
+    if (typeof r.color === 'string') {
+      const c = safeHexColor(r.color, '');
+      if (c) a.color = c;
+    }
     return a;
   });
   return { id, name: String(raw.name ?? fallbackName), nodes, links, containers: list(raw.containers).map(completeZone), annotations };
@@ -305,7 +311,12 @@ export function parseJsonProject(text: string): { graph: CanvasGraph; project?: 
   if (isRaw(parsed) && isRaw(parsed.rootGraph) && Array.isArray(parsed.rootGraph.nodes)) {
     const p = parsed;
     const subCanvases: Record<string, CanvasGraph> = {};
-    if (isRaw(p.subCanvases)) Object.entries(p.subCanvases).forEach(([k, v]) => isRaw(v) && (subCanvases[k] = completeGraph(v, k)));
+    if (isRaw(p.subCanvases)) {
+      Object.entries(p.subCanvases).forEach(([k, v]) => {
+        if (k === '__proto__' || k === 'constructor' || k === 'prototype') return;
+        if (isRaw(v)) subCanvases[k] = completeGraph(v, k);
+      });
+    }
     const project: ProjectRestore = {
       subCanvases,
       milestones: list(p.milestones)
@@ -322,8 +333,39 @@ export function parseJsonProject(text: string): { graph: CanvasGraph; project?: 
     };
     const meta = p.metadata;
     if (isRaw(meta)) project.metadata = metadataFrom((k) => meta[k]);
-    if (isRaw(p.traceUnderlay)) project.traceUnderlay = p.traceUnderlay;
-    if (isRaw(p.conditionalFormatting)) project.conditionalFormatting = p.conditionalFormatting;
+    if (isRaw(p.traceUnderlay)) {
+      const tu = p.traceUnderlay as Raw;
+      const safeUrl = safeImageDataUrl(tu.imageDataUrl);
+      project.traceUnderlay = {
+        ...overlay(
+          {
+            visible: true,
+            locked: false,
+            fileName: '',
+            x: 0,
+            y: 0,
+            width: 800,
+            height: 600,
+            opacity: 0.45,
+            rotation: 0,
+            contrast: 100,
+          },
+          tu
+        ),
+        imageDataUrl: safeUrl || null,
+      };
+    }
+    if (isRaw(p.conditionalFormatting)) {
+      project.conditionalFormatting = overlay(
+        {
+          highlightSpof: false,
+          highlightMtu: false,
+          highlightLifecycle: false,
+          highlightUtilization: false,
+        },
+        p.conditionalFormatting
+      );
+    }
     if (isRaw(p.capacity)) project.capacity = overlay({ ...DEFAULT_CAPACITY }, p.capacity);
     if (p.viewMode === 'HLD' || p.viewMode === 'LLD') project.viewMode = p.viewMode;
     if (p.visualStyle === '2d' || p.visualStyle === '2.5d') project.visualStyle = p.visualStyle;
@@ -370,7 +412,9 @@ async function parseDrawio(doc: Document): Promise<CanvasGraph> {
   if (!model && diagram?.textContent?.trim()) {
     // Draw.io can store pages compressed: base64, raw deflate, then URL encoding
     try {
-      const bin = atob(diagram.textContent.trim());
+      const b64 = diagram.textContent.trim();
+      if (b64.length > 25 * 1024 * 1024) throw new Error('Compressed Draw.io diagram exceeds 25 MB limit.');
+      const bin = atob(b64);
       const raw = await inflate(Uint8Array.from(bin, (c) => c.charCodeAt(0)), 'deflate-raw');
       model = parseXml(decodeURIComponent(new TextDecoder().decode(raw)), 'The diagram').documentElement;
     } catch {
@@ -438,7 +482,7 @@ async function parseDrawio(doc: Document): Promise<CanvasGraph> {
       const color = style.match(/strokeColor=(#[0-9a-f]{6})/i)?.[1];
       zones.push(completeZone({ id: `dio-z-${c.id}`, label: c.text[0] || 'Zone', containerType: c.wrap?.getAttribute('containerType') ?? 'Domain Swimlane', x: p.x, y: p.y, width: c.w || 260, height: c.h || 240, color }, zones.length));
     } else if (kind === 'note' || /(^|;)text(;|$)/.test(style)) {
-      if (c.text.length) annotations.push({ id: `dio-a-${c.id}`, x: p.x, y: p.y + 12, text: c.text.join('\n'), fontSize: Number(c.wrap?.getAttribute('fontSize')) || 12, color: c.wrap?.getAttribute('color') || undefined });
+      if (c.text.length) annotations.push({ id: `dio-a-${c.id}`, x: p.x, y: p.y + 12, text: c.text.join('\n'), fontSize: Number(c.wrap?.getAttribute('fontSize')) || 12, color: safeHexColor(c.wrap?.getAttribute('color'), '') || undefined });
     } else {
       const ip = c.wrap?.getAttribute('mgmtIp') ?? c.text.map((t) => t.match(IPV4)?.[0]).find(Boolean) ?? '';
       const name = c.text.map((t) => (ip ? t.replace(ip, '') : t).trim()).find(Boolean);
@@ -508,7 +552,7 @@ export function readCsv(text: string): string[][] {
   row.push(cur);
   rows.push(row);
   // A leading apostrophe is how the exporter stops spreadsheets from running text as a formula
-  return rows.map((r) => r.map((v) => v.trim().replace(/^'(?=[=+@])/, ''))).filter((r) => r.some(Boolean));
+  return rows.map((r) => r.map((v) => stripCsvFormulaGuard(v.trim()))).filter((r) => r.some(Boolean));
 }
 
 /** An empty cell in one of these columns means the usual value. In any other column it means empty. */
@@ -600,6 +644,10 @@ export function parseCsvToGraph(files: Array<{ name: string; text: string }>): C
  * PNG/JPG network diagrams and returns editable candidate nodes on the canvas.
  */
 export async function autoVectorizePhoto(imageDataUrl: string, fileName: string): Promise<CanvasGraph> {
+  const safeUrl = safeImageDataUrl(imageDataUrl);
+  if (!safeUrl) {
+    throw new Error('This image format or content could not be verified safely.');
+  }
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
@@ -703,6 +751,6 @@ export async function autoVectorizePhoto(imageDataUrl: string, fileName: string)
       });
     };
     img.onerror = () => reject(new Error('Failed to load image for auto-vectorization.'));
-    img.src = imageDataUrl;
+    img.src = safeUrl;
   });
 }

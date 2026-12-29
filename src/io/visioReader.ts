@@ -4,6 +4,7 @@ import { matchTelcoLabel } from './importModel';
 import { ShapeBox, ShapeLine, shapesToGraph, ShapeText } from './shapeGraph';
 import { field, LINK_DATA, NODE_DATA } from './visioWriter';
 import { readZip } from './zipUtils';
+import { assertSafeXml } from './security';
 
 export interface VisioPage {
   name: string;
@@ -119,7 +120,9 @@ export async function openVisio(file: File): Promise<VisioFile> {
   const parse = (path: string) => {
     const data = files.get(path);
     if (!data) return undefined;
-    const doc = new DOMParser().parseFromString(dec.decode(data), 'application/xml');
+    const text = dec.decode(data);
+    assertSafeXml(text, 'This Visio file');
+    const doc = new DOMParser().parseFromString(text, 'application/xml');
     if (doc.getElementsByTagName('parsererror').length) throw new Error('This Visio file contains invalid XML.');
     return doc.documentElement;
   };

@@ -2,6 +2,7 @@ import { ELEMENT_LIBRARY, ELEMENT_MAP } from '../data/library';
 import { autoLayout } from '../engine/layout';
 import { CanvasGraph, NetworkContainer, NetworkLink, NetworkNode } from '../types/network';
 import { buildLinkFromImport, buildNodeFromImport, matchTelcoLabel } from './importModel';
+import { neutralizeCsvCell } from './security';
 
 /* --------------------------------- Export --------------------------------- */
 
@@ -13,9 +14,9 @@ export interface NetboxFile {
 
 const slug = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 90) || 'item';
 const cell = (v: string | number) => {
-  // A leading = + - or @ would run as a formula if the file is opened in a spreadsheet
+  // Neutralize leading = + @ tab CR and formula-like - so spreadsheets cannot run formulas
   const s = String(v).replace(/[\r\n]+/g, ' ');
-  const safe = /^[=+@]|^-(?!\d)/.test(s) ? `'${s}` : s;
+  const safe = neutralizeCsvCell(s);
   return /[",]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 const csv = (cols: string[], rows: Row[]) => [cols.join(','), ...rows.map((r) => cols.map((c) => cell(r[c] ?? '')).join(','))].join('\n') + '\n';

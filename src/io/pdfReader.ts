@@ -211,12 +211,19 @@ export class PdfFile {
       if (!isStream(o) || (this.get(o.stream.dict.get('Type') ?? null) as Name)?.n !== 'ObjStm') continue;
       try {
         const body = latin1(await this.data(o));
-        const n = Number(this.get(o.stream.dict.get('N') ?? 0));
+        const rawN = Number(this.get(o.stream.dict.get('N') ?? 0));
+        const n = Number.isFinite(rawN) && rawN > 0 ? Math.min(rawN, 50000) : 0;
         const first = Number(this.get(o.stream.dict.get('First') ?? 0));
+        if (!Number.isFinite(first) || first < 0 || first >= body.length) continue;
         const lx = new Lexer(body);
         const idx: Array<[number, number]> = [];
-        for (let i = 0; i < n; i++) idx.push([Number(lx.next()), Number(lx.next())]);
-        for (const [id, off] of idx) if (!this.objs.has(id)) this.objs.set(id, new Lexer(body, first + off).next() ?? null);
+        for (let i = 0; i < n && lx.p < body.length; i++) {
+          const objId = lx.next();
+          const objOff = lx.next();
+          if (typeof objId !== 'number' || typeof objOff !== 'number') break;
+          idx.push([objId, objOff]);
+        }
+        for (const [id, off] of idx) if (off >= 0 && first + off < body.length && !this.objs.has(id)) this.objs.set(id, new Lexer(body, first + off).next() ?? null);
       } catch {
         // One damaged object stream must not stop the rest of the file
       }

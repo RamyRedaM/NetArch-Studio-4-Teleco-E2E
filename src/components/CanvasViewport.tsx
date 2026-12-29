@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { safeImageDataUrl } from '../io/security';
 import {
   Box,
   ChevronRight,
@@ -976,9 +977,9 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
         }}
       >
         {/* Trace Underlay Image */}
-        {traceUnderlay.imageDataUrl && traceUnderlay.visible && (
+        {safeImageDataUrl(traceUnderlay.imageDataUrl) && traceUnderlay.visible && (
           <img
-            src={traceUnderlay.imageDataUrl}
+            src={safeImageDataUrl(traceUnderlay.imageDataUrl)}
             alt={traceUnderlay.fileName}
             draggable={false}
             style={{

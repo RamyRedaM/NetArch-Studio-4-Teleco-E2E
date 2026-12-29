@@ -345,11 +345,15 @@ export function exportStandaloneHtml(
   const svgHld = buildDiagramSvg(graph, state, 'HLD', 'dark');
   const svgLld = buildDiagramSvg(graph, state, 'LLD', 'dark');
 
+  const viewerScript = "(function(){function show(v){document.getElementById('hld').style.display=v==='hld'?'block':'none';document.getElementById('lld').style.display=v==='lld'?'block':'none';document.getElementById('bHld').className=v==='hld'?'active':'';document.getElementById('bLld').className=v==='lld'?'active':'';}document.getElementById('bHld').addEventListener('click',function(){show('hld');});document.getElementById('bLld').addEventListener('click',function(){show('lld');});document.getElementById('bPrint').addEventListener('click',function(){window.print();});})();";
+
   const html = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="referrer" content="no-referrer"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-e9DAKQAQflTNP1pPifd6NDN9mDOMZZosWXJMLJFnjmA='; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';"/>
 <title>${escXml(state.metadata.title)} — HLD/LLD Report</title>
 <style>
   body{margin:0;background:#0b111c;color:#f1f5f9;font-family:system-ui,-apple-system,sans-serif;line-height:1.45}
@@ -368,9 +372,9 @@ export function exportStandaloneHtml(
 <header>
   <div><strong>${escXml(state.metadata.title)}</strong> · <span style="color:#94a3b8;font-size:12px">${escXml(state.metadata.customer)} · Rev ${escXml(state.metadata.revision)} · ${escXml(state.metadata.date)} · ${escXml(state.metadata.projectCode)} · ${escXml(state.metadata.confidentiality)}</span></div>
   <div style="display:flex;gap:8px">
-    <button id="bHld" class="active" onclick="show('hld')">HLD View</button>
-    <button id="bLld" onclick="show('lld')">LLD View</button>
-    <button onclick="window.print()">Print / PDF</button>
+    <button id="bHld" class="active">HLD View</button>
+    <button id="bLld">LLD View</button>
+    <button id="bPrint">Print / PDF</button>
   </div>
 </header>
 <main>
@@ -381,9 +385,9 @@ export function exportStandaloneHtml(
   <div class="frame"><table><thead><tr>${t.cols.map((c) => `<th>${escXml(c.h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr>${r.map((v) => `<td>${escXml(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`)
     .join('\n  ')}
   <h2 style="margin-top:28px;font-size:16px">Standards Compliance Audit (${findings.length} Findings)</h2>
-  <div class="frame">${findings.length === 0 ? '<p style="color:#10b981;margin:0">0 Errors across 3GPP, ITU, ETSI, IEEE, IETF, O-RAN, AI-RAN, Cloud-RAN, vRAN, AnyRAN, and MEF 3.0.</p>' : `<ul>${findings.map((f) => `<li><strong>[${f.severity.toUpperCase()}] ${escXml(f.sdo)} (${escXml(f.specRef)}):</strong> ${escXml(f.message)}</li>`).join('')}</ul>`}</div>
+  <div class="frame">${findings.length === 0 ? '<p style="color:#10b981;margin:0">0 Errors across 3GPP, ITU, ETSI, IEEE, IETF, O-RAN, AI-RAN, Cloud-RAN, vRAN, AnyRAN, and MEF 3.0.</p>' : `<ul>${findings.map((f) => `<li><strong>[${escXml(f.severity.toUpperCase())}] ${escXml(f.sdo)} (${escXml(f.specRef)}):</strong> ${escXml(f.message)}</li>`).join('')}</ul>`}</div>
 </main>
-<script>function show(v){document.getElementById('hld').style.display=v==='hld'?'block':'none';document.getElementById('lld').style.display=v==='lld'?'block':'none';document.getElementById('bHld').className=v==='hld'?'active':'';document.getElementById('bLld').className=v==='lld'?'active':'';}</script>
+<script>${viewerScript}</script>
 </body></html>`;
 
   triggerDownload(new Blob([html], { type: 'text/html' }), `${slug(state.metadata.title)}-report.html`);

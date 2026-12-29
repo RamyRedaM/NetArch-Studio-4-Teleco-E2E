@@ -4,6 +4,8 @@
  * Pure vector markup — zero external dependencies.
  */
 
+import { escapeSvgText, safeHexColor } from './../io/security';
+
 /**
  * Navy tile with a white symbol, the usual look of operator HLD slides.
  * Symbols are drawn in the area x 14..50, y 9..39; the short code sits below.
@@ -65,15 +67,16 @@ export function getElementSvgMarkup(
   const shadow = isometric
     ? `<ellipse cx="32" cy="56" rx="22" ry="5" fill="${isDark ? 'rgba(0,0,0,0.45)' : 'rgba(15,23,42,0.14)'}"/>`
     : '';
-  const code = shortCode.slice(0, 7);
+  const code = escapeSvgText(shortCode.slice(0, 7));
+  const safeAccent = safeHexColor(accent, '#38bdf8');
   const symbol = TILE_SYMBOLS[TILE_ALIAS[iconKey] ?? iconKey] ?? '';
   const body = iconKey === 'zone'
     ? `
-        <rect x="8" y="12" width="48" height="40" rx="6" fill="${accent}" fill-opacity="0.1" stroke="${accent}" stroke-width="2" stroke-dasharray="5 3"/>
-        <rect x="14" y="18" width="18" height="6" rx="2" fill="${accent}" fill-opacity="0.45"/>
+        <rect x="8" y="12" width="48" height="40" rx="6" fill="${safeAccent}" fill-opacity="0.1" stroke="${safeAccent}" stroke-width="2" stroke-dasharray="5 3"/>
+        <rect x="14" y="18" width="18" height="6" rx="2" fill="${safeAccent}" fill-opacity="0.45"/>
         <text x="32" y="38" text-anchor="middle" font-size="8.2" font-weight="700" fill="${textFill}" font-family="ui-monospace,monospace">${code}</text>
       `
-    : tileMarkup(symbol, accent, code);
+    : tileMarkup(symbol, safeAccent, code);
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="100%" height="100%">${shadow}<g ${isoTransform}>${body}</g></svg>`;
 }

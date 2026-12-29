@@ -39,6 +39,7 @@ import { t } from '../i18n';
 import { looksLikeNetbox, netboxToGraph } from '../io/netbox';
 import { readZip } from '../io/zipUtils';
 import { parseDsl } from '../engine/dsl';
+import { MAX_IMPORT_BYTES, safeImageDataUrl } from '../io/security';
 
 export const TemplatesModal: React.FC<{
   templates: ArchitectureTemplate[];
@@ -173,6 +174,11 @@ export const ImportModal: React.FC<{
     setStatus(`Reading ${files.length} files...`);
     if (fileRef.current) fileRef.current.value = '';
     try {
+      if (files.length > 50) throw new Error('Too many files selected at once (limit: 50 files).');
+      const totalSize = files.reduce((sum, f) => sum + f.size, 0);
+      if (totalSize > MAX_IMPORT_BYTES) {
+        throw new Error(`Combined files are too large to import safely (${Math.round(totalSize / (1024 * 1024))} MB; limit 100 MB).`);
+      }
       if (!files.every((f) => /\.(csv|json|txt)$/i.test(f.name))) throw new Error('Several files at once are only for CSV tables and NetBox data. Import other files one by one.');
       const read = await Promise.all(files.map(async (f) => ({ name: f.name, text: await f.text() })));
       // A node table and a link table make one design
@@ -200,6 +206,9 @@ export const ImportModal: React.FC<{
     const ext = file.name.toLowerCase().split('.').pop() ?? '';
 
     try {
+      if (file.size > MAX_IMPORT_BYTES) {
+        throw new Error(`This file is too large to import safely (${Math.round(file.size / (1024 * 1024))} MB; limit 100 MB).`);
+      }
       if (ext === 'json') {
         const text = await file.text();
         let api: { results?: unknown[] } | null;
@@ -262,7 +271,13 @@ export const ImportModal: React.FC<{
       } else if (['png', 'jpg', 'jpeg', 'webp', 'svg'].includes(ext)) {
         const reader = new FileReader();
         reader.onload = () => {
-          setPhotoPending({ dataUrl: reader.result as string, fileName: file.name });
+          const safeUrl = safeImageDataUrl(reader.result);
+          if (!safeUrl) {
+            setError('This image format or content could not be verified safely.');
+            setStatus('');
+            return;
+          }
+          setPhotoPending({ dataUrl: safeUrl, fileName: file.name });
           setStatus('Choose how to import this photo:');
         };
         reader.readAsDataURL(file);
@@ -300,7 +315,7 @@ export const ImportModal: React.FC<{
           <Upload className="w-7 h-7 text-sky-500 mx-auto mb-2" />
           <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">Drop a file or click to browse</div>
           <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono-tab">
-            .vsdx · .pptx · .pdf · .json · .xml · .drawio · .csv · .dsl · .png · .jpg · .jpeg · .webp
+            .vsdx · .pptx · .pdf · .json · .xml · .drawio · .csv · .dsl · .zip · .png · .jpg · .webp · .svg
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">From NetBox: choose the exported Devices, Cables, Interfaces and IP Addresses files together, or one ZIP.</div>
           <input

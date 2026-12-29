@@ -2,6 +2,7 @@ import { NetworkContainer, NetworkLink, NetworkNode } from '../types/network';
 import { ELEMENT_LIBRARY, ELEMENT_MAP } from '../data/library';
 import { inferInterface, PLANE_STYLES, presetForName } from '../data/interfaces';
 import { chooseOptimalPorts } from '../engine/router';
+import { safeHexColor } from './security';
 
 /**
  * Intelligent Telco Classifier mapping imported PPTX/PDF/XML/Photo labels
@@ -173,7 +174,7 @@ export function overlay<T extends object>(target: T, src: unknown): T {
   if (!src || typeof src !== 'object') return target;
   const out = target as Record<string, unknown>;
   for (const [k, v] of Object.entries(src)) {
-    if (!(k in out) || v === undefined || v === null) continue;
+    if (!Object.prototype.hasOwnProperty.call(out, k) || v === undefined || v === null) continue;
     const cur = out[k];
     if (typeof cur === 'number') {
       const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
@@ -224,7 +225,10 @@ export function buildLinkFromImport(id: string, src: NetworkNode, dst: NetworkNo
     notes: '',
   };
   overlay(link, { ...given, id, sourceId: src.id, targetId: dst.id, interfaceName: link.interfaceName });
-  if (typeof given.customColor === 'string' && given.customColor) link.customColor = given.customColor;
+  if (typeof given.customColor === 'string' && given.customColor.trim()) {
+    const c = safeHexColor(given.customColor, '');
+    if (c) link.customColor = c;
+  }
   for (const k of ['bendX', 'bendY'] as const) {
     const v = given[k];
     if ((typeof v === 'number' || (typeof v === 'string' && v.trim())) && Number.isFinite(Number(v))) link[k] = Number(v);
@@ -233,7 +237,7 @@ export function buildLinkFromImport(id: string, src: NetworkNode, dst: NetworkNo
   if (!PORTS.includes(link.targetPort)) link.targetPort = tp;
   if (!ROUTINGS.includes(link.routing)) link.routing = 'orthogonal';
   if (!ARROWS.includes(link.arrow)) link.arrow = 'both';
-  if (!(link.plane in PLANE_STYLES)) link.plane = preset.plane;
+  if (!Object.prototype.hasOwnProperty.call(PLANE_STYLES, link.plane)) link.plane = preset.plane;
   return link;
 }
 
