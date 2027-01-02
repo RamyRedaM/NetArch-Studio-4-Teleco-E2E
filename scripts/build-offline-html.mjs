@@ -28,6 +28,9 @@ html = html.replace(
   }
 );
 
+// The hosted page's policy allows script files only. This file has inline scripts, so it gets its own policy below.
+html = html.replace(/\s*<meta http-equiv="Content-Security-Policy"[^>]*>/i, '');
+
 // Extract and remove module script tags, then inline them at the end of <body>
 // so <div id="root"></div> is guaranteed to exist even on strict file:// engines.
 // Compute exact SHA-256 hashes so production CSP needs NO 'unsafe-inline' for scripts.
