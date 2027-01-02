@@ -12,7 +12,7 @@ Design, validate, automate, and export end-to-end **2G–6G, Open RAN, AI-RAN, v
 
 <br />
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-0284c7.svg)](./LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-0284c7.svg)](./LICENSE)
 [![Open the tool](https://img.shields.io/badge/Open-netarch--studio--e2e.ai.studio-059669.svg)](https://netarch-studio-e2e.ai.studio)
 [![Package](https://img.shields.io/badge/Package-ghcr.io%2Framyredam%2Fnetarch--studio-2496ed.svg)](#package-run-your-own-copy)
 [![Element Library](https://img.shields.io/badge/SVG%20Elements-168-6366f1.svg)](#highlights)
@@ -647,7 +647,8 @@ Live app: **[netarch-studio-e2e.ai.studio](https://netarch-studio-e2e.ai.studio/
 ```text
 ├── ROADMAP.md                       # Phases and feature checklist
 ├── tests/                           # Engine tests (npm test)
-├── LICENSE                          # MIT License
+├── LICENSE                          # Apache License 2.0
+├── NOTICE                           # Copyright and attribution notice
 ├── Dockerfile                       # Container package (GitHub Packages)
 ├── licenses/                        # Licence of the built-in IBM Plex fonts
 ├── docs/screenshots/                # Light Mode screenshots featured in this README
@@ -733,6 +734,6 @@ Contributions are welcome — especially new **standards validation rules**, **e
 
 ## License
 
-This project is open source and licensed under the **[MIT License](./LICENSE)**. The built-in IBM Plex fonts are licensed under the **[SIL Open Font License 1.1](./licenses/IBM-Plex-OFL-1.1.txt)**.
+This project is open source and licensed under the **[Apache License 2.0](./LICENSE)**. If you share it or a modified version, keep the [NOTICE](./NOTICE) file with it. Versions up to v2.0.0 were released under the MIT License. The built-in IBM Plex fonts are licensed under the **[SIL Open Font License 1.1](./licenses/IBM-Plex-OFL-1.1.txt)**.
 
 <sub>Copyright © 2026 Ramy Reda and NetArch Studio contributors</sub>
