@@ -4,6 +4,6 @@ FROM nginxinc/nginx-unprivileged:stable-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY security-headers.conf /etc/nginx/conf.d/security-headers.inc
 COPY NetArch-Studio-Pro-Offline.html /usr/share/nginx/html/index.html
-COPY favicon.ico LICENSE /usr/share/nginx/html/
+COPY favicon.ico LICENSE NOTICE /usr/share/nginx/html/
 COPY licenses /usr/share/nginx/html/licenses
 EXPOSE 8080

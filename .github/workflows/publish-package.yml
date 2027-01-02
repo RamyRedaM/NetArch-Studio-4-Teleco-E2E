@@ -44,7 +44,7 @@ jobs:
           labels: |
             org.opencontainers.image.title=NetArch Studio
             org.opencontainers.image.description=Online telecom, IP, optical and cloud HLD/LLD design studio
-            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.licenses=Apache-2.0
       - uses: docker/build-push-action@v6
         with:
           context: .
