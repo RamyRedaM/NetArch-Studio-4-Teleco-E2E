@@ -45,6 +45,7 @@ import {
 } from '../types/network';
 
 import type { ExportFormat } from '../io/exporters';
+import foxLogoUrl from '../assets/images/netarch_fox_logo_icon.jpg';
 
 type ViewSettings = Pick<ProjectState, 'gridSize' | 'snapToGrid' | 'showTitleBlock' | 'showMinimap'>;
 
@@ -136,8 +137,13 @@ export const TopBar: React.FC<TopBarProps> = ({
       {/* 1) Brand + Editable Project Title */}
       <div className="relative flex items-center gap-2 xl:gap-3 min-w-0">
         <div className="flex items-center gap-2 whitespace-nowrap shrink-0">
-          <div className="w-6 h-6 rounded-md bg-white flex items-center justify-center text-[var(--bar)] font-bold text-xs tracking-tight">
-            N
+          <div className="w-8 h-8 rounded-md bg-white flex items-center justify-center overflow-hidden shadow-sm shrink-0">
+            <img
+              src={foxLogoUrl}
+              alt="NetArch Studio E2E Fox Logo"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-contain"
+            />
           </div>
           <span className="hidden lg:inline text-sm font-semibold tracking-tight text-white whitespace-nowrap">
             NetArch Studio E2E by RamyREDA
